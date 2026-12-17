@@ -140,11 +140,24 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["match", "say"],
+            "required": [
+              "match",
+              "say"
+            ],
             "properties": {
-              "match": { "type": "string", "minLength": 1, "maxLength": 80 },
-              "say": { "type": "string", "minLength": 1, "maxLength": 160 },
-              "ignoreCase": { "type": "boolean" }
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "say": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "ignoreCase": {
+                "type": "boolean"
+              }
             }
           }
         },
@@ -336,6 +349,16 @@
               "type": "string",
               "pattern": "^[0-9]+(\\.[0-9]+)?-[0-9]+(\\.[0-9]+)?$",
               "description": "quoted segment of a video or audio, in seconds (e.g. 12.4-18)"
+            },
+            "accessed": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "day the web page was read (YYYY-MM-DD); required for web evidence shown in a SourcesScene"
+            },
+            "quote": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "short excerpt of the page that supports the claim (eav source add --quote checks it against the page)"
             }
           }
         }
@@ -364,7 +387,11 @@
             "BeforeAfterScene",
             "ResultScene",
             "UIDemoScene",
-            "MediaClipScene"
+            "MediaClipScene",
+            "LogTimelineScene",
+            "TerminalScene",
+            "ChartScene",
+            "SourcesScene"
           ]
         },
         "duration": {
@@ -572,6 +599,82 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props/MediaClipScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "LogTimelineScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/LogTimelineScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "TerminalScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/TerminalScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ChartScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/ChartScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "SourcesScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/SourcesScene"
               }
             }
           }
@@ -1074,6 +1177,254 @@
           },
           "caption": {
             "type": "string"
+          }
+        }
+      },
+      "LogTimelineScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "events"
+        ],
+        "description": "Log events in time order, with the level and the log line each one came from. Use the events eav plan wrote in inputs/log/<id>/events.json.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "log file inside the run (inputs/log/<id>/<file>); with it, eav checks that each event's line says what the event says"
+          },
+          "gapSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "show a +Ns marker between events at least this far apart (default 5)"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "time",
+                "text"
+              ],
+              "properties": {
+                "time": {
+                  "type": "string",
+                  "description": "clock time as in the log (HH:MM:SS) or a label such as L12"
+                },
+                "level": {
+                  "enum": [
+                    "debug",
+                    "info",
+                    "warn",
+                    "error",
+                    "fatal"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "line in the source log"
+                },
+                "highlight": {
+                  "type": "boolean"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "TerminalScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "description": "Terminal session: commands typed and their output. Lines come from a session recorded by eav plan --terminal (inputs/terminal/session.json); anything else must be marked simulated.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "session file inside the run (inputs/terminal/session.json)"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "window": {
+            "type": "string",
+            "description": "text in the window bar (default: terminal)"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "text"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "cmd",
+                    "out",
+                    "err",
+                    "skip"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "highlight": {
+                  "type": "boolean"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "ChartScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Numbers compared (bar) or over time (line). With source, eav checks each value against the data table that eav plan extracted from the document or spreadsheet.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bar",
+              "line"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 12,
+            "description": "unit shown with the values (%, ms, R$, USD...)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "caption": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "labelColumn",
+              "valueColumn"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "tables.json inside the run (inputs/doc/<id>/tables.json)"
+              },
+              "table": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "table index (from 0) or name; default 0"
+              },
+              "labelColumn": {
+                "type": "string"
+              },
+              "valueColumn": {
+                "type": "string"
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "value"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "highlight": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SourcesScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "The sources behind the video (usually the closing of a researched topic). Each item points to a web evidence entry with url and accessed date.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "evidence"
+              ],
+              "properties": {
+                "evidence": {
+                  "type": "string",
+                  "description": "id of a web evidence entry"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "title shown (default: the evidence label or claim)"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }

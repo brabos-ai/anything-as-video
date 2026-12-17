@@ -19,7 +19,7 @@ import { browserExecutable, loadPlaywright } from './engine.mjs';
  * chrome-headless-shell that eav setup already installed for the render.
  */
 
-const ALWAYS_MASK = ['input[type="password"]', '[data-eav-mask]'];
+export const ALWAYS_MASK = ['input[type="password"]', '[data-eav-mask]'];
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const DEFAULT_VIEWPORT = { width: 1280, height: 720, deviceScaleFactor: 1.5 };
 const FPS = 30;

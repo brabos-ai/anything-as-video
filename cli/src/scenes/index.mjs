@@ -7,5 +7,9 @@ import * as BeforeAfterScene from './before-after.mjs';
 import * as ResultScene from './result.mjs';
 import * as UIDemoScene from './ui-demo.mjs';
 import * as MediaClipScene from './media-clip.mjs';
+import * as LogTimelineScene from './log-timeline.mjs';
+import * as TerminalScene from './terminal.mjs';
+import * as ChartScene from './chart.mjs';
+import * as SourcesScene from './sources.mjs';
 
-export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene, MediaClipScene };
+export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene, MediaClipScene, LogTimelineScene, TerminalScene, ChartScene, SourcesScene };

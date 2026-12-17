@@ -6,5 +6,10 @@ An adapter is a shortcut for one kind of input. The generic path always works: `
 |---|---|---|
 | `generic` | `eav plan <things>...` | copies the materials to `inputs/`, masks secrets in text, records URLs for the agent to open |
 | `pr` | `eav plan --pr base..head --repo <folder>` | commits, files and diff of the range, with secrets masked, and initial claims per changed hunk |
+| `log` | `eav plan app.log` or `--log a.log,b.log` | masked copy, events per level, first error and key events; draft `timeline` with `LogTimelineScene` |
+| `doc` | `eav plan file.pdf data.xlsx` or `--doc ...` | text and tables through MarkItDown (`eav setup --docs`), CSV/TSV directly; draft `infographic` with `ChartScene` or `doc-summary` |
+| `site` | `eav plan --site <url>` | title, headings, links, text and real screenshots; draft `site-tour` |
+| `terminal` | `eav plan --terminal "cmd"` or `--tape demo.tape` | the real output of each command with its timing, or a VHS recording; draft `cli-demo` with `TerminalScene` |
+| `topic` | `eav plan --topic "question"` + `eav source add` | the question and the sources the agent checked; draft `explainer` with `SourcesScene` |
 
-New adapters (log, reel, spreadsheet, issue) come in as a folder here, with a `README.md` saying what they collect and how it becomes `materials.json` and `analysis.json`.
+Each adapter only improves an input that already works through the generic path. New adapters come in as a folder here, with a `README.md` saying what they collect and how it becomes `materials.json` and `analysis.json`, an example and a test.

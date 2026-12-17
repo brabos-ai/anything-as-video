@@ -26,7 +26,7 @@ export function check(target, opts = {}) {
       validation.errors.push({ code: 'theme', path: '/theme', message: err.message });
       validation.ok = false;
     }
-    direction = lintDirection(spec, { kit, theme });
+    direction = lintDirection(spec, { kit, theme, runDir });
   }
   return { kit, spec, specFile, runDir, validation, direction };
 }
@@ -79,7 +79,7 @@ export async function renderRun(target, opts = {}) {
     }
     spec = voice.spec;
     // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
-    const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default') });
+    const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir });
     c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
   }
   let clips = [];
