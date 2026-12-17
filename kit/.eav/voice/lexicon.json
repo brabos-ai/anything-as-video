@@ -7,6 +7,8 @@
     { "match": "CI", "say": "cê i" },
     { "match": "CLI", "say": "cê éle i" },
     { "match": "QA", "say": "quê a" },
+    { "match": "reel", "say": "ríu", "ignoreCase": true },
+    { "match": "reels", "say": "ríus", "ignoreCase": true },
     { "match": "API", "say": "a pê i" },
     { "match": "URL", "say": "u érre éle" },
     { "match": "JSON", "say": "djêison", "ignoreCase": true },

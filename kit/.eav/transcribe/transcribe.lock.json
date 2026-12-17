@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "engine": "sherpa-onnx",
+  "description": "Transcrição local (fase 4). eav setup --transcribe instala o sherpa-onnx-node com o package-lock.json desta pasta (versões e integridade fixas) numa pasta de cache e baixa um modelo Whisper já exportado para ONNX do release asr-models do sherpa-onnx no GitHub. Depois disso a transcrição roda sem rede.",
+  "package": {
+    "name": "sherpa-onnx-node",
+    "version": "2.0.4",
+    "license": "Apache-2.0",
+    "lock": "transcribe/package-lock.json",
+    "lockSha256": "6dc467cb4b4481aea36d9321d64069d3fb9dde49e6bf48e1979803031d2af423",
+    "note": "o pacote da plataforma (sherpa-onnx-linux-x64 e outros) traz o onnxruntime (MIT) já compilado"
+  },
+  "defaultModel": "small",
+  "modelNote": "EAV_TRANSCRIBE_MODEL=base escolhe outro modelo do lock. small acerta mais em pt-BR; base baixa um terço e roda mais rápido.",
+  "models": {
+    "small": {
+      "repo": "k2-fsa/sherpa-onnx",
+      "tag": "asr-models",
+      "file": "sherpa-onnx-whisper-small.tar.bz2",
+      "sha256": "486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6",
+      "bytes": 639387718,
+      "dir": "sherpa-onnx-whisper-small",
+      "encoder": "small-encoder.int8.onnx",
+      "decoder": "small-decoder.int8.onnx",
+      "tokens": "small-tokens.txt",
+      "license": "MIT (pesos do Whisper, OpenAI), exportado para ONNX pelo sherpa-onnx (Apache-2.0)"
+    },
+    "base": {
+      "repo": "k2-fsa/sherpa-onnx",
+      "tag": "asr-models",
+      "file": "sherpa-onnx-whisper-base.tar.bz2",
+      "sha256": "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de",
+      "bytes": 207557382,
+      "dir": "sherpa-onnx-whisper-base",
+      "encoder": "base-encoder.int8.onnx",
+      "decoder": "base-decoder.int8.onnx",
+      "tokens": "base-tokens.txt",
+      "license": "MIT (pesos do Whisper, OpenAI), exportado para ONNX pelo sherpa-onnx (Apache-2.0)"
+    }
+  },
+  "hosts": ["registry.npmjs.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]
+}

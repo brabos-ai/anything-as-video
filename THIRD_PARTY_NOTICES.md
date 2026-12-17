@@ -35,6 +35,20 @@ O `eav setup --voice` cria um ambiente Python isolado na máquina do usuário e 
 
 O phonemizer e o espeak-ng são GPL-3.0: o eav só os chama como programas instalados pelo próprio usuário, sem copiar nem distribuir código deles.
 
+## Transcrição (opcional, `eav setup --transcribe`)
+
+O `eav setup --transcribe` instala, na máquina do usuário e fora do zip do release, o pacote abaixo do registro do npm (versão e hash fixados em `kit/.eav/transcribe/package-lock.json`) e baixa o modelo Whisper já convertido do release `asr-models` do sherpa-onnx no GitHub, com sha256 fixado em `kit/.eav/transcribe/transcribe.lock.json`.
+
+| Pacote | Versão | Licença | Uso |
+|---|---|---|---|
+| sherpa-onnx-node (e o pacote da plataforma, como sherpa-onnx-linux-x64) | 2.0.4 | Apache-2.0 | transcrição local, sem rede |
+| onnxruntime (biblioteca dentro do pacote da plataforma) | a que vem com o sherpa-onnx 2.0.4 | MIT | execução do modelo ONNX |
+| Whisper small (openai/whisper), int8 em ONNX | release asr-models do k2-fsa/sherpa-onnx, sha256 fixado | MIT | modelo de reconhecimento de fala; `base` como opção menor |
+
+## Download de vídeo por link (opcional)
+
+`eav ingest <url> --rights-confirmed` chama o `yt-dlp` que o próprio usuário instalou (licença Unlicense). O eav não instala nem distribui o yt-dlp e só baixa depois de o usuário confirmar que pode usar o conteúdo.
+
 FFmpeg não é distribuído: o usuário instala pelo sistema.
 
 Não usamos Remotion (licença própria) nem GSAP (licença não OSI). As ideias de direção de vídeo e de onde vieram estão em `kit/.eav/direction/sources.md`. Nenhum trecho de outro projeto foi copiado nesta versão.

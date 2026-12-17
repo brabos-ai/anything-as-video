@@ -86,10 +86,21 @@ export function validateSpec(spec, { kit, runDir }) {
       if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `link simbólico aponta para fora do run: ${a.path}` });
     }
   }
+  // materiais registrados no run (eav plan, eav capture, eav ingest) também contam como fonte
+  let runMaterials = new Set();
+  try {
+    const mf = runDir ? path.join(runDir, 'materials.json') : null;
+    if (mf && exists(mf)) {
+      const list = JSON.parse(fs.readFileSync(mf, 'utf8'));
+      runMaterials = new Set((Array.isArray(list) ? list : list.materials ?? []).map((m) => m.id));
+    }
+  } catch {
+    runMaterials = new Set();
+  }
   for (const [i, e] of (spec.evidence ?? []).entries()) {
     if (e.type === 'web' && !e.ref.url) warnings.push({ code: 'evidence-web-url', path: `/evidence/${i}`, message: 'evidência web sem ref.url' });
-    if (e.ref.material && !assets.has(e.ref.material) && !(spec.meta.sources ?? []).some((s) => s.ref === e.ref.material)) {
-      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" não é asset nem fonte do spec` });
+    if (e.ref.material && !assets.has(e.ref.material) && !runMaterials.has(e.ref.material) && !(spec.meta.sources ?? []).some((s) => s.ref === e.ref.material)) {
+      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" não é asset, fonte do spec nem material do run` });
     }
   }
   for (const [i, s] of spec.scenes.entries()) {
@@ -102,11 +113,39 @@ export function validateSpec(spec, { kit, runDir }) {
     if (s.type === 'UIDemoScene') {
       const a = assets.get(s.props.media);
       if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/media`, message: `asset inexistente: ${s.props.media}` });
-      else if (!mediaKind(a.path) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
+      else if (!['image', 'video'].includes(mediaKind(a.path)) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
       else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) >= a.duration) {
         errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s passa do fim da gravação (${a.duration}s)` });
       } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + s.duration > a.duration + 0.5) {
         warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `a cena passa ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s do fim da gravação; o último quadro fica parado` });
+      }
+    }
+    if (s.type === 'MediaClipScene') {
+      const p = s.props;
+      const a = assets.get(p.media);
+      const kind = a ? mediaKind(a.path) : null;
+      const at = `/scenes/${i}/props`;
+      if (!a) errors.push({ code: 'asset-unknown', path: `${at}/media`, message: `asset inexistente: ${p.media}` });
+      else if (!kind || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `${at}/media`, message: `MediaClipScene aceita vídeo, imagem (.png .jpg .webp) ou áudio (recebeu ${a.path})` });
+      else {
+        if (kind === 'image' && (p.mediaStart !== undefined || p.mediaEnd !== undefined)) warnings.push({ code: 'media-image-time', path: `${at}/mediaStart`, message: 'mediaStart/mediaEnd não valem para imagem' });
+        if (kind !== 'image') {
+          const start = p.mediaStart ?? 0;
+          if (p.mediaEnd !== undefined && p.mediaEnd <= start) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd (${p.mediaEnd}s) precisa ser maior que mediaStart (${start}s)` });
+          if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s passa do fim da mídia (${a.duration}s)` });
+          else if (a.duration && p.mediaEnd !== undefined && p.mediaEnd > a.duration + 0.5) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd ${p.mediaEnd}s passa do fim da mídia (${a.duration}s)` });
+          if (p.mediaEnd !== undefined && p.mediaEnd - start > s.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `o trecho tem ${Math.round((p.mediaEnd - start) * 10) / 10}s e a cena ${s.duration}s; o fim do trecho fica de fora` });
+        }
+        if (kind === 'audio' && p.visual) {
+          const v = assets.get(p.visual);
+          if (!v) errors.push({ code: 'asset-unknown', path: `${at}/visual`, message: `asset inexistente: ${p.visual}` });
+          else if (mediaKind(v.path) !== 'image') errors.push({ code: 'media-kind', path: `${at}/visual`, message: `visual precisa ser imagem (recebeu ${v.path})` });
+        }
+        if (kind !== 'audio' && p.visual) warnings.push({ code: 'media-visual', path: `${at}/visual`, message: 'visual só vale para áudio' });
+        if ((p.audio ?? 'original') === 'original' && kind !== 'image' && a.hasAudio === false) warnings.push({ code: 'media-no-audio', path: `${at}/audio`, message: `${a.id} não tem áudio; o trecho sai mudo` });
+        for (const [k, c] of (p.transcript ?? []).entries()) {
+          if (c.end < c.start) errors.push({ code: 'transcript-time', path: `${at}/transcript/${k}`, message: 'fala com fim antes do início' });
+        }
       }
     }
     if (s.type === 'DataFlowScene') {

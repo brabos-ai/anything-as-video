@@ -9,6 +9,7 @@ import { resolveEngine, fontFiles } from '../lib/engine.mjs';
 import { offlineWrapper } from '../lib/isolate.mjs';
 import { renderRun } from '../lib/pipeline.mjs';
 import { voiceStatus } from '../lib/voice.mjs';
+import { transcribeStatus } from '../lib/transcribe.mjs';
 
 export const summary = 'Confere o ambiente (Node, FFmpeg, Chromium, fontes, instalação, .gitignore); --offline faz um render de teste sem rede';
 export const usage = 'eav doctor [--offline] [--project] [--json]';
@@ -77,6 +78,10 @@ export async function run(v) {
   }
   const vs = voiceStatus({ project: v.project, global: v.global });
   add('voice', vs.ready, vs.ready ? `voz pronta: ${vs.detail}` : `voz Kokoro não instalada (${vs.detail}); specs com voice falham no render`, 'eav setup --voice', false);
+  const ts = transcribeStatus({ project: v.project, global: v.global });
+  add('transcribe', ts.ready, ts.ready ? `transcrição local pronta: ${ts.detail} (eav ingest)` : `transcrição local não instalada (${ts.detail}); eav ingest funciona com --transcript ou sem transcrição`, 'eav setup --transcribe', false);
+  const ytdlp = which('yt-dlp');
+  add('yt-dlp', true, ytdlp ? `yt-dlp em ${ytdlp} (opcional: eav ingest <url> --rights-confirmed)` : 'yt-dlp não está no PATH (opcional: só para eav ingest com URL; arquivo local não precisa)', null, false);
   const isolation = offlineWrapper();
   add('network-isolation', Boolean(isolation), isolation ? 'dá para renderizar com a rede bloqueada (eav render --offline)' : 'este sistema não permite isolar a rede (o render continua sem acessar a rede por padrão)', null, false);
 

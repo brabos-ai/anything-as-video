@@ -52,6 +52,9 @@ export function changeTimes(scene) {
       for (const h of p.highlights ?? []) t.push(h.at, ...(h.until !== undefined ? [h.until] : []));
       for (const z of p.zoom ?? []) t.push(z.at, ...(z.until !== undefined ? [z.until] : []));
       break;
+    case 'MediaClipScene':
+      for (const n of p.notes ?? []) t.push(n.at);
+      break;
   }
   return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);
 }
@@ -84,6 +87,23 @@ export function narrationChunks(narration, opts = {}) {
  * Sem voz, divide o tempo da cena pelo número de palavras.
  */
 export function captionCues(scene, opts = {}) {
+  // Trecho com o áudio original e sem narração: a legenda é a transcrição do próprio trecho.
+  if (scene.type === 'MediaClipScene' && !scene.narration && (scene.props.audio ?? 'original') === 'original' && scene.props.transcript?.length) {
+    const out = [];
+    for (const c of scene.props.transcript) {
+      if (!(c.start < scene.duration && c.end > c.start)) continue;
+      const chunks = narrationChunks(c.text, opts);
+      const words = chunks.reduce((n, x) => n + x.split(' ').length, 0) || 1;
+      const end = Math.min(scene.duration, c.end);
+      let t = Math.max(0, c.start);
+      for (const x of chunks) {
+        const d = ((end - Math.max(0, c.start)) * x.split(' ').length) / words;
+        out.push({ start: r2(t), end: r2(t + d), text: x });
+        t += d;
+      }
+    }
+    return out;
+  }
   if (Array.isArray(scene.voiceCues)) return scene.voiceCues.map((c) => ({ start: r2(c.start), end: r2(c.end), text: c.text }));
   const chunks = narrationChunks(scene.narration, opts);
   if (!chunks.length) return [];

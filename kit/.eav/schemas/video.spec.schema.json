@@ -217,6 +217,54 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "duração em segundos (vídeo)"
+        },
+        "hasAudio": {
+          "type": "boolean",
+          "description": "a mídia tem faixa de áudio (vídeo ou áudio)"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origin",
+            "sha256"
+          ],
+          "description": "De onde veio a mídia do usuário (eav ingest). Obrigatório para MediaClipScene com mídia user ou downloaded.",
+          "properties": {
+            "origin": {
+              "enum": [
+                "file",
+                "url"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "description": "nome do arquivo de origem"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https?://[^?#]*(\\?v=[A-Za-z0-9_-]+)?$",
+              "description": "página de origem, sem query (só ?v= é mantido)"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "sha256 do arquivo original, antes da normalização"
+            },
+            "rights": {
+              "enum": [
+                "confirmed",
+                "user-provided"
+              ],
+              "description": "confirmed: o usuário confirmou ter direito de reaproveitar (obrigatório para URL); user-provided: arquivo entregue pelo usuário"
+            },
+            "ingestedAt": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -269,6 +317,11 @@
             },
             "label": {
               "type": "string"
+            },
+            "time": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?-[0-9]+(\\.[0-9]+)?$",
+              "description": "trecho citado de um vídeo ou áudio, em segundos (ex.: 12.4-18)"
             }
           }
         }
@@ -296,7 +349,8 @@
             "DataFlowScene",
             "BeforeAfterScene",
             "ResultScene",
-            "UIDemoScene"
+            "UIDemoScene",
+            "MediaClipScene"
           ]
         },
         "duration": {
@@ -485,6 +539,25 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props/UIDemoScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MediaClipScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MediaClipScene"
               }
             }
           }
@@ -879,6 +952,108 @@
                   "type": "number",
                   "minimum": 1.1,
                   "maximum": 3
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      },
+      "MediaClipScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "Trecho de mídia do usuário (vídeo, imagem ou áudio) vindo do eav ingest, com o tempo citado na tela. Use para mostrar o original antes de explicar.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id de um asset de vídeo (.mp4/.webm), imagem (.png/.jpg/.webp) ou áudio (.m4a/.mp3/.wav)"
+          },
+          "visual": {
+            "type": "string",
+            "description": "para áudio: id de uma imagem mostrada no lugar (ex.: a forma de onda gerada pelo eav ingest)"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "segundo da mídia em que o trecho começa"
+          },
+          "mediaEnd": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "segundo da mídia em que o trecho acaba (padrão: início + duração da cena)"
+          },
+          "audio": {
+            "enum": [
+              "original",
+              "muted"
+            ],
+            "default": "original",
+            "description": "original: o som do trecho entra na trilha (sem narração nesta cena); muted: só imagem"
+          },
+          "frame": {
+            "type": "string",
+            "default": "auto",
+            "description": "Vocabulário em direction/effects.md (auto, phone, window, none)"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "frase citada do trecho, mostrada ao lado"
+          },
+          "notes": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "text"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "transcript": {
+            "type": "array",
+            "maxItems": 60,
+            "description": "falas do trecho com tempos relativos ao início da cena; viram a legenda quando audio é original",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start",
+                "end",
+                "text"
+              ],
+              "properties": {
+                "start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }

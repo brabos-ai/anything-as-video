@@ -22,7 +22,8 @@ O conteúdo decide o formato, não o tipo de entrada. O `eav-plan` começa por a
 - `linha-do-tempo`: `TitleScene`, `BulletScene` com os eventos em ordem (um por item), `CodeDiffScene` com a correção, `ResultScene`.
 - `explainer`: `TitleScene`, `BulletScene` com a intuição, `DataFlowScene` com o mecanismo, `ResultScene` com o resumo.
 - `demonstracao`: `TitleScene`, `UIDemoScene` com o print da tela inicial, `UIDemoScene` com a gravação do fluxo (destaque em cada clique citado, zoom no resultado pequeno), `ResultScene`. As telas vêm do `eav capture` (skill `eav-capture`). Sem frontend ou sem ambiente para rodar, use `explainer` com cenas marcadas `simulated` e diga isso em `meta.recipeReason`.
-- Os formatos `decupagem` e `mecanismo` dependem de cenas das próximas fases (`MediaClipScene`, animação de mecanismo). Até lá, use o formato mais próximo e registre isso em `meta.recipeReason`.
+- `decupagem`: `TitleScene`, depois pares de `MediaClipScene` (o trecho citado, com o som original e sem narração) e uma cena de explicação narrada (`BulletScene`, `DataFlowScene` ou `BeforeAfterScene`) que diz a mecânica daquele trecho, `ResultScene` com o resumo. Cite de 2 a 4 trechos de 4 a 15 s. A mídia vem do `eav ingest` (skill `eav-ingest-media`).
+- O formato `mecanismo` depende da animação de mecanismo das próximas fases. Até lá, use o formato mais próximo e registre isso em `meta.recipeReason`.
 
 ## Regras medidas
 
