@@ -96,7 +96,14 @@ A especificação técnica do agente está em [docs/especificacao-agente-code-to
 
 ## Status
 
-Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. Fase 3: captura de tela com o Playwright (`eav capture`), a cena `UIDemoScene` e a skill `eav-capture`. Fase 4: ingestão de mídia (`eav ingest`), transcrição local, a cena `MediaClipScene`, o formato `decupagem` e a skill `eav-ingest-media`. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam as fases seguintes.
+Na main: fases 0 a 2 do plano (MVP: instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR), fase 3 (captura de tela com o Playwright, `eav capture`, a cena `UIDemoScene` e a skill `eav-capture`) e fase 4 (ingestão de mídia com `eav ingest`, transcrição local, a cena `MediaClipScene`, o formato `decupagem` e a skill `eav-ingest-media`). A fase 5, voz e legenda, está quase pronta: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede com a voz certa para o idioma, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Falta a fase 6, com mais adaptadores (logs, documentos e planilhas, sites e terminal).
+
+### Recursos desejáveis
+
+Fora das fases, entram quando houver um uso real:
+
+- **Modo sem interação.** No uso normal o eav já roda dentro de um agente (Claude Code ou Codex), pelas skills. Um modo sem interação só faz sentido quando ninguém está conversando com o agente, como o CI gerar o vídeo de cada PR aberto ou um script agendado: algo chama o agente com `claude -p` ou `codex exec` e lê o `result.json` no formato de `kit/.eav/schemas/result.schema.json` (`done`, `stopped`, `needs-approval` ou `failed`).
+- **Correção automática.** Não depende do modo sem interação e pode entrar nas skills `eav-render` e `eav-qa`: corrigir o que o QA reprovar e renderizar de novo, com até 2 tentativas, registrando a causa quando a falha continuar.
 
 ## Licenças de terceiros
 
