@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "Como a voz fala termos que o espeak-ng lê errado. Só muda o áudio: legendas e tela seguem o texto do spec. Sem estas trocas, 'CI' vira 'cento e um' e 'CLI' vira 'cento e cinquenta e um' (algarismos romanos). 'ignoreCase' vale por entrada; a troca só pega a palavra inteira.",
+  "pt-br": [
+    { "match": "everything-as-video", "say": "évritin éz vídeo", "ignoreCase": true },
+    { "match": "eav", "say": "é a vê" },
+    { "match": "CI", "say": "cê i" },
+    { "match": "CLI", "say": "cê éle i" },
+    { "match": "QA", "say": "quê a" },
+    { "match": "API", "say": "a pê i" },
+    { "match": "URL", "say": "u érre éle" },
+    { "match": "JSON", "say": "djêison", "ignoreCase": true },
+    { "match": "npm", "say": "éne pê éme" },
+    { "match": "GitHub", "say": "guít rãb", "ignoreCase": true },
+    { "match": "flag", "say": "flég", "ignoreCase": true },
+    { "match": "flags", "say": "flégs", "ignoreCase": true },
+    { "match": "loopback", "say": "lupbék", "ignoreCase": true },
+    { "match": "namespace", "say": "neimspeis", "ignoreCase": true }
+  ],
+  "en-us": [
+    { "match": "eav", "say": "E A V" }
+  ],
+  "en-gb": [
+    { "match": "eav", "say": "E A V" }
+  ]
+}

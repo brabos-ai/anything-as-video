@@ -3,6 +3,7 @@
 Uso:
   python -I kokoro_tts.py check
   python -I kokoro_tts.py build-voices <pasta-voices> <saida.npz>
+  python -I kokoro_tts.py list-voices <arquivo-de-vozes>
   python -I kokoro_tts.py synth <job.json>
 
 O job traz model, voices, lang, voice, speed e items [{id, text, out}].
@@ -38,6 +39,14 @@ def build_voices(src, out):
     print(json.dumps({"ok": True, "voices": sorted(voices)}))
 
 
+def list_voices(path):
+    import numpy as np
+
+    with np.load(path) as data:
+        names = sorted(data.files)
+    print(json.dumps({"ok": True, "voices": names}))
+
+
 def write_wav(path, samples, rate):
     import numpy as np
 
@@ -68,6 +77,8 @@ if __name__ == "__main__":
         check()
     elif cmd == "build-voices":
         build_voices(sys.argv[2], sys.argv[3])
+    elif cmd == "list-voices":
+        list_voices(sys.argv[2])
     elif cmd == "synth":
         synth(sys.argv[2])
     else:

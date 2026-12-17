@@ -30,7 +30,7 @@ O `eav setup --voice` cria um ambiente Python isolado na máquina do usuário e 
 | numpy | 2.5.5 | BSD-3-Clause | áudio e vetores de voz |
 | phonemizer | 3.6.0 | GPL-3.0 | texto para fonemas |
 | espeakng-loader | 0.2.4 | MIT (traz o espeak-ng, GPL-3.0) | biblioteca do espeak-ng usada pelo phonemizer |
-| Kokoro-82M (onnx-community/Kokoro-82M-v1.0-ONNX) | revisão fixada no setup | Apache-2.0 | modelo e vozes, baixados do Hugging Face |
+| Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | release model-files-v1.1 do kokoro-onnx, sha256 fixado | Apache-2.0 | modelo e vozes em ONNX, baixados de github.com/thewh1teagle/kokoro-onnx; alternativa: onnx-community/Kokoro-82M-v1.0-ONNX no Hugging Face |
 
 O phonemizer e o espeak-ng são GPL-3.0: o eav só os chama como programas instalados pelo próprio usuário, sem copiar nem distribuir código deles.
 

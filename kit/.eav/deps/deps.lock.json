@@ -52,7 +52,7 @@
     "voice": {
       "kind": "voice-lock",
       "path": "voice/voice.lock.json",
-      "note": "eav setup --voice (ou --profile full): Python 3.12/3.13, kokoro-onnx com hashes fixos e modelo Kokoro-82M v1.0 em ONNX"
+      "note": "eav setup --voice (ou --profile full): Python 3.12/3.13, kokoro-onnx com hashes fixos e modelo Kokoro-82M v1.0 em ONNX (release do kokoro-onnx no GitHub, Hugging Face como alternativa)"
     }
   },
   "later": {

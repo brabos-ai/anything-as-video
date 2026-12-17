@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "engine": "kokoro",
-  "description": "Voz local (fase 5). eav setup --voice cria um ambiente Python, instala os pacotes com hash fixo e baixa o modelo do Hugging Face. Depois disso a narração roda sem rede.",
+  "description": "Voz local (fase 5). eav setup --voice cria um ambiente Python, instala os pacotes com hash fixo e baixa o modelo Kokoro: primeiro do release oficial do kokoro-onnx no GitHub, e do Hugging Face se o GitHub falhar. Depois disso a narração roda sem rede.",
   "python": { "min": "3.12", "max": "3.13" },
   "requirements": "voice/requirements.lock.txt",
   "packages": {
@@ -12,22 +12,42 @@
     "espeakng-loader": { "version": "0.2.4", "license": "MIT (empacota o espeak-ng, GPL-3.0)", "note": "instalado na máquina pelo setup, não vai no zip do eav" }
   },
   "model": {
-    "source": "https://huggingface.co",
-    "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
     "upstream": "hexgrad/Kokoro-82M",
     "license": "Apache-2.0",
-    "revision": null,
-    "revisionNote": "null = o setup resolve o commit de main, baixa por esse commit e grava commit e sha256 em cache/voice/state.json; troque por um commit fixo depois do primeiro download",
-    "files": {
-      "model": { "path": "onnx/model.onnx", "sha256": null }
-    },
+    "sourceNote": "As fontes são tentadas na ordem. EAV_VOICE_SOURCE=github ou EAV_VOICE_SOURCE=huggingface força uma só.",
+    "sources": [
+      {
+        "name": "github",
+        "kind": "github-release",
+        "repo": "thewh1teagle/kokoro-onnx",
+        "tag": "model-files-v1.1",
+        "note": "release do autor do kokoro-onnx (código MIT, modelo Apache-2.0), o mesmo que o README do kokoro-onnx 0.6.1 manda baixar",
+        "files": {
+          "model": { "path": "kokoro-v1.0.onnx", "sha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a" },
+          "voices": { "path": "voices-v1.0.bin", "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" }
+        },
+        "hosts": ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]
+      },
+      {
+        "name": "huggingface",
+        "kind": "huggingface",
+        "source": "https://huggingface.co",
+        "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+        "revision": null,
+        "revisionNote": "null = o setup resolve o commit de main, baixa por esse commit e grava commit e sha256 em cache/voice/state.json",
+        "files": {
+          "model": { "path": "onnx/model.onnx", "sha256": null }
+        },
+        "hosts": ["huggingface.co", "*.hf.co"]
+      }
+    ],
     "voices": {
-      "pf_dora": { "language": "pt-BR", "sha256": null },
-      "pm_alex": { "language": "pt-BR", "sha256": null },
-      "pm_santa": { "language": "pt-BR", "sha256": null },
-      "af_heart": { "language": "en-US", "sha256": null },
-      "am_michael": { "language": "en-US", "sha256": null }
+      "pf_dora": { "language": "pt-BR" },
+      "pm_alex": { "language": "pt-BR" },
+      "pm_santa": { "language": "pt-BR" },
+      "af_heart": { "language": "en-US" },
+      "am_michael": { "language": "en-US" }
     }
   },
-  "hosts": ["pypi.org", "files.pythonhosted.org", "huggingface.co", "*.hf.co"]
+  "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co (alternativa)", "*.hf.co (alternativa)"]
 }

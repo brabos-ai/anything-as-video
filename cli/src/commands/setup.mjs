@@ -8,7 +8,7 @@ import { kitDir } from '../lib/paths.mjs';
 
 export const summary = 'Baixa e fixa as dependências de render (npm ci com lock + Chromium) num cache local';
 export const usage = 'eav setup [--profile minimal|full] [--voice] [--skip-browser] [--project] [--json]';
-export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo do Hugging Face. Depois do setup, o render e a narração funcionam sem rede.';
+export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo Kokoro (release do kokoro-onnx no GitHub; Hugging Face como alternativa). Depois do setup, o render e a narração funcionam sem rede.';
 export const options = {
   profile: { type: 'string', env: 'EAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },

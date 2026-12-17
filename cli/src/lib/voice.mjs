@@ -9,7 +9,7 @@ import { narrationSentences } from './timing.mjs';
  * Narração local com Kokoro (fase 5).
  *
  * eav setup --voice prepara, com rede, um ambiente Python com kokoro-onnx (hashes fixos)
- * e o modelo Kokoro-82M v1.0 em ONNX. Depois disso, a síntese roda sem rede, dentro do
+ * e o modelo Kokoro-82M v1.0 em ONNX (release do kokoro-onnx no GitHub, ou Hugging Face). Depois disso, a síntese roda sem rede, dentro do
  * mesmo isolamento do render. Cada frase é falada inteira (entonação natural); quando a
  * frase tem mais de um bloco de legenda, o tempo dela é dividido pelos blocos conforme o
  * número de letras. A cena cresce quando a fala é mais longa que ela.
@@ -79,18 +79,17 @@ function findPython(lock) {
   return null;
 }
 
-/** Baixa um arquivo com curl (respeita o proxy do sistema). Devolve os cabeçalhos. */
-function download(url, dest) {
+/** Baixa um arquivo com curl (respeita o proxy do sistema e segue redirecionamentos). */
+function download(url, dest, hosts) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.part`;
   const r = run('curl', ['-fsSL', '--retry', '3', '-o', tmp, url]);
   if (r.missing) throw new EavError('O setup da voz precisa do curl para baixar o modelo.');
   if (r.status !== 0) {
     fs.rmSync(tmp, { force: true });
-    const host = new URL(url).host;
     throw new EavError(`não consegui baixar ${url}: ${r.stderr.trim().slice(-300)}`, {
       code: 'voice-download',
-      hint: `Verifique se a rede libera ${host} e os servidores de download *.hf.co.`,
+      hint: `Verifique se a rede libera ${hosts.join(', ')}.`,
     });
   }
   fs.renameSync(tmp, dest);
@@ -101,14 +100,77 @@ function hfJson(url) {
   if (r.status !== 0) {
     throw new EavError(`não consegui falar com o Hugging Face (${url}): ${r.stderr.trim().slice(-300)}`, {
       code: 'voice-download',
-      hint: 'O modelo Kokoro só é distribuído pelo Hugging Face: libere huggingface.co e *.hf.co.',
+      hint: 'Libere huggingface.co e *.hf.co, ou use a fonte do GitHub (EAV_VOICE_SOURCE=github).',
     });
   }
   return JSON.parse(r.stdout);
 }
 
+/** Fontes do modelo na ordem do lock (v1 vira uma fonte Hugging Face). EAV_VOICE_SOURCE escolhe uma. */
+export function modelSources(lock) {
+  const m = lock.model;
+  const all = m.sources ?? [{ name: 'huggingface', kind: 'huggingface', source: m.source, repo: m.repo, revision: m.revision, files: m.files, hosts: ['huggingface.co', '*.hf.co'] }];
+  const want = process.env.EAV_VOICE_SOURCE;
+  if (!want) return all;
+  const picked = all.filter((s) => s.name === want);
+  if (!picked.length) throw new EavError(`EAV_VOICE_SOURCE=${want} não existe no lock (tenho ${all.map((s) => s.name).join(', ')}).`);
+  return picked;
+}
+
+/** Baixa (ou reaproveita) um arquivo e confere o sha256 do lock. Devolve o sha256. */
+function fetchChecked({ url, dest, expected, known, hosts, log, rel }) {
+  if (exists(dest)) {
+    const got = sha256File(dest);
+    if ((expected && got === expected) || (!expected && known && got === known)) return got;
+  }
+  log(`baixando ${rel}`);
+  download(url, dest, hosts);
+  const got = sha256File(dest);
+  if (expected && expected !== got) {
+    fs.rmSync(dest, { force: true });
+    throw new EavError(`${rel} veio com sha256 ${got}, o lock pede ${expected}.`, { code: 'voice-hash' });
+  }
+  return got;
+}
+
+/** Release do GitHub: um .onnx e um arquivo de vozes já no formato do kokoro-onnx. */
+function fetchFromGithub({ src, dir, prev, log }) {
+  const base = path.join('model', 'github', src.tag);
+  const sha = {};
+  for (const key of ['model', 'voices']) {
+    const rel = src.files[key].path;
+    const url = `https://github.com/${src.repo}/releases/download/${src.tag}/${rel}`;
+    sha[rel] = fetchChecked({ url, dest: path.join(dir, base, rel), expected: src.files[key].sha256, known: prev.model?.sha256?.[rel], hosts: src.hosts, log, rel });
+  }
+  return {
+    model: { source: 'github', repo: src.repo, revision: src.tag, pinnedFromMain: false, path: path.join(base, src.files.model.path), sha256: sha },
+    voicesFile: path.join(base, src.files.voices.path),
+  };
+}
+
+/** Hugging Face: modelo + um .bin por voz, juntados num .npz pelo kokoro_tts.py. */
+function fetchFromHuggingface({ src, dir, prev, voices, kit, python, log }) {
+  const revision = src.revision ?? (prev.model?.repo === src.repo && prev.model?.pinnedFromMain ? prev.model.revision : null) ?? hfJson(`${src.source}/api/models/${src.repo}/revision/main`).sha;
+  if (!/^[0-9a-f]{40}$/.test(revision ?? '')) throw new EavError(`commit inválido para ${src.repo}: ${revision}`);
+  const files = { model: src.files.model.path, ...Object.fromEntries(voices.map((v) => [v, `voices/${v}.bin`])) };
+  const sha = {};
+  for (const [key, rel] of Object.entries(files)) {
+    const known = prev.model?.revision === revision ? prev.model.sha256?.[rel] : null;
+    const expected = key === 'model' ? src.files.model.sha256 : (src.files.voices?.[key]?.sha256 ?? null);
+    sha[rel] = fetchChecked({ url: `${src.source}/${src.repo}/resolve/${revision}/${rel}`, dest: path.join(dir, 'model', revision, rel), expected, known, hosts: src.hosts ?? ['huggingface.co', '*.hf.co'], log, rel });
+  }
+  const voicesFile = path.join('model', revision, 'voices.npz');
+  const b = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'build-voices', path.join(dir, 'model', revision, 'voices'), path.join(dir, voicesFile)]);
+  if (b.status !== 0) throw new EavError(`não consegui montar o arquivo de vozes: ${(b.stderr || b.stdout).slice(-600)}`);
+  return {
+    model: { source: 'huggingface', repo: src.repo, revision, pinnedFromMain: !src.revision, path: path.join('model', revision, src.files.model.path), sha256: sha },
+    voicesFile,
+  };
+}
+
 /**
  * Prepara a voz (com rede): venv + pacotes com hash + modelo + vozes.
+ * O modelo vem da primeira fonte do lock que funcionar (GitHub, depois Hugging Face).
  * Arquivos com sha256 no lock são conferidos; os outros têm o sha256 gravado em state.json.
  */
 export function setupVoice({ kit, opts = {}, log = () => {} }) {
@@ -136,42 +198,53 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   const check = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'check']);
   if (check.status !== 0) throw new EavError(`o ambiente da voz não importou: ${(check.stderr || check.stdout).slice(-800)}`);
 
-  const m = lock.model;
-  const revision = m.revision ?? (prev.model?.repo === m.repo && prev.model?.pinnedFromMain ? prev.model.revision : null) ?? hfJson(`${m.source}/api/models/${m.repo}/revision/main`).sha;
-  if (!/^[0-9a-f]{40}$/.test(revision ?? '')) throw new EavError(`commit inválido para ${m.repo}: ${revision}`);
-  const files = { model: m.files.model.path, ...Object.fromEntries(Object.keys(m.voices).map((v) => [v, `voices/${v}.bin`])) };
-  const expected = { model: m.files.model.sha256, ...Object.fromEntries(Object.entries(m.voices).map(([v, x]) => [v, x.sha256])) };
-  const hashes = {};
-  for (const [key, rel] of Object.entries(files)) {
-    const dest = path.join(dir, 'model', revision, rel);
-    const known = prev.model?.revision === revision ? prev.model.sha256?.[rel] : null;
-    if (exists(dest) && known && sha256File(dest) === known) {
-      hashes[rel] = known;
-      continue;
+  const voices = Object.keys(lock.model.voices);
+  const failures = [];
+  let got = null;
+  for (const src of modelSources(lock)) {
+    try {
+      log(`modelo: fonte ${src.name} (${src.repo})`);
+      got = src.kind === 'github-release' ? fetchFromGithub({ src, dir, prev, log }) : fetchFromHuggingface({ src, dir, prev, voices, kit, python, log });
+      const have = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'list-voices', path.join(dir, got.voicesFile)]);
+      if (have.status !== 0) throw new EavError(`não consegui ler o arquivo de vozes: ${(have.stderr || have.stdout).slice(-400)}`);
+      const listed = JSON.parse(have.stdout.trim().split('\n').pop()).voices;
+      const missing = voices.filter((v) => !listed.includes(v));
+      if (missing.length) throw new EavError(`o arquivo de vozes de ${src.name} não tem ${missing.join(', ')}.`);
+      break;
+    } catch (e) {
+      // hash errado não cai para a próxima fonte: é sinal de arquivo trocado, não de rede
+      if (e.code === 'voice-hash') throw e;
+      failures.push(`${src.name}: ${e.message}`);
+      log(`fonte ${src.name} falhou: ${e.message}`);
+      got = null;
     }
-    log(`baixando ${rel}`);
-    download(`${m.source}/${m.repo}/resolve/${revision}/${rel}`, dest);
-    const got = sha256File(dest);
-    if (expected[key] && expected[key] !== got) {
-      fs.rmSync(dest, { force: true });
-      throw new EavError(`${rel} veio com sha256 ${got}, o lock pede ${expected[key]}.`);
-    }
-    hashes[rel] = got;
   }
-  steps.push({ step: 'voz: modelo', status: 'done', detail: `${m.repo}@${revision.slice(0, 10)} (${Object.keys(files).length} arquivos)` });
-  const voicesFile = path.join('model', revision, 'voices.npz');
-  const b = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'build-voices', path.join(dir, 'model', revision, 'voices'), path.join(dir, voicesFile)]);
-  if (b.status !== 0) throw new EavError(`não consegui montar o arquivo de vozes: ${(b.stderr || b.stdout).slice(-600)}`);
+  if (!got) throw new EavError(`não consegui baixar o modelo Kokoro de nenhuma fonte. ${failures.join(' | ')}`, { code: 'voice-download', hint: 'Libere github.com e release-assets.githubusercontent.com (ou huggingface.co e *.hf.co).' });
+  steps.push({ step: 'voz: modelo', status: 'done', detail: `${got.model.source}: ${got.model.repo}@${got.model.revision.slice(0, 16)}` });
   const state = {
     engine: 'kokoro',
     requirementsSha: reqSha,
-    model: { repo: m.repo, revision, pinnedFromMain: !m.revision, path: path.join('model', revision, m.files.model.path), sha256: hashes, license: m.license },
-    voicesFile,
-    voices: Object.keys(m.voices),
+    model: { ...got.model, license: lock.model.license },
+    voicesFile: got.voicesFile,
+    voices,
     at: new Date().toISOString(),
   };
   writeJson(path.join(dir, 'state.json'), state);
   return { dir, steps, state };
+}
+
+/** Léxico de pronúncia do kit (voice/lexicon.json) para um idioma: lista de [regex, fala]. */
+export function loadLexicon(kit, lang) {
+  const lex = readJson(path.join(kit, 'voice', 'lexicon.json'));
+  return (lex?.[lang] ?? []).map((e) => {
+    const word = e.match.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return [new RegExp(`(?<![\\p{L}\\p{N}_-])${word}(?![\\p{L}\\p{N}_-])`, e.ignoreCase ? 'giu' : 'gu'), e.say];
+  });
+}
+
+/** Texto que vai para a voz: o da legenda com as trocas do léxico aplicadas. */
+export function spokenText(text, lexicon) {
+  return lexicon.reduce((t, [re, say]) => t.replace(re, say), text);
 }
 
 export function voiceLanguage(voice) {
@@ -248,13 +321,15 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   const audioDir = path.join(runDir, 'audio');
   fs.mkdirSync(audioDir, { recursive: true });
   const engineId = status.stub ? 'stub' : `${status.state.model.repo}@${status.state.model.revision}`;
+  const lexicon = loadLexicon(kit, lang);
   const plan = [];
   const todo = [];
   for (const scene of spec.scenes) {
     const parts = narrationSentences(scene.narration).map((sentence, i) => {
-      const key = sha256Text(JSON.stringify([engineId, voice, speed, sentence.text])).slice(0, 16);
+      const say = spokenText(sentence.text, lexicon);
+      const key = sha256Text(JSON.stringify([engineId, voice, speed, say])).slice(0, 16);
       const out = path.join(audioDir, `${scene.id}-${i + 1}-${key}.wav`);
-      if (!exists(out)) todo.push({ id: `${scene.id}-${i + 1}`, text: sentence.text, out });
+      if (!exists(out)) todo.push({ id: `${scene.id}-${i + 1}`, text: say, out });
       return { ...sentence, out };
     });
     plan.push({ scene, parts });

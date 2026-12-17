@@ -39,7 +39,7 @@ Depois de instalar:
 
 ```sh
 eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
-eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do Hugging Face)
+eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do release do kokoro-onnx no GitHub; Hugging Face como alternativa)
 eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
 ```
 
@@ -56,7 +56,7 @@ eav spec validate <pasta-do-run>                    # schema, evidências e regr
 eav render <pasta-do-run> --offline                 # compõe, renderiza sem rede e roda o QA
 ```
 
-Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai narrado (vozes pt-BR: `pf_dora`, `pm_alex`, `pm_santa`); `eav render --no-voice` ignora a voz. O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
+Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai narrado (vozes pt-BR: `pf_dora`, `pm_alex`, `pm_santa`). Siglas que a voz lê errado, como CI, QA e JSON, ganham pronúncia própria em `kit/.eav/voice/lexicon.json`, sem mudar as legendas; `eav render --no-voice` ignora a voz. O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
 
 ## Desenvolvimento
 
