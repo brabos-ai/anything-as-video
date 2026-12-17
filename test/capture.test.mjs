@@ -60,7 +60,15 @@ test('eav capture recusa roteiro inválido antes de abrir o navegador', () => {
 
 test('captura do app de exemplo: prints, gravação, caixas dos cliques e senha mascarada', { skip, timeout: 240000 }, () => {
   const run = newRun();
-  const r = eav(['capture', DEMO, '--run', run, '--add-to-spec', '--json']);
+  // mesmo roteiro do exemplo, com a caixa do campo de senha medida no print de erro
+  // (a mensagem de erro empurra o campo para baixo, então a caixa do passo de digitação não serve)
+  const script = JSON.parse(fs.readFileSync(DEMO, 'utf8'));
+  script.app.start.cwd = path.dirname(DEMO);
+  const erroStep = script.steps.find((st) => st.action === 'screenshot' && st.id === 'erro');
+  erroStep.highlight = [...(erroStep.highlight ?? []), '#senha'];
+  const scriptFile = path.join(tmpDir('eav-roteiro-'), 'capture.json');
+  fs.writeFileSync(scriptFile, JSON.stringify(script));
+  const r = eav(['capture', scriptFile, '--run', run, '--add-to-spec', '--json']);
   assert.equal(r.code, 0, r.out);
   const cap = json(r);
   assert.equal(cap.status, 'done');
@@ -92,9 +100,10 @@ test('captura do app de exemplo: prints, gravação, caixas dos cliques e senha 
   assert.ok(cap.masked.includes('input[type="password"]'));
 
   // o campo de senha sai coberto: no print de erro, a caixa do campo não tem os pontos pretos da senha
-  const senha = cap.steps.find((s) => s.selector === '#senha' && s.box);
-  assert.ok(senha, 'passo da senha com caixa');
-  const erro = path.join(run, cap.screenshots[1].path);
+  const erroShot = cap.screenshots.find((s) => s.id === 'erro');
+  const senha = erroShot.highlights.find((h) => h.selector === '#senha');
+  assert.ok(senha, 'caixa do campo de senha no print de erro');
+  const erro = path.join(run, erroShot.path);
   const b = senha.box;
   const px = crop(erro, { x: Math.round(b.x + b.w * 0.1), y: Math.round(b.y + b.h * 0.3), w: Math.round(b.w * 0.6), h: Math.round(b.h * 0.4) });
   let dark = 0;
