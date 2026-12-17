@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Decupagem de um trecho ingerido",
+    "language": "pt-BR",
+    "recipe": "decupagem",
+    "recipeReason": "Exemplo de teste: um vídeo curto do usuário citado com som original e explicado em seguida.",
+    "sources": [
+      {
+        "kind": "exemplo",
+        "ref": "examples/specs/bad-direction/clip-narrated-over",
+        "note": "spec escrito à mão para testes; o vídeo é um tom com tela lisa gerado com ffmpeg"
+      }
+    ]
+  },
+  "format": {
+    "preset": "landscape",
+    "fps": 30
+  },
+  "theme": "default",
+  "voice": null,
+  "assets": [
+    {
+      "id": "media-reel",
+      "path": "assets/reel.mp4",
+      "provenance": "user",
+      "simulated": false,
+      "width": 180,
+      "height": 320,
+      "duration": 6,
+      "hasAudio": true,
+      "source": {
+        "origin": "file",
+        "name": "reel.mp4",
+        "sha256": "54f3a33700eb1d9867e468f1698db5ba864cb510f3f35856411665eda1670158",
+        "rights": "user-provided",
+        "ingestedAt": "2026-12-17T18:00:00Z",
+        "tool": "eav ingest"
+      },
+      "note": "vídeo de exemplo"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-trecho",
+      "type": "observed",
+      "claim": "No trecho 0:00 a 0:05, o vídeo apresenta o problema.",
+      "ref": {
+        "material": "ingest-reel",
+        "time": "0-5",
+        "label": "reel"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "abertura",
+      "type": "TitleScene",
+      "duration": 2.5,
+      "props": {
+        "kicker": "decupagem",
+        "title": "Como esse reel prende"
+      }
+    },
+    {
+      "id": "trecho-1",
+      "type": "MediaClipScene",
+      "duration": 5.4,
+      "evidenceIds": [
+        "ev-trecho"
+      ],
+      "props": {
+        "title": "O trecho original",
+        "media": "media-reel",
+        "mediaStart": 0,
+        "mediaEnd": 5,
+        "audio": "original",
+        "frame": "auto",
+        "notes": [
+          {
+            "at": 1,
+            "text": "Abre com o problema"
+          }
+        ],
+        "transcript": [
+          {
+            "start": 0.3,
+            "end": 2.5,
+            "text": "Você perde tempo procurando comandos?"
+          }
+        ]
+      },
+      "narration": "Aqui eu falo por cima do som original do vídeo."
+    },
+    {
+      "id": "explica",
+      "type": "BulletScene",
+      "duration": 4,
+      "narration": "O reel abre com uma pergunta que nomeia a dor.",
+      "evidenceIds": [
+        "ev-trecho"
+      ],
+      "props": {
+        "title": "Por que funciona",
+        "bullets": [
+          "Pergunta direta no primeiro segundo"
+        ]
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { compose } from './compose.mjs';
 import { hyperframesEnv, requireEngine } from './engine.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { qaVideo } from './qa.mjs';
-import { mixNarration, muxAudio, prepareNarration } from './voice.mjs';
+import { mixNarration, muxAudio, prepareClipAudio, prepareNarration } from './voice.mjs';
 import { totalDuration } from './spec.mjs';
 import fs from 'node:fs';
 
@@ -82,9 +82,17 @@ export async function renderRun(target, opts = {}) {
     const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default') });
     c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
   }
+  let clips = [];
+  try {
+    fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });
+    clips = prepareClipAudio({ spec, runDir });
+  } catch (err) {
+    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Confira a mídia do trecho (eav ingest de novo, se preciso).' });
+  }
   const composed = await compose({ spec, runDir, kit: c.kit, engine });
   const out = path.resolve(opts.output ?? path.join(runDir, 'video.mp4'));
-  const silent = voice ? path.join(runDir, 'logs', 'video-sem-audio.mp4') : out;
+  const withAudio = Boolean(voice) || clips.length > 0;
+  const silent = withAudio ? path.join(runDir, 'logs', 'video-sem-audio.mp4') : out;
   const logFile = path.join(runDir, 'logs', 'render.log');
   const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', silent, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
   if (opts.workers) args.push('-w', String(opts.workers));
@@ -107,16 +115,16 @@ export async function renderRun(target, opts = {}) {
   if (r.status !== 0) {
     return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: `HyperFrames falhou (código ${r.status})`, errors: [r.tail.slice(-1500)], next: `Veja ${path.relative(runDir, logFile)}.` });
   }
-  if (voice) {
+  if (withAudio) {
     try {
-      const wav = mixNarration({ timeline: voice.timeline, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', 'narracao.wav') });
+      const wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', voice ? 'narracao.wav' : 'trilha.wav') });
       muxAudio({ video: silent, wav, out });
       fs.rmSync(silent, { force: true });
     } catch (err) {
       return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'O vídeo sem áudio ficou em logs/video-sem-audio.mp4.' });
     }
   }
-  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, kit: c.kit });
+  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit });
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   const result = {
     ...base,
@@ -130,6 +138,7 @@ export async function renderRun(target, opts = {}) {
     renderSeconds: seconds,
     networkIsolated: isolated,
     voice: voice ? { engine: voice.engine, voice: voice.voice, test: voice.stub, timeline: 'audio/timeline.json' } : null,
+    clipAudio: clips.length ? clips.map((x) => ({ scene: x.scene, start: x.start, from: x.from, length: x.length })) : null,
     warnings: c.direction.warnings,
     errors: report.checks.filter((x) => !x.ok && x.level === 'error').map((x) => `${x.id}: ${x.detail}`),
     message: report.status === 'passed' ? 'vídeo renderizado e conferido' : 'o vídeo saiu, mas o QA reprovou',

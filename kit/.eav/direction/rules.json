@@ -8,7 +8,8 @@
   "effects": {
     "codeReveal": ["none", "lines"],
     "diagram": ["none", "fade", "zoom-in"],
-    "uiHighlight": ["click", "box"]
+    "uiHighlight": ["click", "box"],
+    "mediaFrame": ["auto", "phone", "window", "none"]
   },
   "recipes": {
     "pr-antes-depois": { "min": 60, "max": 120 },
@@ -40,6 +41,9 @@
     { "id": "one-idea-per-scene", "guide": "anti-patterns.md", "level": "warning", "summary": "narração com mais de uma ideia (\"e também\") vira outra cena" },
     { "id": "evidence-required", "guide": "anti-patterns.md", "level": "error", "summary": "toda cena factual aponta para evidência" },
     { "id": "capture-provenance", "guide": "anti-patterns.md", "level": "error", "summary": "UIDemoScene só mostra tela real vinda de eav capture (provenance captured); qualquer outra mídia vai marcada como simulação" },
+    { "id": "media-provenance", "guide": "sources.md", "level": "error", "summary": "MediaClipScene só mostra mídia do usuário com origem registrada (eav ingest: source com sha256); vídeo baixado precisa de direitos confirmados" },
+    { "id": "clip-audio-narration", "guide": "pacing.md", "level": "error", "summary": "trecho com áudio original não tem narração na mesma cena: cite, pare, depois explique" },
+    { "id": "quote-length", "guide": "pacing.md", "level": "warning", "summary": "trecho citado curto (até 20 s); o vídeo explica, não reprisa", "max": 20 },
     { "id": "simulated-marked", "guide": "anti-patterns.md", "level": "error", "summary": "simulação aparece marcada e nunca serve de prova" },
     { "id": "contrast-aa", "guide": "text-and-captions.md", "level": "error", "summary": "contraste mínimo WCAG AA (4.5:1) entre texto e fundo", "min": 4.5 },
     { "id": "draft-reviewed", "guide": "anti-patterns.md", "level": "warning", "summary": "spec rascunho (meta.draft) precisa de revisão do agente antes de publicar" }

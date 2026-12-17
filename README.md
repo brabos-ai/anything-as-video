@@ -41,10 +41,11 @@ Depois de instalar:
 eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
 eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do release do kokoro-onnx no GitHub; Hugging Face como alternativa)
                     # vozes por idioma e pronúncia: kit/.eav/voice/VOZES.md
+eav setup --transcribe  # opcional: transcrição local de vídeo e áudio (sherpa-onnx + Whisper small, baixado do GitHub)
 eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
 ```
 
-As skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-render` e `eav-qa` vão para `~/.claude/skills` (Claude Code) e `~/.agents/skills` (Codex). Toda pasta criada pelo eav ganha um `.gitignore` com `*`, para nada ir parar no git sem querer.
+As skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-render` e `eav-qa` vão para `~/.claude/skills` (Claude Code) e `~/.agents/skills` (Codex). Toda pasta criada pelo eav ganha um `.gitignore` com `*`, para nada ir parar no git sem querer.
 
 ## Uso
 
@@ -54,6 +55,7 @@ No agente, peça o vídeo com a skill `/eav-explain`. Pelo terminal, o fluxo é:
 eav plan --pr main..minha-branch --repo . --draft   # cria o run com o diff, a análise e um spec rascunho
 eav diagram fluxo.mmd --run <pasta-do-run> --id fluxo  # diagrama Mermaid vira SVG local
 eav capture roteiro.json --run <pasta-do-run> --add-to-spec  # sobe o app, segue os cliques, grava e tira prints
+eav ingest meu-reel.mp4 --run <pasta-do-run> --add-to-spec  # traz vídeo, imagem ou áudio com origem, transcrição e cortes
 eav spec validate <pasta-do-run>                    # schema, evidências e regras de direção
 eav render <pasta-do-run> --offline                 # compõe, renderiza sem rede e roda o QA
 ```
@@ -66,14 +68,21 @@ Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai na
 
 A captura entra no vídeo pela cena `UIDemoScene`, que mostra o print ou um trecho da gravação numa moldura de navegador, com destaque dos cliques, zoom e cursor. Telas capturadas levam o selo "captura real"; um mockup precisa vir marcado como simulação, e o QA reprova a cena que mostra tela gerada como se fosse real. Para ver tudo junto, `npm run demo:ui` captura o app de exemplo e renderiza um vídeo narrado.
 
+### Mídia do usuário
+
+`eav ingest` traz para o run um vídeo, reel, imagem ou áudio que a pessoa deu como insumo. O vídeo é normalizado em `assets/ingest/` (H.264, 30 fps, som AAC) e `ingest/<nome>/media.json` guarda a origem (arquivo ou link, sha256 do original, data e ferramenta), a transcrição, os cortes de plano, os quadros-chave, uma folha de contato e os trechos que dá para citar, com cenas e evidências sugeridas. A transcrição roda na máquina, sem serviço externo, depois de `eav setup --transcribe`; quem já tem legenda passa `--transcript legenda.srt`. Link só é baixado com `--rights-confirmed`, depois de a pessoa confirmar que pode usar o conteúdo, e pelo `yt-dlp` que ela mesma instalou; a URL fica guardada sem parâmetros de rastreio.
+
+A mídia entra no vídeo pela cena `MediaClipScene`: o trecho toca com o som original, numa moldura de celular (vídeo em pé) ou janela, com o selo "trecho original", a marca de tempo da origem, notas e a fala como legenda. O formato `decupagem` alterna trecho citado e explicação narrada. O QA reprova mídia sem origem registrada e narração por cima do som original. Para ver tudo junto, `npm run demo:media` cria um reel de exemplo, ingere e renderiza uma decupagem narrada.
+
 ## Desenvolvimento
 
 ```sh
 PUPPETEER_SKIP_DOWNLOAD=1 npm ci
 npx hyperframes browser ensure
-npm test              # instalador, schema, direção, compose, plan, captura, segredos e render sem rede
+npm test              # instalador, schema, direção, compose, plan, captura, ingestão, segredos e render sem rede
 npm run demo          # gera o vídeo de exemplo do PR em demo-out/pr-demo
 npm run demo:ui       # captura o app de exemplo e gera o vídeo em demo-out/ui-demo
+npm run demo:media    # reel de exemplo ingerido e explicado em demo-out/media-demo (precisa de voz e transcrição)
 npm run build         # dist/eav.mjs
 npm run pack:release  # zip do release com SHA256SUMS
 ```
@@ -87,7 +96,7 @@ A especificação técnica do agente está em [docs/especificacao-agente-code-to
 
 ## Status
 
-Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. Fase 3: captura de tela com o Playwright (`eav capture`), a cena `UIDemoScene` e a skill `eav-capture`. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam a ingestão de mídia (fase 4) e as fases seguintes.
+Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. Fase 3: captura de tela com o Playwright (`eav capture`), a cena `UIDemoScene` e a skill `eav-capture`. Fase 4: ingestão de mídia (`eav ingest`), transcrição local, a cena `MediaClipScene`, o formato `decupagem` e a skill `eav-ingest-media`. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam as fases seguintes.
 
 ## Licenças de terceiros
 

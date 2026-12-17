@@ -1,0 +1,4 @@
+{
+  "stage": "validate",
+  "match": "precisa ser maior que mediaStart"
+}

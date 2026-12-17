@@ -62,6 +62,11 @@ export function scanSecrets(runDir) {
   if (exists(capDir)) {
     for (const name of fs.readdirSync(capDir)) for (const f of ['capture.json', 'app.log']) files.push(`capture/${name}/${f}`);
   }
+  // mídia ingerida: o resumo e a transcrição (o que a pessoa fala no vídeo vira legenda)
+  const ingDir = path.join(runDir, 'ingest');
+  if (exists(ingDir)) {
+    for (const name of fs.readdirSync(ingDir)) for (const f of ['media.json', 'transcript.json']) files.push(`ingest/${name}/${f}`);
+  }
   const hits = [];
   for (const f of files) {
     const p = path.join(runDir, f);
@@ -90,7 +95,7 @@ function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
  * QA completo do vídeo: arquivo, decodificação, quadros e segredos.
  * O lint de direção entra junto (resultado já calculado pelo chamador).
  */
-export function qaVideo({ spec, runDir, video, direction, voice = null, kit = null }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
   const expected = PRESETS[spec.format.preset];
@@ -109,14 +114,14 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, kit = nu
       add('pixel-format', v?.pix_fmt === 'yuv420p', `${v?.pix_fmt} (esperado yuv420p)`);
       add('dimensions', v?.width === expected.width && v?.height === expected.height, `${v?.width}x${v?.height} (esperado ${expected.width}x${expected.height})`);
       add('duration', Math.abs(dur - want) <= 0.5, `${dur.toFixed(2)}s (spec ${want}s)`);
-      if (spec.voice && voice) {
-        add('audio', a?.codec_name === 'aac', a ? `áudio ${a.codec_name}, ${Number(a.duration ?? dur).toFixed(2)}s` : 'o spec pede voz e o vídeo saiu sem áudio');
+      if ((spec.voice && voice) || clips.length) {
+        add('audio', a?.codec_name === 'aac', a ? `áudio ${a.codec_name}, ${Number(a.duration ?? dur).toFixed(2)}s${clips.length ? `, ${clips.length} trecho(s) com som original` : ''}` : voice ? 'o spec pede voz e o vídeo saiu sem áudio' : 'o spec tem trecho com som original e o vídeo saiu sem áudio');
         if (a) {
           const vol = meanVolume(video);
           add('audio-level', vol !== null && vol > -45, vol === null ? 'não consegui medir o volume' : `volume médio ${vol.toFixed(1)} dB`);
           add('audio-sync', Math.abs(Number(a.duration ?? dur) - dur) <= 0.3, `áudio ${Number(a.duration ?? dur).toFixed(2)}s, vídeo ${dur.toFixed(2)}s`);
         }
-        if (voice.stub) add('voice-engine', false, 'narração feita com a voz de teste (EAV_VOICE_STUB), não use este vídeo', 'warning');
+        if (voice?.stub) add('voice-engine', false, 'narração feita com a voz de teste (EAV_VOICE_STUB), não use este vídeo', 'warning');
       } else if (a) add('audio', a.codec_name === 'aac', `áudio ${a.codec_name}`);
       else add('audio', true, spec.voice ? 'sem áudio: render pedido sem voz (--no-voice)' : 'sem áudio (spec sem voz)', 'info');
       if (spec.voice && a && kit) voiceLanguageCheck({ spec, runDir, voice, kit, add });

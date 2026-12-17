@@ -478,7 +478,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
 }
 
 /** Junta as falas numa trilha só, com cada bloco no seu instante. */
-export function mixNarration({ timeline, duration, runDir, out }) {
+export function mixNarration({ timeline = [], clips = [], duration, runDir, out }) {
   const total = Math.ceil(duration * RATE);
   const mix = new Int16Array(total);
   for (const sc of timeline) {
@@ -488,8 +488,45 @@ export function mixNarration({ timeline, duration, runDir, out }) {
       for (let i = 0; i < w.samples.length && at + i < total; i++) mix[at + i] = w.samples[i];
     }
   }
+  // áudio original dos trechos (MediaClipScene): soma por cima, com limite para não estourar
+  for (const c of clips) {
+    const w = readWav(path.join(runDir, c.file));
+    const at = Math.round(c.start * RATE);
+    for (let i = 0; i < w.samples.length && at + i < total; i++) mix[at + i] = Math.max(-32768, Math.min(32767, mix[at + i] + w.samples[i]));
+  }
   writeWav(out, mix);
   return out;
+}
+
+/**
+ * Corta o áudio original de cada MediaClipScene com audio "original" e grava em audio/,
+ * mono 24 kHz, com volume normalizado e fade curto nas pontas. Devolve onde cada um entra no vídeo.
+ */
+export function prepareClipAudio({ spec, runDir }) {
+  const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
+  const clips = [];
+  let t = 0;
+  for (const s of spec.scenes) {
+    const p = s.props;
+    const a = s.type === 'MediaClipScene' ? assets.get(p.media) : null;
+    if (a && (p.audio ?? 'original') === 'original' && a.hasAudio !== false && !/\.(png|jpe?g|webp|svg)$/i.test(a.path)) {
+      const from = p.mediaStart ?? 0;
+      let end = p.mediaEnd ?? from + s.duration;
+      if (a.duration) end = Math.min(end, a.duration);
+      const len = Math.min(end - from, s.duration);
+      if (len > 0.05) {
+        const rel = path.join('audio', `trecho-${s.id}.wav`);
+        const fadeOut = Math.min(0.2, len / 4);
+        const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(from), '-t', String(len), '-i', path.join(runDir, a.path), '-vn', '-ac', '1',
+          '-af', `loudnorm=I=-18:TP=-2:LRA=11,afade=t=in:st=0:d=0.05,afade=t=out:st=${Math.max(0, len - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`,
+          '-ar', String(RATE), '-c:a', 'pcm_s16le', path.join(runDir, rel)]);
+        if (r.status === 0 && exists(path.join(runDir, rel))) clips.push({ scene: s.id, start: Math.round(t * 1000) / 1000, from, length: Math.round(len * 1000) / 1000, file: rel });
+        else if (!/does not contain any stream|Output file .* does not contain/i.test(r.stderr)) throw new EavError(`não consegui cortar o áudio do trecho ${s.id}: ${r.stderr.trim().slice(-400)}`);
+      }
+    }
+    t += s.duration;
+  }
+  return clips;
 }
 
 /** Coloca a trilha de voz no MP4 (vídeo copiado, áudio AAC). */
