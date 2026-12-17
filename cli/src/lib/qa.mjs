@@ -11,6 +11,13 @@ export function probe(file) {
   return JSON.parse(r.stdout);
 }
 
+/** Volume médio (dB) da trilha de áudio, ou null. */
+export function meanVolume(file) {
+  const r = run('ffmpeg', ['-v', 'info', '-nostdin', '-i', file, '-map', '0:a:0', '-af', 'volumedetect', '-f', 'null', '-']);
+  const m = r.stderr.match(/mean_volume:\s*(-?[\d.]+) dB/);
+  return m ? Number(m[1]) : null;
+}
+
 export function decodeCheck(file) {
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-f', 'null', '-']);
   return { ok: r.status === 0 && !r.stderr.trim(), errors: r.stderr.trim().split('\n').filter(Boolean).slice(0, 10) };
@@ -62,7 +69,7 @@ export function scanSecrets(runDir) {
  * QA completo do vídeo: arquivo, decodificação, quadros e segredos.
  * O lint de direção entra junto (resultado já calculado pelo chamador).
  */
-export function qaVideo({ spec, runDir, video, direction }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
   const expected = PRESETS[spec.format.preset];
@@ -81,8 +88,16 @@ export function qaVideo({ spec, runDir, video, direction }) {
       add('pixel-format', v?.pix_fmt === 'yuv420p', `${v?.pix_fmt} (esperado yuv420p)`);
       add('dimensions', v?.width === expected.width && v?.height === expected.height, `${v?.width}x${v?.height} (esperado ${expected.width}x${expected.height})`);
       add('duration', Math.abs(dur - want) <= 0.5, `${dur.toFixed(2)}s (spec ${want}s)`);
-      if (a) add('audio', a.codec_name === 'aac', `áudio ${a.codec_name}`);
-      else add('audio', true, spec.voice ? 'sem áudio: a voz entra na fase 5' : 'sem áudio (spec sem voz)', 'info');
+      if (spec.voice && voice) {
+        add('audio', a?.codec_name === 'aac', a ? `áudio ${a.codec_name}, ${Number(a.duration ?? dur).toFixed(2)}s` : 'o spec pede voz e o vídeo saiu sem áudio');
+        if (a) {
+          const vol = meanVolume(video);
+          add('audio-level', vol !== null && vol > -45, vol === null ? 'não consegui medir o volume' : `volume médio ${vol.toFixed(1)} dB`);
+          add('audio-sync', Math.abs(Number(a.duration ?? dur) - dur) <= 0.3, `áudio ${Number(a.duration ?? dur).toFixed(2)}s, vídeo ${dur.toFixed(2)}s`);
+        }
+        if (voice.stub) add('voice-engine', false, 'narração feita com a voz de teste (EAV_VOICE_STUB), não use este vídeo', 'warning');
+      } else if (a) add('audio', a.codec_name === 'aac', `áudio ${a.codec_name}`);
+      else add('audio', true, spec.voice ? 'sem áudio: render pedido sem voz (--no-voice)' : 'sem áudio (spec sem voz)', 'info');
       const dec = decodeCheck(video);
       add('decode', dec.ok, dec.ok ? 'decodifica do início ao fim sem erro' : dec.errors.join(' | '));
     }

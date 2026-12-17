@@ -3,13 +3,16 @@ import path from 'node:path';
 import { EavError, exists, readJson, run as exec, sha256File, which, writeJson } from '../lib/util.mjs';
 import { findInstall, locateSelf } from '../lib/paths.mjs';
 import { describeEngine, hyperframesEnv } from '../lib/engine.mjs';
+import { setupVoice } from '../lib/voice.mjs';
+import { kitDir } from '../lib/paths.mjs';
 
 export const summary = 'Baixa e fixa as dependências de render (npm ci com lock + Chromium) num cache local';
-export const usage = 'eav setup [--profile minimal|full] [--skip-browser] [--project] [--json]';
-export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Depois do setup, o render funciona sem rede.';
+export const usage = 'eav setup [--profile minimal|full] [--voice] [--skip-browser] [--project] [--json]';
+export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo do Hugging Face. Depois do setup, o render e a narração funcionam sem rede.';
 export const options = {
   profile: { type: 'string', env: 'EAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },
+  voice: { type: 'boolean' },
   project: { type: 'boolean' },
   global: { type: 'boolean' },
 };
@@ -72,7 +75,11 @@ export async function run(v) {
     versions: { hyperframes: engine.hyperframes.version, shiki: engine.shiki.version, mermaidCli: engine.mermaid.version },
     at: new Date().toISOString(),
   };
-  if (profile === 'full') steps.push({ step: 'voz e transcrição', status: 'skipped', detail: 'entram nas fases 4 e 5' });
+  if (profile === 'full' || v.voice) {
+    const vs = setupVoice({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`eav setup: ${m}\n`) });
+    steps.push(...vs.steps);
+    state.voice = { dir: vs.dir, revision: vs.state.model.revision, voices: vs.state.voices };
+  }
   writeJson(path.join(engineDir, '.setup.json'), state);
   const result = { status: 'done', profile, engine: engineDir, steps, versions: state.versions, browserPath };
   const text = [`Setup (${profile}) pronto em ${engineDir}`, ...steps.map((s) => `  ${s.step}: ${s.status} (${s.detail})`), 'Confira com: eav doctor --offline'].join('\n');

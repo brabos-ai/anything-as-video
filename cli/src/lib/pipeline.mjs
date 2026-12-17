@@ -8,6 +8,9 @@ import { compose } from './compose.mjs';
 import { hyperframesEnv, requireEngine } from './engine.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { qaVideo } from './qa.mjs';
+import { mixNarration, muxAudio, prepareNarration } from './voice.mjs';
+import { totalDuration } from './spec.mjs';
+import fs from 'node:fs';
 
 /** Carrega e valida um spec (schema + sentido + direção). */
 export function check(target, opts = {}) {
@@ -65,11 +68,25 @@ export async function renderRun(target, opts = {}) {
     return writeResult(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec ainda é rascunho (meta.draft)', next: 'Revise roteiro e narração e remova meta.draft.' });
   }
   const engine = requireEngine(opts);
-  const composed = await compose({ spec: c.spec, runDir, kit: c.kit, engine });
-  const out = path.resolve(opts.output ?? path.join(runDir, 'video.mp4'));
-  const logFile = path.join(runDir, 'logs', 'render.log');
   writeJson(path.join(runDir, 'logs', '.keep.json'), {});
-  const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', out, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
+  let spec = c.spec;
+  let voice = null;
+  if (spec.voice && !opts.noVoice) {
+    try {
+      voice = prepareNarration({ spec, runDir, kit: c.kit, offline: Boolean(opts.offline), opts });
+    } catch (err) {
+      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'Veja logs/voice.log.' });
+    }
+    spec = voice.spec;
+    // com voz, cada cena já cabe a fala: refaz os avisos de direção com as durações novas
+    const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default') });
+    c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
+  }
+  const composed = await compose({ spec, runDir, kit: c.kit, engine });
+  const out = path.resolve(opts.output ?? path.join(runDir, 'video.mp4'));
+  const silent = voice ? path.join(runDir, 'logs', 'video-sem-audio.mp4') : out;
+  const logFile = path.join(runDir, 'logs', 'render.log');
+  const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', silent, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
   if (opts.workers) args.push('-w', String(opts.workers));
   let cmd = process.execPath;
   let cmdArgs = args;
@@ -90,7 +107,16 @@ export async function renderRun(target, opts = {}) {
   if (r.status !== 0) {
     return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: `HyperFrames falhou (código ${r.status})`, errors: [r.tail.slice(-1500)], next: `Veja ${path.relative(runDir, logFile)}.` });
   }
-  const report = qaVideo({ spec: c.spec, runDir, video: out, direction: c.direction });
+  if (voice) {
+    try {
+      const wav = mixNarration({ timeline: voice.timeline, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', 'narracao.wav') });
+      muxAudio({ video: silent, wav, out });
+      fs.rmSync(silent, { force: true });
+    } catch (err) {
+      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'O vídeo sem áudio ficou em logs/video-sem-audio.mp4.' });
+    }
+  }
+  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice });
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   const result = {
     ...base,
@@ -103,6 +129,7 @@ export async function renderRun(target, opts = {}) {
     durationSeconds: composed.duration,
     renderSeconds: seconds,
     networkIsolated: isolated,
+    voice: voice ? { engine: voice.engine, voice: voice.voice, test: voice.stub, timeline: 'audio/timeline.json' } : null,
     warnings: c.direction.warnings,
     errors: report.checks.filter((x) => !x.ok && x.level === 'error').map((x) => `${x.id}: ${x.detail}`),
     message: report.status === 'passed' ? 'vídeo renderizado e conferido' : 'o vídeo saiu, mas o QA reprovou',

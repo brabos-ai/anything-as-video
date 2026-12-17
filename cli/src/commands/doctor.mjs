@@ -8,6 +8,7 @@ import { gitRoot, trackedFiles } from '../lib/gitignore.mjs';
 import { resolveEngine, fontFiles } from '../lib/engine.mjs';
 import { offlineWrapper } from '../lib/isolate.mjs';
 import { renderRun } from '../lib/pipeline.mjs';
+import { voiceStatus } from '../lib/voice.mjs';
 
 export const summary = 'Confere o ambiente (Node, FFmpeg, Chromium, fontes, instalação, .gitignore); --offline faz um render de teste sem rede';
 export const usage = 'eav doctor [--offline] [--project] [--json]';
@@ -73,7 +74,8 @@ export async function run(v) {
     }
     add('chromium', Boolean(browser), browser ? `chrome-headless-shell em ${browser}` : 'Chromium do render não encontrado', 'eav setup', true);
   }
-  add('voice', true, 'voz (Kokoro) ainda não instalada: entra na fase 5; os vídeos saem sem áudio e com legenda', null, false);
+  const vs = voiceStatus({ project: v.project, global: v.global });
+  add('voice', vs.ready, vs.ready ? `voz pronta: ${vs.detail}` : `voz Kokoro não instalada (${vs.detail}); specs com voice falham no render`, 'eav setup --voice', false);
   const isolation = offlineWrapper();
   add('network-isolation', Boolean(isolation), isolation ? 'dá para renderizar com a rede bloqueada (eav render --offline)' : 'este sistema não permite isolar a rede (o render continua sem acessar a rede por padrão)', null, false);
 

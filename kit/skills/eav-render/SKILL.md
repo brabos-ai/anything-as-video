@@ -9,6 +9,7 @@ Esta sessão só precisa da pasta do run. Não abra rede, não baixe nada e não
 
 1. Confira o ambiente uma vez por máquina: `eav doctor` (se faltar algo, `eav setup` roda antes, com rede, fora desta sessão).
 2. Renderize: `eav render <run> --offline`
+   - Com `voice` no spec, o render gera a narração antes (sem rede) e mistura o áudio. Se falhar na etapa `voice`, rode `eav setup --voice` ou renderize com `--no-voice`.
    - `--offline` bloqueia a rede de verdade no Linux. Onde não dá, o render roda sem acessar a rede de qualquer forma; o `result.json` diz `networkIsolated`.
    - `--quality draft` para rascunho rápido, `delivery` para a versão final.
 3. Leia `result.json`:

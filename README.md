@@ -39,6 +39,7 @@ Depois de instalar:
 
 ```sh
 eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
+eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do Hugging Face)
 eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
 ```
 
@@ -55,7 +56,7 @@ eav spec validate <pasta-do-run>                    # schema, evidências e regr
 eav render <pasta-do-run> --offline                 # compõe, renderiza sem rede e roda o QA
 ```
 
-O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
+Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai narrado (vozes pt-BR: `pf_dora`, `pm_alex`, `pm_santa`); `eav render --no-voice` ignora a voz. O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
 
 ## Desenvolvimento
 
@@ -77,7 +78,7 @@ A especificação técnica do agente está em [docs/especificacao-agente-code-to
 
 ## Status
 
-Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. Ainda faltam captura de tela com Playwright (fase 3), ingestão de mídia (fase 4), voz com Kokoro (fase 5) e as fases seguintes.
+Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam captura de tela com Playwright (fase 3), ingestão de mídia (fase 4) e as fases seguintes.
 
 ## Licenças de terceiros
 

@@ -19,6 +19,21 @@ Dependências indiretas com licenças que pedem atenção, todas usadas sem modi
 - `@img/sharp-libvips-*` (LGPL-3.0-or-later), carregada dinamicamente pelo sharp.
 - `elkjs` (EPL-2.0 OR GPL-3.0-or-later), usada pelo Mermaid.
 
+## Voz (opcional, `eav setup --voice`)
+
+O `eav setup --voice` cria um ambiente Python isolado na máquina do usuário e instala os pacotes abaixo do PyPI, com versões e hashes fixados em `kit/.eav/voice/requirements.lock.txt`. Nada disso vai no zip do release.
+
+| Pacote | Versão | Licença | Uso |
+|---|---|---|---|
+| kokoro-onnx | 0.6.1 | MIT | síntese de voz com o modelo Kokoro |
+| onnxruntime | 1.32.0 | MIT | execução do modelo ONNX |
+| numpy | 2.5.5 | BSD-3-Clause | áudio e vetores de voz |
+| phonemizer | 3.6.0 | GPL-3.0 | texto para fonemas |
+| espeakng-loader | 0.2.4 | MIT (traz o espeak-ng, GPL-3.0) | biblioteca do espeak-ng usada pelo phonemizer |
+| Kokoro-82M (onnx-community/Kokoro-82M-v1.0-ONNX) | revisão fixada no setup | Apache-2.0 | modelo e vozes, baixados do Hugging Face |
+
+O phonemizer e o espeak-ng são GPL-3.0: o eav só os chama como programas instalados pelo próprio usuário, sem copiar nem distribuir código deles.
+
 FFmpeg não é distribuído: o usuário instala pelo sistema.
 
 Não usamos Remotion (licença própria) nem GSAP (licença não OSI). As ideias de direção de vídeo e de onde vieram estão em `kit/.eav/direction/sources.md`. Nenhum trecho de outro projeto foi copiado nesta versão.

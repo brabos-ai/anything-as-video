@@ -131,7 +131,14 @@
             "string",
             "null"
           ],
-          "pattern": "^[a-z]{2}_[a-z0-9]+$"
+          "pattern": "^[a-z]{2}_[a-z0-9]+$",
+          "description": "voz do Kokoro: pf_dora, pm_alex ou pm_santa (pt-BR); af_heart ou am_michael (en-US)"
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2,
+          "description": "velocidade da fala (1 = normal)"
         }
       }
     },

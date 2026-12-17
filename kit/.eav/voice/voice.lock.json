@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "engine": "kokoro",
+  "description": "Voz local (fase 5). eav setup --voice cria um ambiente Python, instala os pacotes com hash fixo e baixa o modelo do Hugging Face. Depois disso a narração roda sem rede.",
+  "python": { "min": "3.12", "max": "3.13" },
+  "requirements": "voice/requirements.lock.txt",
+  "packages": {
+    "kokoro-onnx": { "version": "0.6.1", "license": "MIT" },
+    "onnxruntime": { "version": "1.32.0", "license": "MIT" },
+    "numpy": { "version": "2.5.5", "license": "BSD-3-Clause e outras" },
+    "phonemizer": { "version": "3.6.0", "license": "GPL-3.0-or-later", "note": "instalado na máquina pelo setup, não vai no zip do eav" },
+    "espeakng-loader": { "version": "0.2.4", "license": "MIT (empacota o espeak-ng, GPL-3.0)", "note": "instalado na máquina pelo setup, não vai no zip do eav" }
+  },
+  "model": {
+    "source": "https://huggingface.co",
+    "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+    "upstream": "hexgrad/Kokoro-82M",
+    "license": "Apache-2.0",
+    "revision": null,
+    "revisionNote": "null = o setup resolve o commit de main, baixa por esse commit e grava commit e sha256 em cache/voice/state.json; troque por um commit fixo depois do primeiro download",
+    "files": {
+      "model": { "path": "onnx/model.onnx", "sha256": null }
+    },
+    "voices": {
+      "pf_dora": { "language": "pt-BR", "sha256": null },
+      "pm_alex": { "language": "pt-BR", "sha256": null },
+      "pm_santa": { "language": "pt-BR", "sha256": null },
+      "af_heart": { "language": "en-US", "sha256": null },
+      "am_michael": { "language": "en-US", "sha256": null }
+    }
+  },
+  "hosts": ["pypi.org", "files.pythonhosted.org", "huggingface.co", "*.hf.co"]
+}

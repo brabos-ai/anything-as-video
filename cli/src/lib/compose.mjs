@@ -80,6 +80,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .eav-num{flex:none;width:4.2ch;text-align:right;color:var(--muted);opacity:0.6;padding-right:1ch}
 .eav-mark{flex:none;width:2ch;text-align:center;font-weight:700}
 .eav-add .eav-mark{color:var(--good)}.eav-del .eav-mark{color:var(--bad)}
+.eav-line code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .eav-del code{text-decoration:line-through;text-decoration-color:rgba(248,113,113,0.55)}
 .eav-note{position:absolute;left:0;right:0;top:0;display:flex;gap:${u(20)};align-items:flex-start;font-size:${u(vertical ? 36 : 34)};line-height:1.35;font-weight:600;background:var(--surface);border-left:${u(6)} solid var(--accent);padding:${u(24)} ${u(28)};border-radius:${u(14)}}
 .eav-note-k{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(46)};height:${u(46)};border-radius:50%;background:var(--accent);color:var(--bg);font-size:${u(26)};font-weight:800}

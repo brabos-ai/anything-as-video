@@ -25,7 +25,8 @@ Schema: `schemas/video.spec.schema.json`. Pontos que mais reprovam:
 - **Transições:** `cut` (padrão), `fade` só na abertura, no fechamento ou em `chapter: true`, `push-left`/`push-right` com sentido de avanço, `zoom-in` para detalhe.
 - **Diagramas:** escreva Mermaid num `.mmd` e gere o SVG com `eav diagram arquivo.mmd --run <run> --id nome`; adicione o asset que o comando imprime.
 - **Assets:** caminho relativo ao run, sem URL; `provenance` sempre preenchida; simulação com `"simulated": true`.
-- **Idioma:** `meta.language` é `pt-BR` ou `en-US`; a voz (fase 5) segue o idioma.
+- **Idioma:** `meta.language` é `pt-BR` ou `en-US`.
+- **Voz:** para vídeo narrado, use `"voice": {"engine": "kokoro", "voice": "pf_dora"}` (pt-BR: `pf_dora`, `pm_alex`, `pm_santa`; en-US: `af_heart`, `am_michael`). A `narration` de cada cena vira fala e legenda, e a cena cresce se a fala for mais longa. Precisa de `eav setup --voice` uma vez.
 
 ## 4. Confira antes do render
 

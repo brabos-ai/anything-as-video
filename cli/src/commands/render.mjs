@@ -3,13 +3,14 @@ import { EavError } from '../lib/util.mjs';
 import { renderRun } from '../lib/pipeline.mjs';
 
 export const summary = 'Valida, compõe, renderiza o MP4 e roda o QA (sem rede; use --offline para isolar a rede de verdade)';
-export const usage = 'eav render <pasta-do-run> [--out video.mp4] [--quality draft|looks|delivery] [--offline] [--force] [--json]';
-export const details = 'Lê só a pasta do run. Escreve video.mp4, captions.srt, qa/qa-report.json, qa/contact-sheet.png e result.json.';
+export const usage = 'eav render <pasta-do-run> [--out video.mp4] [--quality draft|looks|delivery] [--offline] [--no-voice] [--force] [--json]';
+export const details = 'Lê só a pasta do run. Com voice no spec, narra cada cena com o Kokoro local (sem rede) e alonga a cena até caber a fala. Escreve video.mp4, captions.srt, audio/, qa/qa-report.json, qa/contact-sheet.png e result.json.';
 export const options = {
   out: { type: 'string' },
   quality: { type: 'string' },
   offline: { type: 'boolean', env: 'EAV_OFFLINE' },
   force: { type: 'boolean' },
+  noVoice: { type: 'boolean' },
   workers: { type: 'string' },
   reviewed: { type: 'boolean' },
   project: { type: 'boolean' },
@@ -22,7 +23,7 @@ export async function run(v, pos) {
   const result = await renderRun(pos[0], { ...v, output: v.out, requireReviewed: v.reviewed });
   const lines = [];
   if (result.status === 'done') {
-    lines.push(`Vídeo pronto: ${result.video} (${result.durationSeconds}s, render em ${result.renderSeconds}s${result.networkIsolated ? ', sem rede' : ''})`);
+    lines.push(`Vídeo pronto: ${result.video} (${result.durationSeconds}s, render em ${result.renderSeconds}s${result.networkIsolated ? ', sem rede' : ''}${result.voice ? `, voz ${result.voice.voice}` : ''})`);
     lines.push(`  folha de contato: ${result.contactSheet}`, `  legendas: ${result.captions}`, `  QA: ${result.qaReport}`);
     for (const w of result.warnings ?? []) lines.push(`  aviso [${w.rule}] ${w.scene ? `cena ${w.scene}: ` : ''}${w.message} (${w.guide})`);
   } else {

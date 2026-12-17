@@ -52,22 +52,37 @@ export function changeTimes(scene) {
   return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);
 }
 
-/**
- * Quebra a narração em legendas: frase por frase, no máximo ~12 palavras por bloco,
- * com o tempo da cena dividido pelo número de palavras.
- */
-export function captionCues(scene, { maxWords = 12 } = {}) {
-  const text = (scene.narration ?? '').replace(/\s+/g, ' ').trim();
+/** Frases da narração, cada uma já quebrada em blocos de legenda de no máximo ~12 palavras. */
+export function narrationSentences(narration, { maxWords = 12 } = {}) {
+  const text = (narration ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return [];
   const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g) ?? [text];
-  const chunks = [];
+  const out = [];
   for (const s of sentences) {
     const words = s.trim().split(' ').filter(Boolean);
     if (!words.length) continue;
     const parts = Math.ceil(words.length / maxWords);
     const per = Math.ceil(words.length / parts);
+    const chunks = [];
     for (let i = 0; i < words.length; i += per) chunks.push(words.slice(i, i + per).join(' '));
+    out.push({ text: words.join(' '), chunks });
   }
+  return out;
+}
+
+/** Blocos de legenda da narração, em ordem. */
+export function narrationChunks(narration, opts = {}) {
+  return narrationSentences(narration, opts).flatMap((s) => s.chunks);
+}
+
+/**
+ * Legendas da cena. Com voz, usa os tempos reais de cada bloco falado (scene.voiceCues).
+ * Sem voz, divide o tempo da cena pelo número de palavras.
+ */
+export function captionCues(scene, opts = {}) {
+  if (Array.isArray(scene.voiceCues)) return scene.voiceCues.map((c) => ({ start: r2(c.start), end: r2(c.end), text: c.text }));
+  const chunks = narrationChunks(scene.narration, opts);
+  if (!chunks.length) return [];
   const total = chunks.reduce((n, c) => n + c.split(' ').length, 0);
   const start = 0.2;
   const usable = Math.max(0.5, scene.duration - start - 0.3);
