@@ -29,6 +29,18 @@ npm test
 - Write code, comments, docs and messages in English. Portuguese is only for data that is Portuguese on purpose, such as the pt-BR pronunciation lexicon or pt-BR on-screen labels.
 - Do not add dependencies that send data over the network at render time. Rendering must stay offline.
 
+## Releases
+
+`main` is where pull requests land. Every push to `main` refreshes the `main` pre-release (installed with `--main`).
+
+A stable release goes out through the `production` branch:
+
+1. On `main`, set `"version"` in `package.json` to the new version (`X.Y.Z`) in a pull request.
+2. Open a pull request from `main` to `production`. It lists everything that goes into the release.
+3. When it is merged, the `release` workflow reads the version from `package.json`, creates the tag `vX.Y.Z` on that commit and publishes the stable release with the zip and `SHA256SUMS`. The installers pick it up through `releases/latest`.
+
+If the tag `vX.Y.Z` already exists, the workflow fails with "Version already released" and publishes nothing: bump the version on `main` and open a new pull request to `production`. Beta builds still come from a `vX.Y.Z-beta.N` tag.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).

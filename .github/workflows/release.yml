@@ -1,16 +1,22 @@
 name: release
 
 # Publishes the zip and SHA256SUMS to a GitHub release.
-# - tag vX.Y.Z        -> stable release
-# - tag vX.Y.Z-beta.N -> beta channel pre-release
-# - push to main      -> "main" pre-release (replaced on every push)
+# - push to production -> stable release vX.Y.Z, with X.Y.Z read from package.json
+#                         (fails if the tag vX.Y.Z already exists: bump the version first)
+# - tag vX.Y.Z-beta.N  -> beta channel pre-release
+# - tag vX.Y.Z         -> stable release (manual fallback; production is the usual way)
+# - push to main       -> "main" pre-release (replaced on every push)
 on:
   push:
     tags: ['v*']
-    branches: [main]
+    branches: [main, production]
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -18,6 +24,31 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: channel
+        id: ch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            case "${GITHUB_REF_NAME}" in *-beta.*) echo "channel=beta" >> "$GITHUB_OUTPUT" ;; *) echo "channel=stable" >> "$GITHUB_OUTPUT" ;; esac
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_NAME}" = production ]; then
+            version="$(node -p "require('./package.json').version")"
+            if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error title=Invalid version::package.json has version \"$version\"; production releases need X.Y.Z."
+              exit 1
+            fi
+            tag="v$version"
+            if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --silent 2>/dev/null; then
+              echo "::error title=Version already released::The tag ${tag} already exists. Bump \"version\" in package.json on main, then open a new pull request from main to production."
+              exit 1
+            fi
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+            echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=main" >> "$GITHUB_OUTPUT"
+            echo "tag=main" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,16 +57,6 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - run: npm run build
-      - name: channel
-        id: ch
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            case "${GITHUB_REF_NAME}" in *-beta.*) echo "channel=beta" >> "$GITHUB_OUTPUT" ;; *) echo "channel=stable" >> "$GITHUB_OUTPUT" ;; esac
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "channel=main" >> "$GITHUB_OUTPUT"
-            echo "tag=main" >> "$GITHUB_OUTPUT"
-          fi
       - name: package
         run: node scripts/pack-release.mjs --channel "${{ steps.ch.outputs.channel }}" --out release
       - name: publish
@@ -44,12 +65,14 @@ jobs:
           TAG: ${{ steps.ch.outputs.tag }}
           CHANNEL: ${{ steps.ch.outputs.channel }}
         run: |
+          # --target makes GitHub create the tag on this commit, so the release does not depend on a git push of the tag
           if [ "$CHANNEL" = main ]; then
             gh release delete main --yes --cleanup-tag 2>/dev/null || true
-            git tag -f main && git push -f origin refs/tags/main
-            gh release create main release/* --prerelease --title "main (latest build)" --notes "Automatic build of the main branch (${GITHUB_SHA})."
+            gh release create main release/* --target "$GITHUB_SHA" --prerelease --title "main (latest build)" --notes "Automatic build of the main branch (${GITHUB_SHA})."
           elif [ "$CHANNEL" = beta ]; then
             gh release create "$TAG" release/* --prerelease --title "$TAG" --generate-notes
-          else
+          elif [ "${GITHUB_REF_TYPE}" = tag ]; then
             gh release create "$TAG" release/* --title "$TAG" --generate-notes
+          else
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
           fi
