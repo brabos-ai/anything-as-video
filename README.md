@@ -13,10 +13,73 @@ A entrada pode ser praticamente qualquer conteúdo: um Pull Request, uma funcion
 5. **Spec do vídeo:** o plano vira uma especificação estruturada (por exemplo, em JSON), que descreve cenas, textos, assets, efeitos e tempos. É, na prática, o vídeo descrito em JSON.
 6. **Renderização isolada:** uma sessão separada lê essa spec e gera o vídeo usando as skills e ferramentas deste repositório.
 
+O pedido e a análise acontecem numa sessão com rede. O render acontece numa sessão separada, que lê só o spec e os assets locais e pode rodar com a rede bloqueada.
+
+## Instalação
+
+Precisa de Node.js 22.19 ou mais novo e do FFmpeg. O repositório é privado, então os downloads usam um token do GitHub (nesta ordem: `EAV_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` ou `gh auth token`). O token só é usado nos downloads e nunca é gravado.
+
+Linux e macOS:
+
+```sh
+curl -fsSL -H "Authorization: Bearer $(gh auth token)" \
+  https://raw.githubusercontent.com/xmaiconx/everything-as-video/main/install.sh | sh -s -- --providers claude,codex
+```
+
+Windows (PowerShell):
+
+```powershell
+$h = @{ Authorization = "Bearer $(gh auth token)" }
+& ([scriptblock]::Create((irm -Headers $h https://raw.githubusercontent.com/xmaiconx/everything-as-video/main/install.ps1))) -Providers claude,codex
+```
+
+Sem terminal (agente ou CI) o instalador nunca pergunta nada: sem `--providers` ele sai com código 1 e diz qual flag falta. Outras opções: `--project` (instala em `./.eav` e nas pastas de skills do projeto), `--version X.Y.Z`, `--channel beta`, `--main`, `--ref <branch>` (compila na hora, precisa de npm), `--zip <arquivo>` (zip local), `--force` e `--json`.
+
+Depois de instalar:
+
+```sh
+eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
+eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do release do kokoro-onnx no GitHub; Hugging Face como alternativa)
+eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
+```
+
+As skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-render` e `eav-qa` vão para `~/.claude/skills` (Claude Code) e `~/.agents/skills` (Codex). Toda pasta criada pelo eav ganha um `.gitignore` com `*`, para nada ir parar no git sem querer.
+
+## Uso
+
+No agente, peça o vídeo com a skill `/eav-explain`. Pelo terminal, o fluxo é:
+
+```sh
+eav plan --pr main..minha-branch --repo . --draft   # cria o run com o diff, a análise e um spec rascunho
+eav diagram fluxo.mmd --run <pasta-do-run> --id fluxo  # diagrama Mermaid vira SVG local
+eav spec validate <pasta-do-run>                    # schema, evidências e regras de direção
+eav render <pasta-do-run> --offline                 # compõe, renderiza sem rede e roda o QA
+```
+
+Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai narrado (vozes pt-BR: `pf_dora`, `pm_alex`, `pm_santa`). Siglas que a voz lê errado, como CI, QA e JSON, ganham pronúncia própria em `kit/.eav/voice/lexicon.json`, sem mudar as legendas; `eav render --no-voice` ignora a voz. O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
+
+## Desenvolvimento
+
+```sh
+PUPPETEER_SKIP_DOWNLOAD=1 npm ci
+npx hyperframes browser ensure
+npm test              # instalador, schema, direção, compose, plan, segredos e render sem rede
+npm run demo          # gera o vídeo de exemplo do PR em demo-out/pr-demo
+npm run build         # dist/eav.mjs
+npm run pack:release  # zip do release com SHA256SUMS
+```
+
+Pastas: `cli/` (o comando eav), `kit/` (o que é instalado: schemas, guias de direção, tema, skills), `examples/` (specs válidos, inválidos e que quebram a direção), `test/` e `scripts/`.
+
 ## Documento de referência
+
 
 A especificação técnica do agente está em [docs/especificacao-agente-code-to-video.md](docs/especificacao-agente-code-to-video.md). Ela descreve restrições, arquitetura, pipeline, contratos de arquivos e critérios de aceite, com foco inicial em transformar código e PRs em vídeo.
 
 ## Status
 
-Repositório em fase inicial. Ainda não há código implementado.
+Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam captura de tela com Playwright (fase 3), ingestão de mídia (fase 4) e as fases seguintes.
+
+## Licenças de terceiros
+
+Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

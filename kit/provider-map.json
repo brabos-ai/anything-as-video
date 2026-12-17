@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "providers": {
+    "claude": {
+      "label": "Claude Code",
+      "skills": { "global": "~/.claude/skills", "project": ".claude/skills" }
+    },
+    "codex": {
+      "label": "Codex",
+      "skills": { "global": "~/.agents/skills", "project": ".agents/skills" }
+    }
+  }
+}

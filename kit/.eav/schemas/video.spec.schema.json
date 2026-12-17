@@ -1,0 +1,758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://everything-as-video/schemas/video.spec.schema.json",
+  "title": "video.spec.json (schemaVersion 1)",
+  "description": "O vídeo inteiro em JSON. Único contrato entre a sessão de planejamento e a sessão de render.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "meta",
+    "format",
+    "evidence",
+    "scenes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "language",
+        "recipe"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "language": {
+          "enum": [
+            "pt-BR",
+            "en-US"
+          ]
+        },
+        "audience": {
+          "type": "string"
+        },
+        "recipe": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Formato escolhido em direction/formats.md"
+        },
+        "recipeReason": {
+          "type": "string",
+          "description": "Por que esse formato foi escolhido"
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "true enquanto o spec é um rascunho gerado sem revisão do agente"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Texto livre: pr, log, reel, planilha, conversa ou qualquer outro"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preset"
+      ],
+      "properties": {
+        "preset": {
+          "enum": [
+            "landscape",
+            "vertical",
+            "square"
+          ]
+        },
+        "fps": {
+          "enum": [
+            24,
+            25,
+            30,
+            60
+          ],
+          "default": 30
+        }
+      }
+    },
+    "theme": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "default": "default"
+    },
+    "voice": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "const": "kokoro"
+        },
+        "voice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z]{2}_[a-z0-9]+$",
+          "description": "voz do Kokoro: pf_dora, pm_alex ou pm_santa (pt-BR); af_heart ou am_michael (en-US)"
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2,
+          "description": "velocidade da fala (1 = normal)"
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scene"
+      }
+    }
+  },
+  "$defs": {
+    "localPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!\\\\)(?!.*(^|/)\\.\\.(/|$)).+$",
+      "description": "Caminho relativo dentro da pasta do run. URL, caminho absoluto e .. são recusados."
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "path": {
+          "$ref": "#/$defs/localPath"
+        },
+        "provenance": {
+          "enum": [
+            "captured",
+            "downloaded",
+            "generated",
+            "user"
+          ]
+        },
+        "simulated": {
+          "type": "boolean",
+          "default": false
+        },
+        "license": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "claim",
+        "ref"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "enum": [
+            "code",
+            "observed",
+            "inference",
+            "web"
+          ]
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "lines": {
+              "type": "string",
+              "pattern": "^[0-9]+(-[0-9]+)?$"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "material": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "sceneBase": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "duration",
+        "props"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "enum": [
+            "TitleScene",
+            "BulletScene",
+            "CodeDiffScene",
+            "DiagramScene",
+            "DataFlowScene",
+            "BeforeAfterScene",
+            "ResultScene"
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 120
+        },
+        "transitionIn": {
+          "type": "string",
+          "description": "Vocabulário em direction/transitions.md"
+        },
+        "chapter": {
+          "type": "boolean",
+          "description": "Marca início de capítulo (permite fade)"
+        },
+        "narration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "props": {
+          "type": "object"
+        }
+      }
+    },
+    "scene": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/sceneBase"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "TitleScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/TitleScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BulletScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/BulletScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CodeDiffScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/CodeDiffScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DiagramScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/DiagramScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DataFlowScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/DataFlowScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BeforeAfterScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/BeforeAfterScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ResultScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/ResultScene"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "props": {
+      "TitleScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subtitle": {
+            "type": "string"
+          }
+        }
+      },
+      "BulletScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "bullets"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "bullets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "CodeDiffScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "lines"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "text"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "add",
+                    "del",
+                    "ctx"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "lines"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lines": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "reveal": {
+            "type": "string",
+            "description": "Efeito de entrada do código (direction/effects.md)"
+          }
+        }
+      },
+      "DiagramScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "string",
+            "description": "id de um asset SVG ou imagem"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "description": "Efeito (direction/effects.md)"
+          }
+        }
+      },
+      "DataFlowScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "sub": {
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "default",
+                    "accent",
+                    "good",
+                    "bad"
+                  ]
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BeforeAfterScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/$defs/props/side"
+          },
+          "after": {
+            "$ref": "#/$defs/props/side"
+          },
+          "afterAt": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "side": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "points"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResultScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "footer": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

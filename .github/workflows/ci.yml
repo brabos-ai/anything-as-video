@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zip unzip
+      - name: dependências (versões fixadas pelo lockfile)
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: chrome headless do HyperFrames
+        run: npx hyperframes browser ensure
+        env:
+          HYPERFRAMES_NO_TELEMETRY: '1'
+          HYPERFRAMES_NO_UPDATE_CHECK: '1'
+      - name: build
+        run: npm run build
+      - name: testes
+        run: npm test

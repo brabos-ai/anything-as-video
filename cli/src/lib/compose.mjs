@@ -1,0 +1,240 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { EavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
+import { PRESETS, totalDuration } from './spec.mjs';
+import { loadTheme } from './theme.mjs';
+import { fontFiles, loadShiki } from './engine.mjs';
+import { captionCues } from './timing.mjs';
+import { SCENES } from '../scenes/index.mjs';
+
+const STRINGS = {
+  'pt-BR': { simulated: 'simulação', source: 'fonte', before: 'Antes', after: 'Depois' },
+  'en-US': { simulated: 'simulation', source: 'source', before: 'Before', after: 'After' },
+};
+
+const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', cs: 'csharp', php: 'php', sh: 'bash', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', css: 'css', html: 'html', c: 'c', h: 'c', cpp: 'cpp', swift: 'swift' };
+
+export function evidenceLabel(ev) {
+  if (!ev) return null;
+  if (ev.ref.label) return ev.ref.label;
+  if (ev.ref.path) return `${ev.ref.path}${ev.ref.lines ? `:${ev.ref.lines}` : ''}`;
+  if (ev.ref.url) {
+    try {
+      return new URL(ev.ref.url).host;
+    } catch {
+      return ev.ref.url;
+    }
+  }
+  return ev.ref.material ?? ev.id;
+}
+
+function srtTime(t) {
+  const ms = Math.round(t * 1000);
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+}
+
+async function codeTokens(engine, scene, theme) {
+  const p = scene.props;
+  const code = p.lines.map((l) => l.text).join('\n');
+  const ext = (p.file.split('.').pop() ?? '').toLowerCase();
+  const lang = (p.language ?? EXT_LANG[ext] ?? 'text').toLowerCase();
+  try {
+    const shiki = await loadShiki(engine);
+    const r = await shiki.codeToTokens(code, { lang, theme: theme.codeTheme ?? 'github-dark' });
+    return r.tokens;
+  } catch {
+    return null;
+  }
+}
+
+function baseCss(theme, W, H, unit, layout, vertical) {
+  const u = (n) => `${(n * unit).toFixed(1)}px`;
+  const c = theme.colors;
+  const vars = Object.entries(c).map(([k, v]) => `--${k}:${v}`).join(';');
+  return `:root{${vars}}
+html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'${theme.fonts.display}',sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+#root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:radial-gradient(ellipse at 20% 0%, var(--surface2) 0%, var(--bg) 55%)}
+.eav-scene{position:absolute;inset:0;overflow:hidden}
+.eav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padX.toFixed(1)}px ${layout.captionBand.toFixed(1)}px;display:flex;flex-direction:column}
+.eav-h{margin:0 0 ${u(36)};font-size:${u(vertical ? 58 : 60)};font-weight:800;letter-spacing:-0.02em;line-height:1.1}
+.eav-kicker{font-size:${u(28)};font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:${u(22)}}
+.eav-title{margin:0;font-size:${u(vertical ? 92 : 96)};line-height:1.04;font-weight:800;letter-spacing:-0.03em;max-width:${u(1500)}}
+.eav-title-bar{width:${u(160)};height:${u(10)};border-radius:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));margin:${u(36)} 0 ${u(30)};transform-origin:left center}
+.eav-subtitle{font-size:${u(40)};color:var(--muted);max-width:${u(1300)};line-height:1.3}
+.eav-list{list-style:none;padding:0;display:flex;flex-direction:column;gap:${u(30)}}
+.eav-list li{display:flex;align-items:center;gap:${u(28)};font-size:${u(vertical ? 46 : 48)};line-height:1.25;font-weight:600}
+.eav-dot{flex:none;width:${u(18)};height:${u(18)};border-radius:50%;background:var(--accent);box-shadow:0 0 0 ${u(8)} rgba(125,211,252,0.15)}
+.eav-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(56)};height:${u(56)};border-radius:50%;background:var(--good);color:var(--bg);font-weight:800;font-size:${u(34)}}
+.eav-footer{margin-top:${u(24)};font-size:${u(30)};color:var(--muted)}
+.eav-chip{font-family:'${theme.fonts.mono}',monospace;font-size:0.8em;padding:0.15em 0.6em;border-radius:999px;background:var(--surface2);color:var(--muted);margin-left:auto}
+.eav-code{background:var(--surface);border-radius:${u(22)};overflow:hidden;box-shadow:0 ${u(24)} ${u(60)} rgba(0,0,0,0.35);font-family:'${theme.fonts.mono}',monospace}
+.eav-code-head{display:flex;align-items:center;gap:${u(18)};padding:${u(16)} ${u(24)};background:var(--surface2);font-size:${u(24)};color:var(--muted)}
+.eav-dots{display:flex;gap:${u(9)}}.eav-dots i{width:${u(13)};height:${u(13)};border-radius:50%;background:var(--muted);opacity:0.45}
+.eav-code-body{padding:${u(14)} 0}
+.eav-line{position:relative;white-space:pre;line-height:1.55}
+.eav-line.eav-add{background:var(--addBg)}.eav-line.eav-del{background:var(--delBg)}
+.eav-hl{position:absolute;inset:0;background:var(--highlight);box-shadow:inset ${u(6)} 0 0 var(--accent)}
+.eav-line-in{position:relative;display:flex;padding-right:${u(24)}}
+.eav-num{flex:none;width:4.2ch;text-align:right;color:var(--muted);opacity:0.6;padding-right:1ch}
+.eav-mark{flex:none;width:2ch;text-align:center;font-weight:700}
+.eav-add .eav-mark{color:var(--good)}.eav-del .eav-mark{color:var(--bad)}
+.eav-line code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.eav-del code{text-decoration:line-through;text-decoration-color:rgba(248,113,113,0.55)}
+.eav-note{position:absolute;left:0;right:0;top:0;display:flex;gap:${u(20)};align-items:flex-start;font-size:${u(vertical ? 36 : 34)};line-height:1.35;font-weight:600;background:var(--surface);border-left:${u(6)} solid var(--accent);padding:${u(24)} ${u(28)};border-radius:${u(14)}}
+.eav-note-k{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(46)};height:${u(46)};border-radius:50%;background:var(--accent);color:var(--bg);font-size:${u(26)};font-weight:800}
+.eav-edges{position:absolute;left:0;top:0;overflow:visible}
+.eav-edge{fill:none;stroke:var(--muted);stroke-width:${u(4)}}
+.eav-edge-label{fill:var(--muted);font-size:${u(24)};font-family:'${theme.fonts.mono}',monospace}
+.eav-node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${u(10)};padding:${u(18)};border:${u(4)} solid;border-radius:${u(24)};background:var(--surface)}
+.eav-node-label{font-size:${u(38)};font-weight:700;line-height:1.15}
+.eav-node-sub{font-size:${u(24)};color:var(--muted);font-family:'${theme.fonts.mono}',monospace}
+.eav-ba{flex:1;display:flex;flex-direction:column;border-radius:${u(24)};padding:${u(34)} ${u(38)};background:var(--surface);border-top:${u(8)} solid}
+.eav-ba-before{border-color:var(--bad)}.eav-ba-after{border-color:var(--good)}
+.eav-ba-label{font-size:${u(30)};font-weight:800;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:${u(22)}}
+.eav-ba-before .eav-ba-label{color:var(--bad)}.eav-ba-after .eav-ba-label{color:var(--good)}
+.eav-ba ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:${u(18)}}
+.eav-ba li{font-size:${u(38)};line-height:1.3;font-weight:600}
+.eav-ba-arrow{align-self:center;font-size:${u(64)};color:var(--muted)}
+.eav-badge{position:absolute;top:${u(34)};left:${layout.padX.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
+.eav-ev{position:absolute;top:${u(34)};right:${layout.padX.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
+.eav-cap{position:absolute;left:${layout.padX.toFixed(1)}px;right:${layout.padX.toFixed(1)}px;bottom:${u(vertical ? 220 : 48)};display:flex;justify-content:center;z-index:10}
+.eav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
+.eav-progress{position:absolute;left:0;bottom:0;height:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:11}
+@keyframes eav-rise{from{opacity:0;transform:translateY(${u(28)})}to{opacity:1;transform:none}}
+@keyframes eav-fade{from{opacity:0}to{opacity:1}}
+@keyframes eav-pop{from{opacity:0;transform:scale(0.94)}to{opacity:1;transform:none}}
+@keyframes eav-slide-in{from{opacity:0;transform:translateX(${u(-36)})}to{opacity:1;transform:none}}
+@keyframes eav-grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes eav-tr-fade{from{opacity:0}to{opacity:1}}
+@keyframes eav-tr-push-left{from{transform:translateX(${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
+@keyframes eav-tr-push-right{from{transform:translateX(-${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
+@keyframes eav-tr-zoom-in{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}`;
+}
+
+/**
+ * Gera composition/index.html (HyperFrames) a partir do spec validado.
+ * Tudo vem de arquivos locais: fontes, assets e destaque de código.
+ */
+export async function compose({ spec, runDir, kit, engine }) {
+  const preset = PRESETS[spec.format.preset];
+  if (!preset) throw new EavError(`preset desconhecido: ${spec.format.preset}`);
+  const { width: W, height: H } = preset;
+  const fps = spec.format.fps ?? 30;
+  const theme = loadTheme(kit, spec.theme ?? 'default');
+  const unit = Math.min(W, H) / 1080;
+  const vertical = spec.format.preset === 'vertical';
+  const layout = {
+    padX: (vertical ? 72 : 110) * unit,
+    padTop: (vertical ? 170 : 110) * unit,
+    captionBand: (vertical ? 400 : 190) * unit,
+  };
+  const area = { x: layout.padX, y: layout.padTop, w: W - 2 * layout.padX, h: H - layout.padTop - layout.captionBand };
+  const strings = STRINGS[spec.meta.language] ?? STRINGS['en-US'];
+  const compDir = path.join(runDir, 'composition');
+  fs.rmSync(compDir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(compDir, 'assets'), { recursive: true });
+
+  // Fontes locais
+  const fonts = fontFiles(engine);
+  const faces = [];
+  for (const [kind, list] of Object.entries(fonts)) {
+    const family = kind === 'display' ? theme.fonts.display : theme.fonts.mono;
+    for (const f of list) {
+      const name = path.basename(f.file);
+      copyFile(f.file, path.join(compDir, 'fonts', name));
+      const range = f.subset === 'latin'
+        ? 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+        : 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+      faces.push(`@font-face{font-family:'${family}';font-style:normal;font-weight:${f.weight};font-display:block;src:url('fonts/${name}') format('woff2');unicode-range:${range}}`);
+    }
+  }
+
+  // Assets usados
+  const assetSrc = new Map();
+  for (const a of spec.assets ?? []) {
+    const ext = path.extname(a.path).toLowerCase();
+    const dest = `assets/${a.id}${ext}`;
+    copyFile(path.join(runDir, a.path), path.join(compDir, dest));
+    assetSrc.set(a.id, dest);
+  }
+  const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
+  const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
+
+  const clips = [];
+  const css = [];
+  const srt = [];
+  let t = 0;
+  let cueN = 0;
+  for (const [i, scene] of spec.scenes.entries()) {
+    const impl = SCENES[scene.type];
+    if (!impl) throw new EavError(`tipo de cena sem renderizador: ${scene.type}`);
+    const cls = `s${i}`;
+    const ctx = {
+      cls,
+      W,
+      H,
+      unit,
+      u: (n) => `${(n * unit).toFixed(1)}px`,
+      vertical,
+      area,
+      theme,
+      strings,
+      assetSrc: (id) => assetSrc.get(id),
+      code: scene.type === 'CodeDiffScene' ? await codeTokens(engine, scene, theme) : null,
+    };
+    const out = impl.render(scene, ctx);
+    if (out.css) css.push(out.css);
+    const tr = scene.transitionIn ?? 'cut';
+    const trStyle = tr !== 'cut' ? `animation:eav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
+    const simulated = scene.simulated || (scene.type === 'DiagramScene' && assets.get(scene.props.asset)?.simulated);
+    const evs = (scene.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
+    const evChip = evs.length
+      ? `<div class="eav-ev" style="animation:eav-fade .5s ease-out .6s both">${esc(strings.source)}: ${esc(evidenceLabel(evs[0]))}${evs.length > 1 ? ` +${evs.length - 1}` : ''}</div>`
+      : '';
+    const badge = simulated ? `<div class="eav-badge">${esc(strings.simulated)}</div>` : '';
+    const start = Math.round(t * 1000) / 1000;
+    clips.push(`<div id="scene-${esc(scene.id)}" class="clip eav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
+<div class="eav-in" style="${trStyle}">
+${out.html}
+</div>
+${badge}${evChip}
+</div>`);
+    for (const cue of captionCues(scene)) {
+      cueN++;
+      const s = Math.round((t + cue.start) * 1000) / 1000;
+      const d = Math.round((cue.end - cue.start) * 1000) / 1000;
+      clips.push(`<div id="cap-${cueN}" class="clip eav-cap" data-start="${s}" data-duration="${d}" data-track-index="2"><span>${esc(cue.text)}</span></div>`);
+      srt.push(`${cueN}\n${srtTime(t + cue.start)} --> ${srtTime(t + cue.end)}\n${cue.text}\n`);
+    }
+    t += scene.duration;
+  }
+  const total = totalDuration(spec);
+  clips.push(`<div id="progress" class="clip eav-progress" data-start="0" data-duration="${total}" data-track-index="3" style="animation:eav-progress ${total}s linear 0s both"></div>`);
+  css.push('@keyframes eav-progress{from{width:0}to{width:100%}}');
+
+  const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:";
+  const html = `<!doctype html>
+<html lang="${esc(spec.meta.language)}">
+<head>
+<meta charset="UTF-8"/>
+<meta http-equiv="Content-Security-Policy" content="${csp}"/>
+<title>${esc(spec.meta.title)}</title>
+<style>
+${faces.join('\n')}
+${baseCss(theme, W, H, unit, layout, vertical)}
+${css.join('\n')}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${W}" data-height="${H}" data-fps="${fps}">
+${clips.join('\n')}
+</div>
+</body>
+</html>
+`;
+  writeText(path.join(compDir, 'index.html'), html);
+  writeText(path.join(runDir, 'captions.srt'), srt.join('\n'));
+  return { compDir, index: path.join(compDir, 'index.html'), width: W, height: H, fps, duration: total, scenes: spec.scenes.length, captions: cueN };
+}

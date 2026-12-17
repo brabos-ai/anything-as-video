@@ -1,0 +1,31 @@
+{
+  "name": "default",
+  "description": "Tema escuro padrão. Copie para themes/custom/<nome>.json para criar o seu.",
+  "colors": {
+    "bg": "#0B1020",
+    "surface": "#131B33",
+    "surface2": "#1B2547",
+    "ink": "#F4F6FB",
+    "muted": "#A9B3CC",
+    "accent": "#7DD3FC",
+    "accent2": "#C4B5FD",
+    "good": "#4ADE80",
+    "bad": "#F87171",
+    "addBg": "rgba(74, 222, 128, 0.13)",
+    "delBg": "rgba(248, 113, 113, 0.13)",
+    "highlight": "rgba(125, 211, 252, 0.18)",
+    "badge": "#FBBF24",
+    "badgeInk": "#1A1200",
+    "captionBg": "rgba(5, 8, 18, 0.82)"
+  },
+  "textPairs": [["ink", "bg"], ["muted", "bg"], ["accent", "bg"], ["ink", "surface"], ["muted", "surface"], ["badgeInk", "badge"], ["ink", "captionBg"]],
+  "fonts": {
+    "display": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "codeTheme": "github-dark",
+  "voices": {
+    "pt-BR": "pf_dora",
+    "en-US": "af_heart"
+  }
+}
