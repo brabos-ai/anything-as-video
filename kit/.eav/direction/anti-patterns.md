@@ -10,3 +10,4 @@ Cada item traz o erro e a correção.
 6. **Corte no meio do destaque.** Erro: a cena de diff termina enquanto a linha destacada ainda é explicada. Correção: último passo pelo menos 1,5 s antes do fim. Regra `no-cut-mid-code`.
 7. **Segredo na tela.** Erro: token, senha ou URL interna aparece no código, no spec ou no log. Correção: o coletor mascara (`[REDACTED]`), e o `eav qa` reprova se achar padrão de segredo.
 8. **Rascunho publicado.** Erro: spec com `meta.draft: true` (gerado sem revisão). Correção: o agente revisa roteiro e narração e remove `draft`. Regra `draft-reviewed`.
+9. **Tela inventada passando por captura.** Erro: `UIDemoScene` com um print gerado ou baixado, sem marca. Correção: capturar o sistema rodando com `eav capture` (o asset sai com `provenance: captured` e o selo "captura real"); sem frontend ou sem ambiente, use uma animação explicativa com `simulated: true`. Captura real nunca leva `simulated: true`. Regra `capture-provenance`.

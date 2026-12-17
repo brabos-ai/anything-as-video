@@ -1,0 +1,4 @@
+{
+  "stage": "validate",
+  "match": "asset inexistente: tela-mock"
+}

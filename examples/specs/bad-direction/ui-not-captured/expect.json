@@ -1,0 +1,4 @@
+{
+  "rule": "capture-provenance",
+  "guide": "direction/anti-patterns.md"
+}

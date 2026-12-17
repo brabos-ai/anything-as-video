@@ -15,6 +15,7 @@ Você orquestra duas sessões. Esta é a **sessão de planejamento** (pode usar 
    - Qualquer outra coisa: `eav plan <arquivo|pasta|URL|"texto">... --title "..."`
    - Anote a pasta do run que o comando imprime (`--json` devolve `run`).
 3. **Analise** seguindo a skill `eav-analyze`: `analysis.json` com cada afirmação ligada a uma prova.
+   - Se o vídeo precisa mostrar um sistema funcionando (formato `demonstracao`, ou um PR que muda tela), capture as telas reais seguindo a skill `eav-capture` antes de planejar.
 4. **Planeje** seguindo a skill `eav-plan`: escolha o formato, escreva `plan.md` e `video.spec.json`.
 5. **Mostre o plano** à pessoa em poucas linhas (formato, duração, cenas). Siga se ela já pediu o vídeo direto.
 6. **Renderize** seguindo a skill `eav-render` (sessão isolada, `eav render <run> --offline`).

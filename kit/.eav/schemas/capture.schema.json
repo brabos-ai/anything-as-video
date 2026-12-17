@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://everything-as-video/schemas/capture.schema.json",
+  "title": "Roteiro de captura (eav capture, schemaVersion 1)",
+  "description": "Diz como subir o app, que fluxo seguir no navegador e o que gravar. Usado só na sessão de planejamento. Use dados de teste: nunca credenciais reais.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "app", "steps"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Nome curto da captura; vira o prefixo dos assets" },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "Endereço inicial. {port} é trocado pela porta livre escolhida pelo eav quando há start."
+        },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command"],
+          "description": "Como subir o app local. Roda sem shell; a porta escolhida vai na variável PORT.",
+          "properties": {
+            "command": { "type": "string", "minLength": 1 },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "cwd": { "type": "string", "description": "Relativo à pasta do roteiro" },
+            "env": { "type": "object", "additionalProperties": { "type": "string" } },
+            "readyPath": { "type": "string", "pattern": "^/", "description": "Caminho consultado até responder (padrão: o caminho de app.url)" },
+            "timeoutSeconds": { "type": "number", "minimum": 1, "maximum": 300, "default": 30 }
+          }
+        }
+      }
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 320, "maximum": 2560 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 1600 },
+        "deviceScaleFactor": { "type": "number", "minimum": 1, "maximum": 3 }
+      }
+    },
+    "record": { "type": "boolean", "default": true, "description": "Grava o fluxo inteiro em MP4" },
+    "network": {
+      "enum": ["local", "open"],
+      "default": "local",
+      "description": "local: só o host do app, localhost e 127.0.0.1 (o resto é bloqueado e registrado). open: qualquer endereço."
+    },
+    "mask": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Seletores CSS escondidos em prints e na gravação. Campos de senha e [data-eav-mask] já entram sempre."
+    },
+    "stepDelayMs": { "type": "integer", "minimum": 0, "maximum": 5000, "default": 500, "description": "Pausa depois de cada passo, para a gravação ficar legível" },
+    "colorScheme": { "enum": ["light", "dark"], "default": "light" },
+    "locale": { "type": "string", "default": "pt-BR" },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+  },
+  "$defs": {
+    "selector": { "type": "string", "minLength": 1 },
+    "common": {
+      "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+      "label": { "type": "string", "description": "O que este passo mostra; vira chamada na cena sugerida" }
+    },
+    "step": {
+      "type": "object",
+      "required": ["action"],
+      "properties": { "action": { "enum": ["goto", "click", "fill", "type", "press", "select", "check", "hover", "waitFor", "wait", "scroll", "screenshot", "mark"] } },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "goto" } } },
+          "then": { "additionalProperties": false, "required": ["url"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "url": { "type": "string", "minLength": 1, "description": "Caminho (/cadastro) ou endereço completo" } } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["click", "hover", "check"] } } },
+          "then": { "additionalProperties": false, "required": ["selector"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" } } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["fill", "type"] } } },
+          "then": {
+            "additionalProperties": false,
+            "required": ["selector"],
+            "oneOf": [{ "required": ["value"] }, { "required": ["valueEnv"] }],
+            "properties": {
+              "action": true,
+              "id": { "$ref": "#/$defs/common/id" },
+              "label": { "$ref": "#/$defs/common/label" },
+              "selector": { "$ref": "#/$defs/selector" },
+              "value": { "type": "string" },
+              "valueEnv": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "Lê o valor de uma variável de ambiente (ele nunca vai para os arquivos do run)" },
+              "secret": { "type": "boolean", "description": "Não registra o valor e esconde o campo em prints e na gravação" },
+              "delayMs": { "type": "integer", "minimum": 0, "maximum": 500, "description": "Só type: pausa entre letras" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "press" } } },
+          "then": { "additionalProperties": false, "required": ["key"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "key": { "type": "string", "minLength": 1 }, "selector": { "$ref": "#/$defs/selector" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "select" } } },
+          "then": { "additionalProperties": false, "required": ["selector", "value"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "value": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "waitFor" } } },
+          "then": { "additionalProperties": false, "required": ["selector"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "state": { "enum": ["visible", "hidden", "attached", "detached"] }, "timeoutMs": { "type": "integer", "minimum": 100, "maximum": 60000 } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "wait" } } },
+          "then": { "additionalProperties": false, "required": ["ms"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "ms": { "type": "integer", "minimum": 0, "maximum": 30000 } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "scroll" } } },
+          "then": { "additionalProperties": false, "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "y": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "screenshot" } } },
+          "then": {
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "action": true,
+              "id": { "$ref": "#/$defs/common/id" },
+              "label": { "$ref": "#/$defs/common/label" },
+              "highlight": { "type": "array", "items": { "$ref": "#/$defs/selector" }, "description": "Elementos cujas caixas viram destaques sugeridos" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "mark" } } },
+          "then": { "additionalProperties": false, "required": ["id"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" } } }
+        }
+      ]
+    }
+  }
+}

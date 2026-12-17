@@ -6,10 +6,11 @@ import { loadTheme } from './theme.mjs';
 import { fontFiles, loadShiki } from './engine.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
+import { extractFrame, probeMedia } from './media.mjs';
 
 const STRINGS = {
-  'pt-BR': { simulated: 'simulação', source: 'fonte', before: 'Antes', after: 'Depois' },
-  'en-US': { simulated: 'simulation', source: 'source', before: 'Before', after: 'After' },
+  'pt-BR': { simulated: 'simulação', captured: 'captura real', source: 'fonte', before: 'Antes', after: 'Depois' },
+  'en-US': { simulated: 'simulation', captured: 'real capture', source: 'source', before: 'Before', after: 'After' },
 };
 
 const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', cs: 'csharp', php: 'php', sh: 'bash', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', css: 'css', html: 'html', c: 'c', h: 'c', cpp: 'cpp', swift: 'swift' };
@@ -98,6 +99,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .eav-ba li{font-size:${u(38)};line-height:1.3;font-weight:600}
 .eav-ba-arrow{align-self:center;font-size:${u(64)};color:var(--muted)}
 .eav-badge{position:absolute;top:${u(34)};left:${layout.padX.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
+.eav-badge.eav-real{background:var(--good);color:var(--bg)}
 .eav-ev{position:absolute;top:${u(34)};right:${layout.padX.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
 .eav-cap{position:absolute;left:${layout.padX.toFixed(1)}px;right:${layout.padX.toFixed(1)}px;bottom:${u(vertical ? 220 : 48)};display:flex;justify-content:center;z-index:10}
 .eav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
@@ -160,6 +162,16 @@ export async function compose({ spec, runDir, kit, engine }) {
     assetSrc.set(a.id, dest);
   }
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
+  const mediaCache = new Map();
+  const media = (id) => {
+    if (mediaCache.has(id)) return mediaCache.get(id);
+    const a = assets.get(id);
+    if (!a) return null;
+    const probed = probeMedia(path.join(runDir, a.path));
+    const info = { ...probed, width: a.width ?? probed.width, height: a.height ?? probed.height, duration: a.duration ?? probed.duration, file: path.join(runDir, a.path) };
+    mediaCache.set(id, info);
+    return info;
+  };
   const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
 
   const clips = [];
@@ -183,17 +195,34 @@ export async function compose({ spec, runDir, kit, engine }) {
       strings,
       assetSrc: (id) => assetSrc.get(id),
       code: scene.type === 'CodeDiffScene' ? await codeTokens(engine, scene, theme) : null,
+      start: Math.round(t * 1000) / 1000,
+      media,
+      poster: null,
     };
+    if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
+      // Quadro de reserva sob o vídeo, caso a cena dure mais que o trecho gravado (narração longa).
+      const m = media(scene.props.media);
+      const end = (scene.props.mediaStart ?? 0) + scene.duration;
+      const at = Math.max(0, Math.min(end, m.duration ?? end) - 0.1);
+      const rel = `assets/${cls}-poster.jpg`;
+      if (extractFrame(m.file, at, path.join(compDir, rel))) ctx.poster = rel;
+    }
     const out = impl.render(scene, ctx);
     if (out.css) css.push(out.css);
     const tr = scene.transitionIn ?? 'cut';
     const trStyle = tr !== 'cut' ? `animation:eav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
-    const simulated = scene.simulated || (scene.type === 'DiagramScene' && assets.get(scene.props.asset)?.simulated);
+    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : scene.type === 'UIDemoScene' ? scene.props.media : null);
+    const simulated = scene.simulated || Boolean(sceneAsset?.simulated);
+    const captured = !simulated && scene.type === 'UIDemoScene' && sceneAsset?.provenance === 'captured';
     const evs = (scene.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
     const evChip = evs.length
       ? `<div class="eav-ev" style="animation:eav-fade .5s ease-out .6s both">${esc(strings.source)}: ${esc(evidenceLabel(evs[0]))}${evs.length > 1 ? ` +${evs.length - 1}` : ''}</div>`
       : '';
-    const badge = simulated ? `<div class="eav-badge">${esc(strings.simulated)}</div>` : '';
+    const badge = simulated
+      ? `<div class="eav-badge">${esc(strings.simulated)}</div>`
+      : captured
+        ? `<div class="eav-badge eav-real">${esc(strings.captured)}</div>`
+        : '';
     const start = Math.round(t * 1000) / 1000;
     clips.push(`<div id="scene-${esc(scene.id)}" class="clip eav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
 <div class="eav-in" style="${trStyle}">

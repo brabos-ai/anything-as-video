@@ -12,7 +12,7 @@ test('install global sem terminal com --providers sai 0 e instala as skills', ()
   assert.equal(res.status, 'done');
   assert.equal(res.eav, path.join(home, '.eav', 'bin', 'eav'));
   assert.ok(fs.existsSync(res.eav));
-  for (const s of ['eav-explain', 'eav-analyze', 'eav-plan', 'eav-render', 'eav-qa']) {
+  for (const s of ['eav-explain', 'eav-analyze', 'eav-plan', 'eav-capture', 'eav-render', 'eav-qa']) {
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', s, 'SKILL.md')), s);
   }
   assert.equal(fs.readFileSync(path.join(home, '.eav', '.gitignore'), 'utf8').split('\n')[0].trim().length > 0, true);

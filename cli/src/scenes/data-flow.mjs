@@ -1,4 +1,4 @@
-import { anim, esc } from './common.mjs';
+import { anim, esc, textNoBreak } from './common.mjs';
 import { nodeTimes } from '../lib/timing.mjs';
 
 export function render(scene, ctx) {
@@ -77,7 +77,7 @@ export function render(scene, ctx) {
     .join('\n');
   const svg = `<svg class="eav-edges" width="${ctx.W}" height="${ctx.H}" viewBox="0 0 ${ctx.W} ${ctx.H}"><defs><marker id="${ctx.cls}-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${(10 * unit).toFixed(1)}" markerHeight="${(10 * unit).toFixed(1)}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${edges}</svg>`;
   return {
-    html: `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${esc(p.title)}</h2>` : ''}${svg}${nodeHtml}`,
+    html: `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}${svg}${nodeHtml}`,
     css: '',
   };
 }

@@ -16,7 +16,7 @@
     "engine": {
       "kind": "npm-lock",
       "path": "engine/package-lock.json",
-      "sha256": "331f37552a5090368ce1480c5fa7037cb398d1d9d8147b6ac076ded908f60c16",
+      "sha256": "6288024488d45e6a28e0ed6c5481c3a37926e914366c168d7d5da0017a31c6cc",
       "packages": {
         "hyperframes": {
           "version": "0.10.46",
@@ -38,6 +38,11 @@
         "@fontsource/jetbrains-mono": {
           "version": "5.3.1",
           "license": "OFL-1.1"
+        },
+        "playwright-core": {
+          "version": "1.66.0",
+          "license": "Apache-2.0",
+          "note": "só na sessão de planejamento (eav capture); usa o mesmo chrome-headless-shell do render, sem baixar navegador do Playwright"
         }
       }
     },

@@ -202,6 +202,21 @@
         },
         "note": {
           "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "largura em pixels (imagem ou vídeo)"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "altura em pixels (imagem ou vídeo)"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "duração em segundos (vídeo)"
         }
       }
     },
@@ -280,7 +295,8 @@
             "DiagramScene",
             "DataFlowScene",
             "BeforeAfterScene",
-            "ResultScene"
+            "ResultScene",
+            "UIDemoScene"
           ]
         },
         "duration": {
@@ -450,6 +466,25 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props/ResultScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "UIDemoScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/UIDemoScene"
               }
             }
           }
@@ -751,6 +786,135 @@
           "footer": {
             "type": "string"
           }
+        }
+      },
+      "UIDemoScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "Tela capturada (print ou gravação) com destaques de clique e zoom. Mídia vem de eav capture.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id de um asset .png, .jpg, .webp ou .mp4"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "segundo da gravação em que a cena começa"
+          },
+          "frame": {
+            "enum": [
+              "browser",
+              "none"
+            ],
+            "default": "browser"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "texto da barra de endereço (sem query)"
+          },
+          "highlights": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "box"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "until": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "box": {
+                  "$ref": "#/$defs/box"
+                },
+                "kind": {
+                  "type": "string",
+                  "default": "click",
+                  "description": "Vocabulário em direction/effects.md"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "zoom": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "box"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "until": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "box": {
+                  "$ref": "#/$defs/box"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 1.1,
+                  "maximum": 3
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "description": "retângulo em pixels da mídia capturada",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
         }
       }
     }

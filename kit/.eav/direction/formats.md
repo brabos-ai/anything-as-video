@@ -14,14 +14,15 @@ O conteúdo decide o formato, não o tipo de entrada. O `eav-plan` começa por a
 | `decupagem` | Vídeo ou reel recebido | Trecho citado, pausa, explicação da mecânica, próximo trecho | 60 a 120 s |
 | `mecanismo` | Algoritmo ou matemática | Estado inicial, um passo por vez, invariante destacada | 60 a 180 s |
 
-## Cenas sugeridas por formato (MVP)
+## Cenas sugeridas por formato
 
 - `pr-antes-depois`: `TitleScene`, `BeforeAfterScene`, `CodeDiffScene` (uma por trecho que importa), `DataFlowScene` quando o fluxo mudou, `ResultScene`.
 - `walkthrough`: `TitleScene`, `DiagramScene` ou `DataFlowScene` com o mapa, `CodeDiffScene` só com linhas `ctx` e passos de destaque, `ResultScene`.
 - `diagrama-que-se-monta`: `TitleScene`, `DataFlowScene` (até 6 blocos) ou `DiagramScene` com SVG do Mermaid, `ResultScene`.
 - `linha-do-tempo`: `TitleScene`, `BulletScene` com os eventos em ordem (um por item), `CodeDiffScene` com a correção, `ResultScene`.
 - `explainer`: `TitleScene`, `BulletScene` com a intuição, `DataFlowScene` com o mecanismo, `ResultScene` com o resumo.
-- Os formatos `demonstracao`, `decupagem` e `mecanismo` dependem de cenas das próximas fases (`UIDemoScene`, `MediaClipScene`, animação de mecanismo). Até lá, use o formato mais próximo e registre isso em `meta.recipeReason`.
+- `demonstracao`: `TitleScene`, `UIDemoScene` com o print da tela inicial, `UIDemoScene` com a gravação do fluxo (destaque em cada clique citado, zoom no resultado pequeno), `ResultScene`. As telas vêm do `eav capture` (skill `eav-capture`). Sem frontend ou sem ambiente para rodar, use `explainer` com cenas marcadas `simulated` e diga isso em `meta.recipeReason`.
+- Os formatos `decupagem` e `mecanismo` dependem de cenas das próximas fases (`MediaClipScene`, animação de mecanismo). Até lá, use o formato mais próximo e registre isso em `meta.recipeReason`.
 
 ## Regras medidas
 
