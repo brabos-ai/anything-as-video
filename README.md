@@ -101,6 +101,7 @@ npm run demo          # builds the example PR video in demo-out/pr-demo
 npm run demo:ui       # captures the example app and builds the video in demo-out/ui-demo
 npm run demo:media    # example reel ingested and explained in demo-out/media-demo (needs voice and transcription)
 npm run demo:adapters # log, spreadsheet, site, terminal and sources in demo-out/adapters-demo
+npm run fixtures      # draws the sample media the example specs use (the repository holds no media)
 npm run build         # dist/eav.mjs
 npm run pack:release  # release zip with SHA256SUMS
 ```

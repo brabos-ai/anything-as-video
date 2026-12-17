@@ -18,6 +18,7 @@
     "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
     "test:installer": "node --test test/install.test.mjs",
     "test:render": "node --test test/render.e2e.test.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs",
     "demo": "node scripts/make-demo.mjs",
     "demo:ui": "node scripts/make-ui-demo.mjs demo-out/ui-demo",
     "demo:media": "node scripts/make-media-demo.mjs demo-out/media-demo",
