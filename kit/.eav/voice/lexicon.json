@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "description": "Como a voz fala termos que o espeak-ng lê errado. Só muda o áudio: legendas e tela seguem o texto do spec. Em pt-br, cada termo estrangeiro é escrito como um brasileiro fala (ortografia brasileira), para o espeak-ng gerar os fonemas do sotaque brasileiro; sem isso 'GitHub' vira 'jitchi ub', 'CI' vira 'cento e um' e 'CLI' vira 'cento e cinquenta e um'. 'ignoreCase' vale por entrada; a troca só pega a palavra ou a expressão inteira, e as expressões mais longas são trocadas primeiro. Um vídeo pode acrescentar ou sobrescrever termos em voice.lexicon do spec.",
+  "description": "How the voice says terms that espeak-ng reads wrong. It only changes the audio: captions and screen keep the spec text. In pt-br, each foreign term is written the way a Brazilian says it (Brazilian spelling, so the 'say' values are intentionally in Portuguese), so that espeak-ng produces the phonemes of the Brazilian accent; without this 'GitHub' becomes 'jitchi ub', 'CI' becomes 'cento e um' (one hundred and one) and 'CLI' becomes 'cento e cinquenta e um' (one hundred and fifty-one). 'ignoreCase' applies per entry; the replacement only matches the whole word or phrase, and longer phrases are replaced first. A video can add or override terms in the spec's voice.lexicon.",
   "pt-br": [
     { "match": "everything-as-video", "say": "évritin éz vídeo", "ignoreCase": true },
     { "match": "eav", "say": "é a vê" },

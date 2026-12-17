@@ -7,11 +7,11 @@ import { collectGeneric, genericDraft } from '../adapters/generic.mjs';
 import { collectPr, prDraft } from '../adapters/pr.mjs';
 import { schemaValidator } from '../lib/spec.mjs';
 
-export const summary = 'Cria a pasta do run com os materiais (qualquer entrada) e, com --pr, coleta o diff; --draft escreve um spec rascunho';
-export const usage = 'eav plan [arquivos | pastas | URLs | "texto"...] [--pr base..head --repo <pasta>] [--title "..."] [--lang pt-BR|en-US] [--draft] [--out <pasta>] [--json]';
-export const details = `Esta é a parte da sessão de planejamento (com rede). O agente lê materials.json e analysis.json,
-completa a análise com evidências, escolhe o formato em direction/formats.md e escreve video.spec.json.
-O render depois lê só a pasta do run.`;
+export const summary = 'Creates the run folder with the materials (any input) and, with --pr, collects the diff; --draft writes a draft spec';
+export const usage = 'eav plan [files | folders | URLs | "text"...] [--pr base..head --repo <folder>] [--title "..."] [--lang en-US|pt-BR] [--draft] [--out <folder>] [--json]';
+export const details = `This is part of the planning session (with network). The agent reads materials.json and analysis.json,
+completes the analysis with evidence, picks the format in direction/formats.md and writes video.spec.json.
+The render later reads only the run folder.`;
 export const options = {
   pr: { type: 'string' },
   repo: { type: 'string' },
@@ -24,19 +24,21 @@ export const options = {
 };
 
 export async function run(v, inputs) {
-  if (!inputs.length && !v.pr) throw new EavError('Diga o que explicar: arquivos, pastas, URLs, um texto entre aspas ou --pr base..head.');
-  const language = v.lang ?? 'pt-BR';
-  if (!['pt-BR', 'en-US'].includes(language)) throw new EavError('--lang aceita pt-BR ou en-US.');
-  const title = v.title ?? (v.pr ? `O que muda em ${v.pr.split(/\.\.\.?/).pop()}` : String(inputs[0]).split(/[\\/]/).pop().slice(0, 60));
+  if (!inputs.length && !v.pr) throw new EavError('Say what to explain: files, folders, URLs, a quoted text or --pr base..head.');
+  const language = v.lang ?? 'en-US';
+  if (!['pt-BR', 'en-US'].includes(language)) throw new EavError('--lang accepts en-US or pt-BR.');
+  // The default PR title is shown in the video, so a pt-BR video keeps a Portuguese title.
+  const prHead = v.pr ? v.pr.split(/\.\.\.?/).pop() : null;
+  const title = v.title ?? (v.pr ? (language === 'pt-BR' ? `O que muda em ${prHead}` : `What changes in ${prHead}`) : String(inputs[0]).split(/[\\/]/).pop().slice(0, 60));
   let runDir;
   if (v.out) runDir = path.resolve(v.out);
   else {
     const base = defaultRunsDir(v) ?? path.join(process.cwd(), '.eav', 'runs');
     runDir = path.join(base, `${timestampId()}-${slugify(title, 32)}`);
   }
-  if (exists(runDir) && fs.readdirSync(runDir).length) throw new EavError(`A pasta do run já existe e não está vazia: ${runDir}`);
+  if (exists(runDir) && fs.readdirSync(runDir).length) throw new EavError(`The run folder already exists and is not empty: ${runDir}`);
   fs.mkdirSync(path.join(runDir, 'assets'), { recursive: true });
-  // Run dentro de um repositório git: a pasta criada pelo eav ganha .gitignore com "*"
+  // Run inside a git repository: the folder created by eav gets a .gitignore with "*"
   if (!defaultRunsDir(v) && !v.out) ensureGitignore(path.join(process.cwd(), '.eav'));
   else if (v.out && gitRoot(runDir)) ensureGitignore(runDir);
 
@@ -55,7 +57,7 @@ export async function run(v, inputs) {
       summary: '',
       materials: materials.map((m) => m.id),
       claims: [],
-      openQuestions: ['O que a pessoa quer entender ao final do vídeo?', 'Quais trechos dos materiais provam cada ponto?'],
+      openQuestions: ['What should the viewer understand by the end of the video?', 'Which parts of the materials prove each point?'],
       draft: true,
     };
   }
@@ -73,19 +75,19 @@ export async function run(v, inputs) {
   writeText(
     path.join(runDir, 'plan.md'),
     [
-      `# Plano: ${title}`,
+      `# Plan: ${title}`,
       '',
-      `Run criado em ${new Date().toISOString()}.`,
+      `Run created at ${new Date().toISOString()}.`,
       '',
-      '## Materiais',
-      ...materials.map((m) => `- ${m.id} (${m.kind}): ${m.path ?? m.ref}${m.redactions ? ` (${m.redactions} segredos mascarados)` : ''}`),
+      '## Materials',
+      ...materials.map((m) => `- ${m.id} (${m.kind}): ${m.path ?? m.ref}${m.redactions ? ` (${m.redactions} secrets masked)` : ''}`),
       '',
-      '## Próximos passos (skill eav-plan)',
-      '1. Completar analysis.json: cada afirmação com prova (code, observed, inference ou web).',
-      '2. Escolher o formato em direction/formats.md e escrever o roteiro aqui.',
-      '3. Escrever video.spec.json seguindo os guias de direção; remover meta.draft quando revisado.',
-      '4. eav spec validate e eav qa --spec-only até não haver erro.',
-      '5. Em sessão isolada: eav render <run> --offline.',
+      '## Next steps (skill eav-plan)',
+      '1. Complete analysis.json: every claim with evidence (code, observed, inference or web).',
+      '2. Pick the format in direction/formats.md and write the script here.',
+      '3. Write video.spec.json following the direction guides; remove meta.draft once reviewed.',
+      '4. Run eav spec validate and eav qa --spec-only until there are no errors.',
+      '5. In an isolated session: eav render <run> --offline.',
       '',
     ].join('\n'),
   );
@@ -99,13 +101,13 @@ export async function run(v, inputs) {
     redactions,
     analysisValid: analysisOk,
     spec: draft ? path.join(runDir, 'video.spec.json') : null,
-    next: draft ? 'Revise o spec rascunho (skill eav-plan) e rode eav spec validate.' : 'Escreva analysis.json e video.spec.json (skills eav-analyze e eav-plan).',
+    next: draft ? 'Review the draft spec (skill eav-plan) and run eav spec validate.' : 'Write analysis.json and video.spec.json (skills eav-analyze and eav-plan).',
   };
   const text = [
-    `Run criado: ${runDir}`,
-    `  ${materials.length} materiais, ${analysis.claims.length} afirmações iniciais${redactions ? `, ${redactions} segredos mascarados` : ''}`,
-    draft ? `  spec rascunho: ${result.spec}` : '  sem spec ainda (use --draft para um rascunho)',
-    `  próximo passo: ${result.next}`,
+    `Run created: ${runDir}`,
+    `  ${materials.length} materials, ${analysis.claims.length} initial claims${redactions ? `, ${redactions} secrets masked` : ''}`,
+    draft ? `  draft spec: ${result.spec}` : '  no spec yet (use --draft for a draft)',
+    `  next step: ${result.next}`,
   ].join('\n');
   return { result, text };
 }

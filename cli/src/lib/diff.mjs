@@ -1,4 +1,4 @@
-/** Lê um diff unificado (git diff) em arquivos, blocos e linhas com número antigo/novo. */
+/** Parses a unified diff (git diff) into files, hunks and lines with old/new numbers. */
 export function parseDiff(text) {
   const files = [];
   let file = null;
@@ -38,7 +38,7 @@ export function parseDiff(text) {
   return files;
 }
 
-/** Faixa de linhas (no arquivo novo) de um bloco, ex. "12-18". */
+/** Line range (in the new file) of a hunk, e.g. "12-18". */
 export function hunkRange(hunk) {
   const nums = hunk.lines.map((l) => l.new).filter((n) => n !== null);
   if (!nums.length) return null;
@@ -48,8 +48,8 @@ export function hunkRange(hunk) {
 }
 
 /**
- * Recorta um bloco para caber na tela: no máximo `max` linhas,
- * centrado nas mudanças, com até 2 linhas de contexto.
+ * Crops a hunk to fit on screen: at most `max` lines,
+ * centered on the changes, with up to 2 lines of context.
  */
 export function windowHunk(hunk, max = 12) {
   const lines = hunk.lines;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Vozes por idioma do vídeo. A skill de plano escolhe a voz por meta.language: usa a 'default' do idioma, ou outra com use 'recomendada' ou 'alternativa' quando o vídeo pedir outro timbre. Nunca use uma voz de outro idioma: o validate dá erro e o QA reprova. 'evitar' são vozes de personagem. A medição está em voice/VOZES.md (17 frases em pt-BR e 8 em inglês, transcritas pelo Whisper small em 2026-12-17).",
+  "description": "Voices per video language. The plan skill picks the voice by meta.language: it uses the language's 'default', or another one with use 'recommended' or 'alternative' when the video calls for a different timbre. Never use a voice from another language: validate reports an error and QA fails. 'avoid' marks character voices. The measurement is in voice/VOICES.md (17 sentences in pt-BR and 8 in English, transcribed by Whisper small on 2026-12-17).",
   "engine": "kokoro",
   "languages": {
     "pt-BR": {
@@ -9,11 +9,11 @@
       "g2p": "misaki",
       "default": "pm_alex",
       "voices": [
-        { "id": "pm_alex", "gender": "masculina", "use": "recomendada", "why": "a voz pt-BR do Kokoro com menos traço de inglês na medição (Whisper deu 2,4% de chance de inglês, contra 3,2% da pf_dora) e a mais estável entre as frases" },
-        { "id": "pf_dora", "gender": "feminina", "use": "alternativa", "why": "única voz feminina pt-BR do Kokoro; soa menos brasileira que a pm_alex, use quando o vídeo pedir voz feminina" },
-        { "id": "pm_santa", "gender": "masculina", "use": "evitar", "why": "voz de personagem (Papai Noel), não serve para explicação" }
+        { "id": "pm_alex", "gender": "male", "use": "recommended", "why": "the Kokoro pt-BR voice with the least English trace in the measurement (Whisper gave 2.4% English probability, against 3.2% for pf_dora) and the most stable across sentences" },
+        { "id": "pf_dora", "gender": "female", "use": "alternative", "why": "Kokoro's only female pt-BR voice; sounds less Brazilian than pm_alex, use it when the video calls for a female voice" },
+        { "id": "pm_santa", "gender": "male", "use": "avoid", "why": "character voice (Santa Claus), not suitable for explanations" }
       ],
-      "note": "As vozes pt do Kokoro saem quase iguais às de espanhol (pf_dora e ef_dora têm 96% de semelhança no vetor de voz), então o sotaque tem limite. Para pt-BR com sotaque nativo, veja a recomendação do Piper em voice/VOZES.md."
+      "note": "Kokoro's pt voices come out almost identical to the Spanish ones (pf_dora and ef_dora are 96% similar in the voice vector), so the accent has a limit. For pt-BR with a native accent, see the Piper recommendation in voice/VOICES.md."
     },
     "en-US": {
       "kokoroLang": "en-us",
@@ -21,12 +21,12 @@
       "g2p": "misaki",
       "default": "af_heart",
       "voices": [
-        { "id": "af_heart", "gender": "feminina", "use": "recomendada", "why": "a voz principal do Kokoro em inglês americano; 99,9% de inglês no Whisper e 1,7% de erro na transcrição" },
-        { "id": "am_michael", "gender": "masculina", "use": "recomendada", "why": "a masculina mais limpa na medição: 99,9% de inglês e 0% de erro na transcrição" },
-        { "id": "am_fenrir", "gender": "masculina", "use": "alternativa", "why": "99,9% de inglês e 0% de erro; timbre mais grave" },
-        { "id": "af_bella", "gender": "feminina", "use": "alternativa", "why": "99,5% de inglês e 0,8% de erro; timbre mais animado" },
-        { "id": "am_puck", "gender": "masculina", "use": "alternativa", "why": "99,9% de inglês e 0,8% de erro" },
-        { "id": "am_santa", "gender": "masculina", "use": "evitar", "why": "voz de personagem (Papai Noel), não serve para explicação" }
+        { "id": "af_heart", "gender": "female", "use": "recommended", "why": "Kokoro's main American English voice; 99.9% English on Whisper and 1.7% transcription error" },
+        { "id": "am_michael", "gender": "male", "use": "recommended", "why": "the cleanest male voice in the measurement: 99.9% English and 0% transcription error" },
+        { "id": "am_fenrir", "gender": "male", "use": "alternative", "why": "99.9% English and 0% error; deeper timbre" },
+        { "id": "af_bella", "gender": "female", "use": "alternative", "why": "99.5% English and 0.8% error; more upbeat timbre" },
+        { "id": "am_puck", "gender": "male", "use": "alternative", "why": "99.9% English and 0.8% error" },
+        { "id": "am_santa", "gender": "male", "use": "avoid", "why": "character voice (Santa Claus), not suitable for explanations" }
       ]
     }
   }

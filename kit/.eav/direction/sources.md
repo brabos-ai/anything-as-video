@@ -1,22 +1,22 @@
-# De onde vieram as regras
+# Where the rules came from
 
-As regras destes guias foram escritas por nós, com nossas palavras, a partir do plano de desenvolvimento (seções "Direção de vídeo" e "Projetos open source de referência") e da especificação em `docs/especificacao-agente-code-to-video.md`. Nenhum trecho foi copiado de outro projeto nesta versão.
+The rules in these guides were written by us, in our own words, based on the specification in `docs/code-to-video-agent-spec.md` and on ideas from the reference projects in the table below. No code or text was copied from another project in this version.
 
-| Tema | Inspiração (só ideias) | Licença da referência |
+| Topic | Inspiration (ideas only) | Reference license |
 |---|---|---|
-| Roteiro de PR e explainer sem apresentador | HyperFrames (heygen-com/hyperframes), guias pr-to-video e faceless-explainer | Apache-2.0 |
-| Cena como componente com parâmetros, tempo por cena | Remotion | Própria (não usamos código nem pacote) |
-| Ideia central e gancho antes de desenhar | manim-composer (adithya-s-k/manim_skill) | MIT |
-| Uma ideia principal com 3 a 5 pontos | animated-infographic (iart-ai/data-animation-skills) | MIT |
-| Diagrama como hipótese a conferir no código | GitDiagram | MIT |
-| Etapas com aprovação e QC com números | Anything2Explainer | PolyForm Noncommercial (nada copiado) |
+| PR script and explainer without a presenter | HyperFrames (heygen-com/hyperframes), pr-to-video and faceless-explainer guides | Apache-2.0 |
+| Scene as a component with parameters, timing per scene | Remotion | Its own (we use neither code nor package) |
+| Central idea and hook before drawing | manim-composer (adithya-s-k/manim_skill) | MIT |
+| One main idea with 3 to 5 points | animated-infographic (iart-ai/data-animation-skills) | MIT |
+| Diagram as a hypothesis to check against the code | GitDiagram | MIT |
+| Steps with approval and QC with numbers | Anything2Explainer | PolyForm Noncommercial (nothing copied) |
 
-Antes de copiar qualquer trecho de uma referência, confira de novo a licença na versão fixada e registre autoria aqui e em `THIRD_PARTY_NOTICES.md`.
+Before copying any excerpt from a reference, check the license again at the pinned version and record authorship here and in `THIRD_PARTY_NOTICES.md`.
 
-## Mídia do usuário: origem e direitos
+## User media: source and rights
 
-Todo vídeo, imagem ou áudio que o usuário dá como insumo entra no spec com `source`: de onde veio (`file` ou `url`), o sha256 do arquivo recebido, quando e com que ferramenta. Link só é baixado com `eav ingest --rights-confirmed`, depois de o usuário dizer que pode usar aquele conteúdo, e pelo `yt-dlp` que ele mesmo instalou; a URL fica guardada sem parâmetros de rastreio. O vídeo final cita só trechos curtos, com a marca de tempo da origem na tela.
+Every video, image or audio the user provides as input enters the spec with `source`: where it came from (`file` or `url`), the sha256 of the received file, when and with which tool. A link is only downloaded with `eav ingest --rights-confirmed`, after the user says they may use that content, and through the `yt-dlp` they installed themselves; the URL is stored without tracking parameters. The final video quotes only short clips, with the source timestamp on screen.
 
-| id | Nível | O que o `eav qa` mede |
+| id | Level | What `eav qa` measures |
 |---|---|---|
-| `media-provenance` | erro | mídia `user` ou `downloaded` sem `source.sha256`; `downloaded` sem URL ou sem direitos confirmados; mídia `generated` citada numa `MediaClipScene` |
+| `media-provenance` | error | `user` or `downloaded` media without `source.sha256`; `downloaded` without a URL or without confirmed rights; `generated` media quoted in a `MediaClipScene` |

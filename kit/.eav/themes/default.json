@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "description": "Tema escuro padrão. Copie para themes/custom/<nome>.json para criar o seu.",
+  "description": "Default dark theme. Copy it to themes/custom/<name>.json to create your own.",
   "colors": {
     "bg": "#0B1020",
     "surface": "#131B33",

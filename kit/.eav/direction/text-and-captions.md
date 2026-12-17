@@ -1,21 +1,21 @@
-# Texto na tela e legendas
+# On-screen text and captions
 
-## Regras
+## Rules
 
-- **Texto de apoio curto:** até 4 itens por cena, com cerca de 7 palavras cada. O texto resume a fala, nunca repete a frase inteira.
-- **Título com até 8 palavras.**
-- **Código legível:** no máximo 15 linhas visíveis, de preferência até 80 caracteres por linha (60 no vertical). Corte o trecho para mostrar só o que a narração cita.
-- **Hierarquia:** um elemento principal por quadro; a cor de destaque vai só no que a narração está citando.
-- **Contraste:** mínimo WCAG AA (4,5:1) entre texto e fundo do tema.
-- **Legenda sempre gerada** a partir da narração, quebrada por frase, numa faixa própria embaixo, fora da área do código. Também sai em `captions.srt`.
+- **Short support text:** up to 4 items per scene, about 7 words each. The text sums up the speech, it never repeats the whole sentence.
+- **Title with up to 8 words.**
+- **Readable code:** at most 15 visible lines, ideally up to 80 characters per line (60 in vertical). Trim the excerpt to show only what the narration quotes.
+- **Hierarchy:** one main element per frame; the accent color goes only on what the narration is quoting.
+- **Contrast:** at least WCAG AA (4.5:1) between text and the theme background.
+- **Captions always generated** from the narration, split by sentence, in their own band at the bottom, outside the code area. Also written to `captions.srt`.
 
-## Regras medidas
+## Measured rules
 
-| id | Nível | O que o `eav qa` mede |
+| id | Level | What `eav qa` measures |
 |---|---|---|
-| `support-lines` | erro | mais de 4 itens de apoio numa cena |
-| `words-per-line` | aviso (erro acima de 12) | palavras por item de apoio |
-| `title-length` | aviso | palavras no título |
-| `code-lines-visible` | erro | linhas de código numa `CodeDiffScene` |
-| `code-line-length` | aviso | caracteres por linha de código |
-| `contrast-aa` | erro | contraste das cores de texto do tema contra o fundo |
+| `support-lines` | error | more than 4 support items in a scene |
+| `words-per-line` | warning (error above 12) | words per support item |
+| `title-length` | warning | words in the title |
+| `code-lines-visible` | error | lines of code in a `CodeDiffScene` |
+| `code-line-length` | warning | characters per line of code |
+| `contrast-aa` | error | contrast of the theme's text colors against the background |

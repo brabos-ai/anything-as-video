@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://everything-as-video/schemas/result.schema.json",
   "title": "result.json",
-  "description": "Resultado de uma etapa do eav (plan, render, qa). Um bot lê status sem interpretar texto livre.",
+  "description": "Result of an eav step (plan, render, qa). A bot reads status without parsing free text.",
   "type": "object",
   "required": ["status", "step"],
   "properties": {

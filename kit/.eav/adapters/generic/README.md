@@ -1,9 +1,9 @@
-# Adaptador: generic
+# Adapter: generic
 
-`eav plan <arquivo|pasta|URL|"texto">... [--draft]`
+`eav plan <file|folder|URL|"text">... [--draft]`
 
-- Arquivo: copiado para `inputs/` (texto com segredo mascarado).
-- Pasta: copiada sem `.git`, `node_modules` e pastas de build, até 20 MB no total.
-- URL: só registrada em `materials.json`; o agente abre com Playwright na sessão de planejamento e salva capturas em `assets/`.
-- Texto solto: vira `inputs/<n>-pedido-*.txt`.
-- Com `--draft`, escreve um spec rascunho com abertura, pontos tirados do texto e fechamento, para o agente reescrever.
+- File: copied to `inputs/` (text with secrets masked).
+- Folder: copied without `.git`, `node_modules` and build folders, up to 20 MB in total.
+- URL: only recorded in `materials.json`; the agent opens it with Playwright in the planning session and saves captures to `assets/`.
+- Loose text: becomes `inputs/<n>-request-*.txt`.
+- With `--draft`, writes a draft spec with an opening, points taken from the text and a closing, for the agent to rewrite.

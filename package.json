@@ -2,8 +2,8 @@
   "name": "everything-as-video",
   "version": "0.1.0",
   "private": true,
-  "description": "Skills e ferramentas para uma LLM explicar qualquer coisa e entregar um vídeo MP4 renderizado localmente.",
-  "license": "UNLICENSED",
+  "description": "Skills and tools that let a coding agent explain anything and deliver an MP4 video rendered locally.",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "eav": "cli/bin/eav.mjs"
@@ -35,5 +35,13 @@
     "hyperframes": "0.10.46",
     "playwright-core": "1.66.0",
     "shiki": "4.6.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brabos-ai/everything-as-video.git"
+  },
+  "homepage": "https://github.com/brabos-ai/everything-as-video#readme",
+  "bugs": {
+    "url": "https://github.com/brabos-ai/everything-as-video/issues"
   }
 }

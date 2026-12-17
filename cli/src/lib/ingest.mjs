@@ -9,13 +9,13 @@ import { clock } from '../scenes/media-clip.mjs';
 export { clock };
 
 /**
- * Ingestão de mídia (fase 4): o vídeo, a imagem ou o áudio do usuário vira um asset do run com
- * proveniência registrada (origem, sha256, direitos), transcrição com tempos, cortes de cena,
- * quadros-chave e uma folha de contato. Roda na sessão de planejamento; o render continua
- * isolado e só enxerga arquivos dentro do run.
+ * Media ingestion (phase 4): the user's video, image or audio becomes a run asset with
+ * recorded provenance (origin, sha256, rights), a timed transcript, scene cuts,
+ * keyframes and a contact sheet. Runs in the planning session; the render stays
+ * isolated and only sees files inside the run.
  *
- * Arquivo local é o caminho preferido. URL só passa pelo yt-dlp do próprio usuário (no PATH) e
- * só com --rights-confirmed: o eav não decide se alguém pode reaproveitar um vídeo.
+ * A local file is the preferred path. A URL only goes through the user's own yt-dlp (on PATH) and
+ * only with --rights-confirmed: eav does not decide whether someone may reuse a video.
  */
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -27,7 +27,7 @@ export function isUrl(s) {
   return /^https?:\/\//i.test(String(s));
 }
 
-/** URL sem credenciais, sem fragmento e sem query (fica só o parâmetro v, que identifica vídeos em vários sites). */
+/** URL without credentials, fragment or query (only the v parameter stays, since it identifies videos on several sites). */
 export function cleanUrl(raw) {
   const u = new URL(raw);
   const v = u.searchParams.get('v');
@@ -48,20 +48,20 @@ export function inputKind(file) {
 
 function ff(args, what) {
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...args]);
-  if (r.status !== 0) throw new EavError(`ffmpeg falhou ao ${what}: ${(r.stderr || '').trim().slice(-600)}`);
+  if (r.status !== 0) throw new EavError(`ffmpeg failed to ${what}: ${(r.stderr || '').trim().slice(-600)}`);
   return r;
 }
 
-/** Baixa com o yt-dlp do usuário. Só chega aqui com --rights-confirmed. */
+/** Downloads with the user's yt-dlp. Only reached with --rights-confirmed. */
 function downloadWithYtDlp(url, dir, log) {
   const bin = process.env.EAV_YTDLP || which('yt-dlp');
   if (!bin) {
-    throw new EavError('Para usar URL, o yt-dlp precisa estar instalado e no PATH (o eav não instala nem embute o yt-dlp).', {
-      hint: 'Prefira baixar o vídeo você mesmo e passar o arquivo local, ou instale o yt-dlp pelo site oficial (github.com/yt-dlp/yt-dlp).',
+    throw new EavError('To use a URL, yt-dlp must be installed and on PATH (eav neither installs nor bundles yt-dlp).', {
+      hint: 'Prefer downloading the video yourself and passing the local file, or install yt-dlp from its official site (github.com/yt-dlp/yt-dlp).',
     });
   }
   fs.mkdirSync(dir, { recursive: true });
-  log(`baixando com ${bin}`);
+  log(`downloading with ${bin}`);
   const r = run(bin, [
     '--no-playlist', '--no-progress', '--no-simulate', '--restrict-filenames',
     '-f', 'bv*[height<=1080]+ba/b[height<=1080]/b',
@@ -71,14 +71,14 @@ function downloadWithYtDlp(url, dir, log) {
     '--', url,
   ]);
   writeText(path.join(dir, 'yt-dlp.log'), `${r.stdout}\n${r.stderr}`);
-  if (r.status !== 0) throw new EavError(`o yt-dlp falhou (código ${r.status}): ${(r.stderr || r.stdout).trim().slice(-500)}`, { hint: 'Veja yt-dlp.log na pasta da ingestão.' });
+  if (r.status !== 0) throw new EavError(`yt-dlp failed (exit code ${r.status}): ${(r.stderr || r.stdout).trim().slice(-500)}`, { hint: 'See yt-dlp.log in the ingest folder.' });
   const printed = r.stdout.trim().split('\n').filter(Boolean).pop();
   const file = printed && exists(printed) ? printed : fs.readdirSync(dir).filter((f) => f.startsWith('original.')).map((f) => path.join(dir, f))[0];
-  if (!file || !exists(file)) throw new EavError('o yt-dlp terminou, mas não achei o arquivo baixado.');
+  if (!file || !exists(file)) throw new EavError('yt-dlp finished, but the downloaded file was not found.');
   return file;
 }
 
-/** Normaliza o vídeo: MP4 H.264 + AAC, 30 fps constantes, lado maior até 1920 (rotação já aplicada). */
+/** Normalizes the video: MP4 H.264 + AAC, constant 30 fps, longest side up to 1920 (rotation already applied). */
 function normalizeVideo(input, out, hasAudio) {
   const scale = `scale='if(gte(iw,ih),min(${MAX_SIDE},iw),-2)':'if(gte(iw,ih),-2,min(${MAX_SIDE},ih))':flags=lanczos,fps=30,format=yuv420p`;
   const args = ['-i', input, '-map', '0:v:0'];
@@ -86,14 +86,14 @@ function normalizeVideo(input, out, hasAudio) {
   args.push('-vf', scale, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-g', '30', '-keyint_min', '30');
   if (hasAudio) args.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2');
   args.push('-movflags', '+faststart', out);
-  ff(args, 'normalizar o vídeo');
+  ff(args, 'normalize the video');
 }
 
 function normalizeAudio(input, out) {
-  ff(['-i', input, '-map', '0:a:0', '-vn', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', out], 'normalizar o áudio');
+  ff(['-i', input, '-map', '0:a:0', '-vn', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', out], 'normalize the audio');
 }
 
-/** Cortes de cena com o filtro select do FFmpeg: devolve os instantes em que a imagem muda de plano. */
+/** Scene cuts with FFmpeg's select filter: returns the moments where the picture changes shot. */
 export function detectCuts(video, { threshold = 0.3 } = {}) {
   const r = run('ffmpeg', ['-v', 'info', '-nostdin', '-i', video, '-an', '-vf', `select='gt(scene,${threshold})',showinfo`, '-f', 'null', '-']);
   if (r.status !== 0) return [];
@@ -102,7 +102,7 @@ export function detectCuts(video, { threshold = 0.3 } = {}) {
   return cuts.filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
 }
 
-/** Planos a partir dos cortes. Plano com menos de minLen segundos é juntado ao anterior. */
+/** Shots from the cuts. A shot shorter than minLen seconds is merged into the previous one. */
 export function shotsFromCuts(cuts, duration, { minLen = 0.5 } = {}) {
   const marks = [0];
   for (const c of cuts) if (c - marks[marks.length - 1] >= minLen && duration - c >= minLen) marks.push(c);
@@ -110,8 +110,8 @@ export function shotsFromCuts(cuts, duration, { minLen = 0.5 } = {}) {
 }
 
 /**
- * Trechos citáveis: junta segmentos da transcrição em blocos de minLen a maxLen segundos, sempre
- * cortando entre frases. Sem transcrição, usa os planos.
+ * Quotable passages: groups transcript segments into blocks of minLen to maxLen seconds, always
+ * cutting between sentences. Without a transcript, uses the shots.
  */
 export function passages(segments, shots, duration, { minLen = 4, maxLen = 15 } = {}) {
   const out = [];
@@ -172,15 +172,15 @@ function srt(segments) {
   return segments.map((s, i) => `${i + 1}\n${t(s.start)} --> ${t(s.end)}\n${s.text}\n`).join('\n');
 }
 
-/** Quadros-chave (meio de cada plano, mais quadros espaçados quando há poucos planos) e a folha de contato. */
+/** Keyframes (middle of each shot, plus evenly spaced frames when there are few shots) and the contact sheet. */
 function keyframes(video, shots, dir, runDir) {
   const frames = [];
-  const fdir = path.join(dir, 'quadros');
+  const fdir = path.join(dir, 'frames');
   fs.rmSync(fdir, { recursive: true, force: true });
   const rel = (f) => path.relative(runDir, f).split(path.sep).join('/');
   const step = Math.max(1, Math.ceil(shots.length / MAX_SHOTS));
   const times = shots.filter((_, i) => i % step === 0).map((sh) => r2(sh.start + (sh.end - sh.start) / 2));
-  // vídeo com poucos cortes (um plano só, por exemplo) ainda precisa de uma folha que mostre o vídeo inteiro
+  // a video with few cuts (a single shot, for example) still needs a sheet that shows the whole video
   const duration = shots.length ? shots[shots.length - 1].end : 0;
   const want = Math.min(8, Math.max(1, Math.floor(duration / 2)));
   for (let i = 1; times.length < want && i <= want; i++) {
@@ -189,15 +189,15 @@ function keyframes(video, shots, dir, runDir) {
   }
   times.sort((a, b) => a - b).forEach((at, k) => {
     const sh = shots.find((x) => at >= x.start && at < x.end) ?? shots[shots.length - 1];
-    const out = path.join(fdir, `quadro-${String(k + 1).padStart(2, '0')}.jpg`);
+    const out = path.join(fdir, `frame-${String(k + 1).padStart(2, '0')}.jpg`);
     if (extractFrame(video, at, out)) frames.push({ at, start: sh.start, end: sh.end, path: rel(out) });
   });
   let sheet = null;
   if (frames.length) {
     const cols = Math.min(4, frames.length);
     const rows = Math.ceil(frames.length / cols);
-    const out = path.join(dir, 'folha-de-contato.jpg');
-    const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-framerate', '1', '-i', path.join(fdir, 'quadro-%02d.jpg'),
+    const out = path.join(dir, 'contact-sheet.jpg');
+    const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-framerate', '1', '-i', path.join(fdir, 'frame-%02d.jpg'),
       '-vf', `scale=360:360:force_original_aspect_ratio=decrease,pad=360:360:(ow-iw)/2:(oh-ih)/2:color=0x0b1020,tile=${cols}x${rows}:padding=8:margin=8:color=0x0b1020`,
       '-frames:v', '1', '-q:v', '3', out]);
     if (r.status === 0 && exists(out)) sheet = rel(out);
@@ -211,10 +211,10 @@ function waveform(audio, out) {
 }
 
 /**
- * Ingere um arquivo local ou uma URL no run.
- * Devolve o resumo (também gravado em ingest/<nome>/media.json) com assets, evidências e cenas sugeridas.
+ * Ingests a local file or a URL into the run.
+ * Returns the summary (also written to ingest/<name>/media.json) with suggested assets, evidence and scenes.
  */
-export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, opts = {}, log = () => {} }) {
+export function ingestMedia({ input, runDir, kit, name, language = 'en-US', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, opts = {}, log = () => {} }) {
   const started = Date.now();
   let origin = 'file';
   let url = null;
@@ -225,8 +225,8 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
   fs.mkdirSync(ingestDir, { recursive: true });
   if (fromUrl) {
     if (!rightsConfirmed) {
-      throw new EavError('URL só entra com --rights-confirmed: confirme que você tem direito de reaproveitar esse vídeo (é seu, tem licença ou autorização).', {
-        hint: 'O caminho preferido é baixar o vídeo você mesmo e passar o arquivo local.',
+      throw new EavError('A URL is only accepted with --rights-confirmed: confirm that you have the right to reuse this video (it is yours, licensed or authorized).', {
+        hint: 'The preferred path is to download the video yourself and pass the local file.',
       });
     }
     origin = 'url';
@@ -234,24 +234,24 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
     original = downloadWithYtDlp(input, path.join(ingestDir, 'download'), log);
   } else {
     original = path.resolve(input);
-    if (!exists(original) || !fs.statSync(original).isFile()) throw new EavError(`Arquivo não encontrado: ${input}`);
+    if (!exists(original) || !fs.statSync(original).isFile()) throw new EavError(`File not found: ${input}`);
   }
   const kind = inputKind(original);
-  if (!kind) throw new EavError(`Formato não suportado: ${path.extname(original) || '(sem extensão)'}. Use vídeo (.mp4 .mov .webm .mkv), imagem (.png .jpg .webp) ou áudio (.mp3 .wav .m4a .ogg).`);
+  if (!kind) throw new EavError(`Unsupported format: ${path.extname(original) || '(no extension)'}. Use video (.mp4 .mov .webm .mkv), image (.png .jpg .webp) or audio (.mp3 .wav .m4a .ogg).`);
   const sha256 = sha256File(original);
   const assetsDir = path.join(runDir, 'assets', 'ingest');
   fs.mkdirSync(assetsDir, { recursive: true });
   const srcProbe = probeMedia(original);
   let assetFile;
   if (kind === 'video') {
-    if (!srcProbe.width) throw new EavError(`não achei imagem de vídeo em ${path.basename(original)}.`);
+    if (!srcProbe.width) throw new EavError(`no video stream found in ${path.basename(original)}.`);
     assetFile = path.join(assetsDir, `${base}.mp4`);
-    log('normalizando o vídeo (MP4 H.264, 30 fps)');
+    log('normalizing the video (MP4 H.264, 30 fps)');
     normalizeVideo(original, assetFile, srcProbe.hasAudio);
   } else if (kind === 'audio') {
-    if (!srcProbe.hasAudio) throw new EavError(`não achei faixa de áudio em ${path.basename(original)}.`);
+    if (!srcProbe.hasAudio) throw new EavError(`no audio track found in ${path.basename(original)}.`);
     assetFile = path.join(assetsDir, `${base}.m4a`);
-    log('normalizando o áudio (AAC)');
+    log('normalizing the audio (AAC)');
     normalizeAudio(original, assetFile);
   } else {
     const ext = path.extname(original).toLowerCase() === '.jpeg' ? '.jpg' : path.extname(original).toLowerCase();
@@ -264,21 +264,21 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
   const rel = (f) => path.relative(runDir, f).split(path.sep).join("/");
   const ingestedAt = new Date().toISOString();
 
-  // Transcrição: arquivo dado pelo usuário, ou local com sherpa-onnx, ou nenhuma.
+  // Transcript: a file given by the user, or local with sherpa-onnx, or none.
   let tr = null;
   const warnings = [];
   if (info.hasAudio) {
     if (transcript) {
       const t = readTranscript(transcript, { duration: info.duration });
-      tr = { engine: 'arquivo', model: path.basename(transcript), language, segments: t.segments };
+      tr = { engine: 'file', model: path.basename(transcript), language, segments: t.segments };
     } else if (transcribe) {
       const status = transcribeStatus(opts);
       if (!status.ready) {
-        warnings.push(`sem transcrição: ${status.detail}. Rode "eav setup --transcribe" uma vez (com rede) ou passe --transcript <arquivo.srt>.`);
+        warnings.push(`no transcript: ${status.detail}. Run "eav setup --transcribe" once (with network access) or pass --transcript <file.srt>.`);
       } else {
         const wav = path.join(ingestDir, 'audio-16k.wav');
         if (extractWav(assetFile, wav)) {
-          log('transcrevendo (local)');
+          log('transcribing (local)');
           tr = transcribeWav(wav, { language, opts, log });
           fs.rmSync(wav, { force: true });
         }
@@ -289,21 +289,21 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
     writeJson(path.join(ingestDir, 'transcript.json'), tr);
     writeText(path.join(ingestDir, 'transcript.srt'), srt(tr.segments));
     const leaks = findSecrets(tr.segments.map((s) => s.text).join('\n'));
-    if (leaks.length) warnings.push(`a transcrição tem algo que parece segredo (${[...new Set(leaks.map((l) => l.pattern))].join(', ')}); confira antes de usar.`);
+    if (leaks.length) warnings.push(`the transcript has something that looks like a secret (${[...new Set(leaks.map((l) => l.pattern))].join(', ')}); review it before use.`);
   }
 
-  // Cortes, quadros-chave e folha de contato (vídeo); forma de onda (áudio).
+  // Cuts, keyframes and contact sheet (video); waveform (audio).
   let shots = [];
   let frames = [];
   let sheet = null;
   let wave = null;
   if (info.kind === 'video') {
-    log('procurando cortes de cena');
+    log('looking for scene cuts');
     shots = shotsFromCuts(detectCuts(assetFile, { threshold }), info.duration);
     ({ frames, sheet } = keyframes(assetFile, shots, ingestDir, runDir));
   } else if (info.kind === 'audio') {
-    const out = path.join(assetsDir, `${base}-onda.png`);
-    if (waveform(assetFile, out)) wave = { id: `${assetId}-onda`, path: rel(out) };
+    const out = path.join(assetsDir, `${base}-waveform.png`);
+    if (waveform(assetFile, out)) wave = { id: `${assetId}-waveform`, path: rel(out) };
   }
   const parts = info.duration ? passages(tr?.segments, shots, info.duration) : [];
 
@@ -339,10 +339,11 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
 }
 
 /**
- * Assets, evidências e cenas sugeridas. O agente revisa: escolhe os trechos, escreve a
- * explicação de cada um em cenas próprias e ajusta tempos.
+ * Suggested assets, evidence and scenes. The agent reviews them: picks the passages, writes the
+ * explanation of each one in its own scenes and adjusts timings.
+ * The pt-BR strings below stay Portuguese on purpose: they end up in pt-BR videos.
  */
-export function suggest(m, { language = 'pt-BR' } = {}) {
+export function suggest(m, { language = 'en-US' } = {}) {
   const pt = language === 'pt-BR';
   const a = m.asset;
   const provenance = m.source.origin === 'url' ? 'downloaded' : 'user';
@@ -355,10 +356,10 @@ export function suggest(m, { language = 'pt-BR' } = {}) {
     ...(a.duration ? { duration: a.duration } : {}),
     ...(m.kind !== 'image' ? { hasAudio: a.hasAudio } : {}),
     source: m.source,
-    note: `${m.source.origin === 'url' ? 'baixado' : 'enviado pelo usuário'}: ${m.source.name}`,
+    note: `${m.source.origin === 'url' ? 'downloaded' : 'provided by the user'}: ${m.source.name}`,
   };
   const assets = [asset];
-  if (m.waveform) assets.push({ id: m.waveform.id, path: m.waveform.path, provenance: 'generated', simulated: false, note: `forma de onda de ${a.id} (eav ingest)` });
+  if (m.waveform) assets.push({ id: m.waveform.id, path: m.waveform.path, provenance: 'generated', simulated: false, note: `waveform of ${a.id} (eav ingest)` });
   const evidence = [];
   const scenes = [];
   const label = m.source.name.replace(/\.[^.]+$/, '');
@@ -370,7 +371,7 @@ export function suggest(m, { language = 'pt-BR' } = {}) {
   for (const p of m.passages.slice(0, 6)) {
     const ev = `ev-${a.id}-${p.id}`;
     const claim = p.text
-      ? (pt ? `No trecho ${clock(p.start)} a ${clock(p.end)}: "${p.text.slice(0, 200)}"` : `At ${clock(p.start)} to ${clock(p.end)}: "${p.text.slice(0, 200)}"`)
+      ? (pt ? `No trecho ${clock(p.start)} a ${clock(p.end)}: "${p.text.slice(0, 200)}"` : `From ${clock(p.start)} to ${clock(p.end)}: "${p.text.slice(0, 200)}"`)
       : (pt ? `Trecho ${clock(p.start)} a ${clock(p.end)} de ${m.source.name}` : `Clip ${clock(p.start)} to ${clock(p.end)} of ${m.source.name}`);
     evidence.push({ id: ev, type: 'observed', claim, ref: { material: a.id, time: `${p.start}-${p.end}`, label } });
     const len = r2(p.end - p.start);
@@ -399,14 +400,14 @@ export function addMaterial(runDir, m) {
   const list = readJson(file) ?? [];
   const id = `ingest-${m.name}`;
   const next = list.filter((x) => x.id !== id);
-  next.push({ id, kind: 'media', path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcrição com ${m.transcript.segments} trecho(s)` : ''}` });
+  next.push({ id, kind: 'media', path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcript with ${m.transcript.segments} segment(s)` : ''}` });
   writeJson(file, next);
 }
 
-/** Junta assets e evidências sugeridos no spec do run (troca os de mesmo id). Cenas ficam para o agente. */
+/** Merges the suggested assets and evidence into the run's spec (replacing those with the same id). Scenes are left to the agent. */
 export function mergeIntoSpec(specFile, suggested) {
   const spec = readJson(specFile);
-  if (!spec) throw new EavError(`Não achei o spec em ${specFile}.`);
+  if (!spec) throw new EavError(`Spec not found at ${specFile}.`);
   const merge = (list = [], add) => {
     const ids = new Set(add.map((x) => x.id));
     return [...list.filter((x) => !ids.has(x.id)), ...add];

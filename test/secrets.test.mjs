@@ -3,19 +3,19 @@ import test from 'node:test';
 import { findSecrets, redact } from '../cli/src/lib/secrets.mjs';
 import { FAKE_TOKEN } from './fixtures/pr-repo.mjs';
 
-test('redact mascara tokens conhecidos e mantém o nome do campo', () => {
+test('redact masks known tokens and keeps the field name', () => {
   const aws = ['AKIA', 'IOSFODNN7EXAMPLE'].join('');
-  const text = `token=${FAKE_TOKEN}\n"api_key": "${'s'.repeat(4)}uperSecretValue123"\naws ${aws}\nnada aqui`;
+  const text = `token=${FAKE_TOKEN}\n"api_key": "${'s'.repeat(4)}uperSecretValue123"\naws ${aws}\nnothing here`;
   const r = redact(text);
-  assert.ok(r.count >= 3, `só mascarou ${r.count}`);
+  assert.ok(r.count >= 3, `only masked ${r.count}`);
   assert.ok(!r.text.includes(FAKE_TOKEN));
   assert.ok(!r.text.includes(aws));
   assert.match(r.text, /api_key/);
-  assert.match(r.text, /nada aqui/);
+  assert.match(r.text, /nothing here/);
   assert.equal(findSecrets(r.text).length, 0);
 });
 
-test('texto comum não é mascarado', () => {
+test('plain text is not masked', () => {
   const t = 'const email = input.email.trim().toLowerCase();';
   assert.equal(redact(t).text, t);
   assert.equal(redact(t).count, 0);

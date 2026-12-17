@@ -1,27 +1,27 @@
 {
   "version": 2,
   "engine": "kokoro",
-  "description": "Voz local (fase 5). eav setup --voice cria um ambiente Python, instala os pacotes com hash fixo e baixa o modelo Kokoro: primeiro do release oficial do kokoro-onnx no GitHub, e do Hugging Face se o GitHub falhar. Depois disso a narração roda sem rede.",
+  "description": "Local voice (phase 5). eav setup --voice creates a Python environment, installs the packages with pinned hashes and downloads the Kokoro model: first from the official kokoro-onnx release on GitHub, and from Hugging Face if GitHub fails. After that the narration runs without network.",
   "python": { "min": "3.12", "max": "3.13" },
   "requirements": "voice/requirements.lock.txt",
   "packages": {
     "kokoro-onnx": { "version": "0.6.1", "license": "MIT" },
     "onnxruntime": { "version": "1.32.0", "license": "MIT" },
-    "numpy": { "version": "2.5.5", "license": "BSD-3-Clause e outras" },
-    "phonemizer": { "version": "3.6.0", "license": "GPL-3.0-or-later", "note": "instalado na máquina pelo setup, não vai no zip do eav" },
-    "espeakng-loader": { "version": "0.2.4", "license": "MIT (empacota o espeak-ng, GPL-3.0)", "note": "instalado na máquina pelo setup, não vai no zip do eav" }
+    "numpy": { "version": "2.5.5", "license": "BSD-3-Clause and others" },
+    "phonemizer": { "version": "3.6.0", "license": "GPL-3.0-or-later", "note": "installed on the machine by setup, not shipped in the eav zip" },
+    "espeakng-loader": { "version": "0.2.4", "license": "MIT (bundles espeak-ng, GPL-3.0)", "note": "installed on the machine by setup, not shipped in the eav zip" }
   },
   "model": {
     "upstream": "hexgrad/Kokoro-82M",
     "license": "Apache-2.0",
-    "sourceNote": "As fontes são tentadas na ordem. EAV_VOICE_SOURCE=github ou EAV_VOICE_SOURCE=huggingface força uma só.",
+    "sourceNote": "Sources are tried in order. EAV_VOICE_SOURCE=github or EAV_VOICE_SOURCE=huggingface forces a single one.",
     "sources": [
       {
         "name": "github",
         "kind": "github-release",
         "repo": "thewh1teagle/kokoro-onnx",
         "tag": "model-files-v1.1",
-        "note": "release do autor do kokoro-onnx (código MIT, modelo Apache-2.0), o mesmo que o README do kokoro-onnx 0.6.1 manda baixar",
+        "note": "release by the kokoro-onnx author (MIT code, Apache-2.0 model), the same one the kokoro-onnx 0.6.1 README says to download",
         "files": {
           "model": { "path": "kokoro-v1.0.onnx", "sha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a" },
           "voices": { "path": "voices-v1.0.bin", "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" }
@@ -34,14 +34,14 @@
         "source": "https://huggingface.co",
         "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
         "revision": null,
-        "revisionNote": "null = o setup resolve o commit de main, baixa por esse commit e grava commit e sha256 em cache/voice/state.json",
+        "revisionNote": "null = setup resolves the main commit, downloads by that commit and records commit and sha256 in cache/voice/state.json",
         "files": {
           "model": { "path": "onnx/model.onnx", "sha256": null }
         },
         "hosts": ["huggingface.co", "*.hf.co"]
       }
     ],
-    "voicesNote": "As vozes que o setup confere no arquivo de vozes. Qual usar em cada idioma está em voice/catalog.json.",
+    "voicesNote": "The voices setup checks in the voices file. Which one to use for each language is in voice/catalog.json.",
     "voices": {
       "pm_alex": { "language": "pt-BR" },
       "pf_dora": { "language": "pt-BR" },
@@ -54,5 +54,5 @@
       "am_santa": { "language": "en-US" }
     }
   },
-  "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co (alternativa)", "*.hf.co (alternativa)"]
+  "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co (fallback)", "*.hf.co (fallback)"]
 }

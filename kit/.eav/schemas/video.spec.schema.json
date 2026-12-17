@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://everything-as-video/schemas/video.spec.schema.json",
   "title": "video.spec.json (schemaVersion 1)",
-  "description": "O vídeo inteiro em JSON. Único contrato entre a sessão de planejamento e a sessão de render.",
+  "description": "The whole video as JSON. The only contract between the planning session and the render session.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -45,15 +45,15 @@
         "recipe": {
           "type": "string",
           "pattern": "^[a-z0-9-]+$",
-          "description": "Formato escolhido em direction/formats.md"
+          "description": "Format chosen from direction/formats.md"
         },
         "recipeReason": {
           "type": "string",
-          "description": "Por que esse formato foi escolhido"
+          "description": "Why this format was chosen"
         },
         "draft": {
           "type": "boolean",
-          "description": "true enquanto o spec é um rascunho gerado sem revisão do agente"
+          "description": "true while the spec is a generated draft not yet reviewed by the agent"
         },
         "createdAt": {
           "type": "string"
@@ -70,7 +70,7 @@
               "kind": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Texto livre: pr, log, reel, planilha, conversa ou qualquer outro"
+                "description": "Free text: pr, log, reel, spreadsheet, chat or anything else"
               },
               "ref": {
                 "type": "string"
@@ -132,11 +132,11 @@
             "null"
           ],
           "pattern": "^[a-z]{2}_[a-z0-9]+$",
-          "description": "voz do Kokoro, do mesmo idioma de meta.language (veja voice/catalog.json no kit): pt-BR usa pm_alex (padrão) ou pf_dora; en-US usa af_heart (padrão), am_michael, am_fenrir, af_bella ou am_puck. null ou ausente = a voz padrão do idioma"
+          "description": "Kokoro voice, in the same language as meta.language (see voice/catalog.json in the kit): pt-BR uses pm_alex (default) or pf_dora; en-US uses af_heart (default), am_michael, am_fenrir, af_bella or am_puck. null or missing = the default voice for the language"
         },
         "lexicon": {
           "type": "array",
-          "description": "pronúncias só deste vídeo, por cima de voice/lexicon.json do kit. Em pt-BR, escreva o termo estrangeiro como um brasileiro fala (ex.: Kubernetes -> cubernétis). Só muda o áudio; legenda e tela usam o texto original",
+          "description": "pronunciations for this video only, on top of the kit voice/lexicon.json. In pt-BR, spell the foreign term the way a Brazilian says it (e.g. Kubernetes -> cubernétis, a pt-BR respelling). Only changes the audio; captions and screen use the original text",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -152,7 +152,7 @@
           "type": "number",
           "minimum": 0.5,
           "maximum": 2,
-          "description": "velocidade da fala (1 = normal)"
+          "description": "speech speed (1 = normal)"
         }
       }
     },
@@ -181,7 +181,7 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!\\\\)(?!.*(^|/)\\.\\.(/|$)).+$",
-      "description": "Caminho relativo dentro da pasta do run. URL, caminho absoluto e .. são recusados."
+      "description": "Relative path inside the run folder. URLs, absolute paths and .. are rejected."
     },
     "asset": {
       "type": "object",
@@ -220,21 +220,21 @@
         "width": {
           "type": "integer",
           "minimum": 1,
-          "description": "largura em pixels (imagem ou vídeo)"
+          "description": "width in pixels (image or video)"
         },
         "height": {
           "type": "integer",
           "minimum": 1,
-          "description": "altura em pixels (imagem ou vídeo)"
+          "description": "height in pixels (image or video)"
         },
         "duration": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "duração em segundos (vídeo)"
+          "description": "duration in seconds (video)"
         },
         "hasAudio": {
           "type": "boolean",
-          "description": "a mídia tem faixa de áudio (vídeo ou áudio)"
+          "description": "the media has an audio track (video or audio)"
         },
         "source": {
           "type": "object",
@@ -243,7 +243,7 @@
             "origin",
             "sha256"
           ],
-          "description": "De onde veio a mídia do usuário (eav ingest). Obrigatório para MediaClipScene com mídia user ou downloaded.",
+          "description": "Where the user media came from (eav ingest). Required for MediaClipScene with user or downloaded media.",
           "properties": {
             "origin": {
               "enum": [
@@ -253,24 +253,24 @@
             },
             "name": {
               "type": "string",
-              "description": "nome do arquivo de origem"
+              "description": "source file name"
             },
             "url": {
               "type": "string",
               "pattern": "^https?://[^?#]*(\\?v=[A-Za-z0-9_-]+)?$",
-              "description": "página de origem, sem query (só ?v= é mantido)"
+              "description": "source page, without query (only ?v= is kept)"
             },
             "sha256": {
               "type": "string",
               "pattern": "^[a-f0-9]{64}$",
-              "description": "sha256 do arquivo original, antes da normalização"
+              "description": "sha256 of the original file, before normalization"
             },
             "rights": {
               "enum": [
                 "confirmed",
                 "user-provided"
               ],
-              "description": "confirmed: o usuário confirmou ter direito de reaproveitar (obrigatório para URL); user-provided: arquivo entregue pelo usuário"
+              "description": "confirmed: the user confirmed they have the right to reuse it (required for URL); user-provided: file handed over by the user"
             },
             "ingestedAt": {
               "type": "string"
@@ -335,7 +335,7 @@
             "time": {
               "type": "string",
               "pattern": "^[0-9]+(\\.[0-9]+)?-[0-9]+(\\.[0-9]+)?$",
-              "description": "trecho citado de um vídeo ou áudio, em segundos (ex.: 12.4-18)"
+              "description": "quoted segment of a video or audio, in seconds (e.g. 12.4-18)"
             }
           }
         }
@@ -374,11 +374,11 @@
         },
         "transitionIn": {
           "type": "string",
-          "description": "Vocabulário em direction/transitions.md"
+          "description": "Vocabulary in direction/transitions.md"
         },
         "chapter": {
           "type": "boolean",
-          "description": "Marca início de capítulo (permite fade)"
+          "description": "Marks the start of a chapter (allows fade)"
         },
         "narration": {
           "type": [
@@ -714,7 +714,7 @@
           },
           "reveal": {
             "type": "string",
-            "description": "Efeito de entrada do código (direction/effects.md)"
+            "description": "Entry effect for the code (direction/effects.md)"
           }
         }
       },
@@ -730,14 +730,14 @@
           },
           "asset": {
             "type": "string",
-            "description": "id de um asset SVG ou imagem"
+            "description": "id of an SVG or image asset"
           },
           "caption": {
             "type": "string"
           },
           "effect": {
             "type": "string",
-            "description": "Efeito (direction/effects.md)"
+            "description": "Effect (direction/effects.md)"
           }
         }
       },
@@ -881,19 +881,19 @@
         "required": [
           "media"
         ],
-        "description": "Tela capturada (print ou gravação) com destaques de clique e zoom. Mídia vem de eav capture.",
+        "description": "Captured screen (screenshot or recording) with click highlights and zoom. Media comes from eav capture.",
         "properties": {
           "title": {
             "type": "string"
           },
           "media": {
             "type": "string",
-            "description": "id de um asset .png, .jpg, .webp ou .mp4"
+            "description": "id of a .png, .jpg, .webp or .mp4 asset"
           },
           "mediaStart": {
             "type": "number",
             "minimum": 0,
-            "description": "segundo da gravação em que a cena começa"
+            "description": "second of the recording where the scene starts"
           },
           "frame": {
             "enum": [
@@ -905,7 +905,7 @@
           "url": {
             "type": "string",
             "maxLength": 80,
-            "description": "texto da barra de endereço (sem query)"
+            "description": "address bar text (without query)"
           },
           "highlights": {
             "type": "array",
@@ -932,7 +932,7 @@
                 "kind": {
                   "type": "string",
                   "default": "click",
-                  "description": "Vocabulário em direction/effects.md"
+                  "description": "Vocabulary in direction/effects.md"
                 },
                 "label": {
                   "type": "string"
@@ -981,28 +981,28 @@
         "required": [
           "media"
         ],
-        "description": "Trecho de mídia do usuário (vídeo, imagem ou áudio) vindo do eav ingest, com o tempo citado na tela. Use para mostrar o original antes de explicar.",
+        "description": "Segment of user media (video, image or audio) from eav ingest, with the quoted time shown on screen. Use it to show the original before explaining.",
         "properties": {
           "title": {
             "type": "string"
           },
           "media": {
             "type": "string",
-            "description": "id de um asset de vídeo (.mp4/.webm), imagem (.png/.jpg/.webp) ou áudio (.m4a/.mp3/.wav)"
+            "description": "id of a video (.mp4/.webm), image (.png/.jpg/.webp) or audio (.m4a/.mp3/.wav) asset"
           },
           "visual": {
             "type": "string",
-            "description": "para áudio: id de uma imagem mostrada no lugar (ex.: a forma de onda gerada pelo eav ingest)"
+            "description": "for audio: id of an image shown instead (e.g. the waveform generated by eav ingest)"
           },
           "mediaStart": {
             "type": "number",
             "minimum": 0,
-            "description": "segundo da mídia em que o trecho começa"
+            "description": "second of the media where the segment starts"
           },
           "mediaEnd": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "segundo da mídia em que o trecho acaba (padrão: início + duração da cena)"
+            "description": "second of the media where the segment ends (default: start + scene duration)"
           },
           "audio": {
             "enum": [
@@ -1010,17 +1010,17 @@
               "muted"
             ],
             "default": "original",
-            "description": "original: o som do trecho entra na trilha (sem narração nesta cena); muted: só imagem"
+            "description": "original: the segment sound goes into the soundtrack (no narration in this scene); muted: picture only"
           },
           "frame": {
             "type": "string",
             "default": "auto",
-            "description": "Vocabulário em direction/effects.md (auto, phone, window, none)"
+            "description": "Vocabulary in direction/effects.md (auto, phone, window, none)"
           },
           "quote": {
             "type": "string",
             "maxLength": 200,
-            "description": "frase citada do trecho, mostrada ao lado"
+            "description": "quoted sentence from the segment, shown alongside"
           },
           "notes": {
             "type": "array",
@@ -1047,7 +1047,7 @@
           "transcript": {
             "type": "array",
             "maxItems": 60,
-            "description": "falas do trecho com tempos relativos ao início da cena; viram a legenda quando audio é original",
+            "description": "spoken lines of the segment with times relative to the scene start; they become the captions when audio is original",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -1087,7 +1087,7 @@
         "w",
         "h"
       ],
-      "description": "retângulo em pixels da mídia capturada",
+      "description": "rectangle in pixels of the captured media",
       "properties": {
         "x": {
           "type": "number",

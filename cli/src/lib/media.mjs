@@ -5,7 +5,7 @@ import { run } from './util.mjs';
 export const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov']);
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg']);
 export const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.oga', '.aac', '.flac', '.opus']);
-/** Extensões que o eav ingest aceita como entrada (vídeo vira .mp4 normalizado). */
+/** Extensions that eav ingest accepts as input (video becomes a normalized .mp4). */
 export const INGEST_VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.mkv', '.m4v', '.avi']);
 
 export function mediaKind(file) {
@@ -28,7 +28,7 @@ function pngSize(file) {
   }
 }
 
-/** Largura, altura, duração e se tem áudio, de uma imagem, vídeo ou áudio local (ffprobe, com leitura direta de PNG como reserva). */
+/** Width, height, duration and whether it has audio, for a local image, video or audio file (ffprobe, with direct PNG reading as a fallback). */
 export function probeMedia(file) {
   const kind = mediaKind(file);
   const out = { kind, width: null, height: null, duration: null, hasAudio: false };
@@ -52,7 +52,7 @@ export function probeMedia(file) {
   return out;
 }
 
-/** Extrai um quadro de um vídeo como JPEG. Devolve true se deu certo. */
+/** Extracts a frame from a video as JPEG. Returns true on success. */
 export function extractFrame(video, at, out) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(Math.max(0, at)), '-i', video, '-frames:v', '1', '-q:v', '3', out]);

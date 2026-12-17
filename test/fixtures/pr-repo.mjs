@@ -1,5 +1,5 @@
-// Cria um repositório git pequeno com um PR de exemplo (cadastro com validação de e-mail).
-// O token falso é montado em tempo de execução para não existir como texto no repositório.
+// Creates a small git repository with an example PR (signup with email validation).
+// The fake token is built at runtime so it never exists as text in the repository.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,11 +59,11 @@ export function isValidEmail(value) {
 import assert from 'node:assert/strict';
 import { signup } from '../src/signup.js';
 
-test('recusa e-mail inválido', async () => {
+test('rejects an invalid email', async () => {
   assert.equal((await signup({ email: 'nope' })).status, 422);
 });
 
-test('normaliza e recusa duplicado', async () => {
+test('normalizes and rejects a duplicate', async () => {
   assert.equal((await signup({ email: ' Ana@Example.com ' })).status, 201);
   assert.equal((await signup({ email: 'ana@example.com' })).status, 409);
 });
@@ -81,26 +81,26 @@ function write(dir, files) {
   }
 }
 
-/** Cria o repositório em `dir` e devolve o intervalo do PR. */
+/** Creates the repository in `dir` and returns the PR range. */
 export function makePrRepo(dir) {
   fs.mkdirSync(dir, { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'commit.gpgsign', 'false');
   write(dir, BASE);
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'Cadastro básico');
+  git(dir, 'commit', '-q', '-m', 'Basic signup');
   git(dir, 'checkout', '-q', '-b', 'feature/signup-validation');
   write(dir, { 'src/email.js': FEATURE['src/email.js'] });
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'Valida o formato do e-mail');
+  git(dir, 'commit', '-q', '-m', 'Validate the email format');
   write(dir, { 'src/signup.js': FEATURE['src/signup.js'] });
-  // Segredo plantado: o coletor tem que mascarar
+  // Planted secret: the collector must mask it
   write(dir, { 'config/app.json': JSON.stringify({ port: 3000, github_token: FAKE_TOKEN }, null, 2) + '\n' });
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'Normaliza e recusa e-mail duplicado');
+  git(dir, 'commit', '-q', '-m', 'Normalize and reject duplicate email');
   write(dir, { 'test/signup.test.js': FEATURE['test/signup.test.js'] });
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'Testes do cadastro');
+  git(dir, 'commit', '-q', '-m', 'Signup tests');
   return { dir, range: 'main..feature/signup-validation' };
 }
 

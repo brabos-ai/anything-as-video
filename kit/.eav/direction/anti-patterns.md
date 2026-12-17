@@ -1,15 +1,15 @@
-# O que reprova um vídeo
+# What makes a video fail
 
-Cada item traz o erro e a correção.
+Each item gives the mistake and the fix.
 
-1. **Afirmação sem prova.** Erro: cena que diz "agora valida o e-mail" sem `evidenceIds`. Correção: ligar a cena a uma evidência do `analysis.json` (`code`, `observed`, `inference` ou `web`). Regra `evidence-required`.
-2. **Simulação passando por real.** Erro: mockup animado ou dado de exemplo sem marca. Correção: `"simulated": true` na cena ou no asset; o render põe o selo. Simulação nunca é a única evidência de uma afirmação. Regra `simulated-marked`.
-3. **Parede de código.** Erro: 40 linhas de arquivo na tela. Correção: até 15 linhas, só o trecho citado, com passos de destaque. Regra `code-lines-visible`.
-4. **Legenda que repete o slide.** Erro: o texto na tela é a narração inteira. Correção: tela com palavras-chave, narração com a frase.
-5. **Duas ideias numa cena.** Erro: "isso valida o e-mail e também muda o banco". Correção: duas cenas. Regra `one-idea-per-scene`.
-6. **Corte no meio do destaque.** Erro: a cena de diff termina enquanto a linha destacada ainda é explicada. Correção: último passo pelo menos 1,5 s antes do fim. Regra `no-cut-mid-code`.
-7. **Segredo na tela.** Erro: token, senha ou URL interna aparece no código, no spec ou no log. Correção: o coletor mascara (`[REDACTED]`), e o `eav qa` reprova se achar padrão de segredo.
-8. **Rascunho publicado.** Erro: spec com `meta.draft: true` (gerado sem revisão). Correção: o agente revisa roteiro e narração e remove `draft`. Regra `draft-reviewed`.
-9. **Tela inventada passando por captura.** Erro: `UIDemoScene` com um print gerado ou baixado, sem marca. Correção: capturar o sistema rodando com `eav capture` (o asset sai com `provenance: captured` e o selo "captura real"); sem frontend ou sem ambiente, use uma animação explicativa com `simulated: true`. Captura real nunca leva `simulated: true`. Regra `capture-provenance`.
-10. **Mídia sem origem.** Erro: vídeo, imagem ou áudio do usuário no spec sem `source` (origem e sha256), ou um vídeo baixado sem a confirmação de direitos. Correção: trazer a mídia com `eav ingest`, que registra a origem; para link, só com `--rights-confirmed` depois de o usuário confirmar que pode usar. Mídia gerada nunca entra como trecho de terceiro. Regra `media-provenance`.
-11. **Narração por cima do trecho citado.** Erro: `MediaClipScene` com som original e narração ao mesmo tempo, e ninguém entende nenhum dos dois. Correção: cite, pause e explique na cena seguinte; ou use `"audio": "muted"` quando a narração precisa falar sobre a imagem. Regra `clip-audio-narration`.
+1. **Claim without proof.** Mistake: a scene that says "now it validates the email" without `evidenceIds`. Fix: link the scene to evidence in `analysis.json` (`code`, `observed`, `inference` or `web`). Rule `evidence-required`.
+2. **Simulation passing as real.** Mistake: an animated mockup or sample data without a label. Fix: `"simulated": true` on the scene or the asset; the render adds the badge. A simulation is never the only evidence for a claim. Rule `simulated-marked`.
+3. **Wall of code.** Mistake: 40 lines of a file on screen. Fix: up to 15 lines, only the quoted excerpt, with highlight steps. Rule `code-lines-visible`.
+4. **Caption that repeats the slide.** Mistake: the on-screen text is the whole narration. Fix: keywords on screen, the full sentence in the narration.
+5. **Two ideas in one scene.** Mistake: "this validates the email and also changes the database". Fix: two scenes. Rule `one-idea-per-scene`.
+6. **Cut in the middle of a highlight.** Mistake: the diff scene ends while the highlighted line is still being explained. Fix: last step at least 1.5 s before the end. Rule `no-cut-mid-code`.
+7. **Secret on screen.** Mistake: a token, password or internal URL shows up in the code, the spec or the log. Fix: the collector masks it (`[REDACTED]`), and `eav qa` fails if it finds a secret pattern.
+8. **Published draft.** Mistake: a spec with `meta.draft: true` (generated without review). Fix: the agent reviews the script and narration and removes `draft`. Rule `draft-reviewed`.
+9. **Made-up screen passing as a capture.** Mistake: `UIDemoScene` with a generated or downloaded screenshot, without a label. Fix: capture the running system with `eav capture` (the asset comes out with `provenance: captured` and the "real capture" badge); with no frontend or no environment, use an explanatory animation with `simulated: true`. A real capture never carries `simulated: true`. Rule `capture-provenance`.
+10. **Media without a source.** Mistake: user video, image or audio in the spec without `source` (origin and sha256), or a downloaded video without rights confirmation. Fix: bring the media in with `eav ingest`, which records the source; for a link, only with `--rights-confirmed` after the user confirms they may use it. Generated media never enters as a third-party clip. Rule `media-provenance`.
+11. **Narration over the quoted clip.** Mistake: `MediaClipScene` with original sound and narration at the same time, so nobody understands either. Fix: quote, pause and explain in the next scene; or use `"audio": "muted"` when the narration needs to talk about the image. Rule `clip-audio-narration`.

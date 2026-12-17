@@ -1,11 +1,11 @@
-# Adaptador: pr
+# Adapter: pr
 
-`eav plan --pr base..head --repo <pasta> [--draft]`
+`eav plan --pr base..head --repo <folder> [--draft]`
 
-- Usa o `git merge-base` de `base` e `head`, então funciona com branch, tag ou commit.
-- Escreve `inputs/pr/diff.patch`, `inputs/pr/commits.json` e `inputs/pr/files.json`.
-- Mascara segredos no diff e nas mensagens de commit antes de gravar (`[REDACTED]`).
-- Cria `analysis.json` com uma afirmação `code` por bloco alterado (arquivo e linhas no lado novo).
-- Com `--draft`, escreve um `video.spec.json` rascunho no formato `pr-antes-depois` (abertura, resumo dos commits, até 3 trechos de código e testes). O rascunho sai com `meta.draft: true` e precisa da revisão do agente.
+- Uses the `git merge-base` of `base` and `head`, so it works with a branch, tag or commit.
+- Writes `inputs/pr/diff.patch`, `inputs/pr/commits.json` and `inputs/pr/files.json`.
+- Masks secrets in the diff and in commit messages before writing (`[REDACTED]`).
+- Creates `analysis.json` with one `code` claim per changed hunk (file and lines on the new side).
+- With `--draft`, writes a draft `video.spec.json` in the `pr-before-after` format (opening, commit summary, up to 3 code excerpts and tests). The draft comes out with `meta.draft: true` and needs the agent's review.
 
-Ainda não lê PR do GitHub pela API: aponte para um clone local com a branch.
+It does not read PRs from GitHub through the API yet: point it at a local clone with the branch.

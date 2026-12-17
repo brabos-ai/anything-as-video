@@ -1,29 +1,31 @@
-# Efeitos
+# Effects
 
-Efeito tem função: mostrar onde olhar. Movimento decorativo contínuo em código ou diagrama não entra.
+An effect has a job: show where to look. Continuous decorative motion on code or diagrams is out.
 
-| Efeito | Onde | Quando |
+| Effect | Where | When |
 |---|---|---|
-| Destaque de linha (`steps` da `CodeDiffScene`) | Código | Para apontar as linhas que a narração está citando. Uma janela por passo; as outras linhas ficam esmaecidas. |
-| Nota do passo (`steps[].note`) | Código | Uma frase curta que diz o que a linha faz. |
-| Revelar diff linha a linha (`reveal: "lines"`) | Código | Só quando a ordem das linhas importa. Padrão: `none` (o bloco entra inteiro). |
-| Revelação escalonada | Listas, fluxo, antes e depois | Um item, nó ou lado por vez, no ritmo da fala. |
-| `fade` e `zoom-in` em diagrama (`effect`) | `DiagramScene` | `zoom-in` só quando há um trecho do diagrama que importa mais. |
-| Selo "simulação" | Qualquer cena | Automático quando a cena ou um asset usado é `simulated`. |
-| Selo "captura real" | `UIDemoScene` | Automático quando a mídia veio do `eav capture` (`provenance: captured`). |
-| Destaque `click` (`highlights[].kind`) | `UIDemoScene` | Moldura, onda no ponto do clique e cursor desenhado indo até ele. Use no clique que a narração cita. |
-| Destaque `box` | `UIDemoScene` | Só a moldura, para um campo preenchido ou um resultado na tela. |
-| Selo "trecho original" | `MediaClipScene` | Automático quando a mídia é do usuário (`provenance: user` ou `downloaded`). |
-| Moldura do trecho (`frame`) | `MediaClipScene` | `auto` escolhe celular para vídeo em pé e janela para o resto; `phone`, `window` ou `none` forçam. |
-| Marca de tempo do trecho | `MediaClipScene` | Automática: mostra de que segundo a que segundo da mídia original o trecho vai, para quem assiste poder conferir. |
-| Notas do trecho (`notes[]`) | `MediaClipScene` | Até 4 frases curtas que aparecem ao lado do trecho no segundo `at`, apontando o que observar. |
-| Zoom (`zoom[]`) | `UIDemoScene` | Aproxima numa caixa e volta. Um por vez, para o detalhe pequeno demais em tela cheia (mensagem de erro, valor). |
+| Line highlight (`steps` of `CodeDiffScene`) | Code | To point at the lines the narration is quoting. One window per step; the other lines are dimmed. |
+| Step note (`steps[].note`) | Code | One short sentence that says what the line does. |
+| Reveal diff line by line (`reveal: "lines"`) | Code | Only when the order of the lines matters. Default: `none` (the block enters whole). |
+| Staggered reveal | Lists, flow, before and after | One item, node or side at a time, at the pace of the speech. |
+| `fade` and `zoom-in` on a diagram (`effect`) | `DiagramScene` | `zoom-in` only when one part of the diagram matters more. |
+| "simulation" badge | Any scene | Automatic when the scene or an asset it uses is `simulated`. |
+| "real capture" badge | `UIDemoScene` | Automatic when the media came from `eav capture` (`provenance: captured`). |
+| `click` highlight (`highlights[].kind`) | `UIDemoScene` | Frame, a ripple at the click point and a drawn cursor moving to it. Use it on the click the narration quotes. |
+| `box` highlight | `UIDemoScene` | Only the frame, for a filled field or a result on screen. |
+| "original clip" badge | `MediaClipScene` | Automatic when the media is the user's (`provenance: user` or `downloaded`). |
+| Clip frame (`frame`) | `MediaClipScene` | `auto` picks a phone for vertical video and a window for the rest; `phone`, `window` or `none` force it. |
+| Clip timestamp | `MediaClipScene` | Automatic: shows from which second to which second of the original media the clip runs, so the viewer can check. |
+| Clip notes (`notes[]`) | `MediaClipScene` | Up to 4 short sentences that appear next to the clip at second `at`, pointing out what to watch. |
+| Zoom (`zoom[]`) | `UIDemoScene` | Zooms into a box and back. One at a time, for a detail too small at full screen (error message, value). |
 
-As caixas dos destaques e do zoom vêm em pixels da mídia capturada; o `eav capture` já devolve as caixas de cada clique em `capture.json`. Digitação de código animada fica para depois.
+Highlight and zoom boxes are in pixels of the captured media; `eav capture` already returns the boxes of each click in `capture.json`. Animated code typing is left for later.
 
-## Regras medidas
+In pt-BR videos the badges read "simulação", "captura real" and "trecho original".
 
-| id | Nível | O que o `eav qa` mede |
+## Measured rules
+
+| id | Level | What `eav qa` measures |
 |---|---|---|
-| `effect-vocabulary` | erro | `reveal` fora de `none`/`lines`, `effect` fora de `none`/`fade`/`zoom-in`, destaque fora de `click`/`box`, `frame` da `MediaClipScene` fora de `auto`/`phone`/`window`/`none` |
-| `step-inside-scene` | erro | passo de destaque com `at` depois do fim da cena ou linha inexistente; destaque ou zoom da `UIDemoScene` fora da cena; nota da `MediaClipScene` depois do fim |
+| `effect-vocabulary` | error | `reveal` other than `none`/`lines`, `effect` other than `none`/`fade`/`zoom-in`, highlight other than `click`/`box`, `MediaClipScene` `frame` other than `auto`/`phone`/`window`/`none` |
+| `step-inside-scene` | error | highlight step with `at` after the end of the scene or a line that does not exist; `UIDemoScene` highlight or zoom outside the scene; `MediaClipScene` note after the end |

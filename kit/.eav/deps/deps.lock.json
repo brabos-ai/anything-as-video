@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Dependências pesadas baixadas pelo eav setup. Pacotes npm têm versão e integridade fixadas em engine/package-lock.json; o setup recusa um lock diferente do sha256 abaixo.",
+  "description": "Heavy dependencies downloaded by eav setup. npm packages have version and integrity pinned in engine/package-lock.json; setup rejects a lock that differs from the sha256 below.",
   "profiles": {
     "minimal": [
       "engine",
@@ -30,7 +30,7 @@
         "@mermaid-js/mermaid-cli": {
           "version": "12.2.0",
           "license": "MIT",
-          "note": "só na sessão de planejamento (eav diagram); o Chromium do puppeteer não é baixado"
+          "note": "planning session only (eav diagram); the puppeteer Chromium is not downloaded"
         },
         "@fontsource/inter": {
           "version": "5.3.2",
@@ -43,7 +43,7 @@
         "playwright-core": {
           "version": "1.66.0",
           "license": "Apache-2.0",
-          "note": "só na sessão de planejamento (eav capture); usa o mesmo chrome-headless-shell do render, sem baixar navegador do Playwright"
+          "note": "planning session only (eav capture); uses the same chrome-headless-shell as the render, without downloading a Playwright browser"
         }
       }
     },
@@ -51,25 +51,25 @@
       "kind": "hyperframes-browser",
       "version": "158.0.8127.107",
       "product": "chrome-headless-shell",
-      "source": "Chrome for Testing (Google), baixado por hyperframes browser ensure",
-      "license": "BSD-3-Clause e outras (Chromium)",
+      "source": "Chrome for Testing (Google), downloaded by hyperframes browser ensure",
+      "license": "BSD-3-Clause and others (Chromium)",
       "cacheDir": "cache/hyperframes"
     },
     "voice": {
       "kind": "voice-lock",
       "path": "voice/voice.lock.json",
-      "note": "eav setup --voice (ou --profile full): Python 3.12/3.13, kokoro-onnx com hashes fixos e modelo Kokoro-82M v1.0 em ONNX (release do kokoro-onnx no GitHub, Hugging Face como alternativa)"
+      "note": "eav setup --voice (or --profile full): Python 3.12/3.13, kokoro-onnx with pinned hashes and the Kokoro-82M v1.0 model in ONNX (kokoro-onnx release on GitHub, Hugging Face as a fallback)"
     },
     "transcribe": {
       "kind": "transcribe-lock",
       "path": "transcribe/transcribe.lock.json",
-      "note": "eav setup --transcribe (ou --profile full): sherpa-onnx-node 2.0.4 (Apache-2.0, npm, com onnxruntime MIT) pelo package-lock do kit e o modelo Whisper small int8 em ONNX (release asr-models do sherpa-onnx no GitHub, sha256 fixo). Só na sessão de planejamento (eav ingest)."
+      "note": "eav setup --transcribe (or --profile full): sherpa-onnx-node 2.0.4 (Apache-2.0, npm, with MIT onnxruntime) through the kit's package-lock and the Whisper small int8 model in ONNX (sherpa-onnx asr-models release on GitHub, pinned sha256). Planning session only (eav ingest)."
     }
   },
   "later": {
     "whisper": {
       "phase": 4,
-      "note": "faster-whisper, whisper.cpp ou sherpa-onnx, com URL alternativa fora do Hugging Face"
+      "note": "faster-whisper, whisper.cpp or sherpa-onnx, with a fallback URL outside Hugging Face"
     }
   }
 }

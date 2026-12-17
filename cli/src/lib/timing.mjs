@@ -1,4 +1,4 @@
-/** Instantes (relativos à cena, em segundos) em que cada parte aparece. Usado pelo compose e pelo lint de ritmo. */
+/** Moments (relative to the scene, in seconds) when each part appears. Used by compose and by the pacing lint. */
 
 const r2 = (x) => Math.round(x * 100) / 100;
 
@@ -59,7 +59,7 @@ export function changeTimes(scene) {
   return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);
 }
 
-/** Frases da narração, cada uma já quebrada em blocos de legenda de no máximo ~12 palavras. */
+/** Narration sentences, each already split into caption blocks of at most ~12 words. */
 export function narrationSentences(narration, { maxWords = 12 } = {}) {
   const text = (narration ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return [];
@@ -77,17 +77,17 @@ export function narrationSentences(narration, { maxWords = 12 } = {}) {
   return out;
 }
 
-/** Blocos de legenda da narração, em ordem. */
+/** Narration caption blocks, in order. */
 export function narrationChunks(narration, opts = {}) {
   return narrationSentences(narration, opts).flatMap((s) => s.chunks);
 }
 
 /**
- * Legendas da cena. Com voz, usa os tempos reais de cada bloco falado (scene.voiceCues).
- * Sem voz, divide o tempo da cena pelo número de palavras.
+ * Scene captions. With a voice, uses the real timing of each spoken block (scene.voiceCues).
+ * Without a voice, splits the scene time by word count.
  */
 export function captionCues(scene, opts = {}) {
-  // Trecho com o áudio original e sem narração: a legenda é a transcrição do próprio trecho.
+  // Clip with its original audio and no narration: the caption is the clip's own transcript.
   if (scene.type === 'MediaClipScene' && !scene.narration && (scene.props.audio ?? 'original') === 'original' && scene.props.transcript?.length) {
     const out = [];
     for (const c of scene.props.transcript) {

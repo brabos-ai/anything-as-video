@@ -1,9 +1,9 @@
 name: release
 
-# Publica o zip e o SHA256SUMS num release do GitHub.
-# - tag vX.Y.Z      -> release estável
-# - tag vX.Y.Z-beta.N -> pré-release do canal beta
-# - push na main    -> pré-release "main" (substituído a cada push)
+# Publishes the zip and SHA256SUMS to a GitHub release.
+# - tag vX.Y.Z        -> stable release
+# - tag vX.Y.Z-beta.N -> beta channel pre-release
+# - push to main      -> "main" pre-release (replaced on every push)
 on:
   push:
     tags: ['v*']
@@ -26,7 +26,7 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - run: npm run build
-      - name: canal
+      - name: channel
         id: ch
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then
@@ -36,9 +36,9 @@ jobs:
             echo "channel=main" >> "$GITHUB_OUTPUT"
             echo "tag=main" >> "$GITHUB_OUTPUT"
           fi
-      - name: pacote
+      - name: package
         run: node scripts/pack-release.mjs --channel "${{ steps.ch.outputs.channel }}" --out release
-      - name: publicar
+      - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ch.outputs.tag }}
@@ -47,7 +47,7 @@ jobs:
           if [ "$CHANNEL" = main ]; then
             gh release delete main --yes --cleanup-tag 2>/dev/null || true
             git tag -f main && git push -f origin refs/tags/main
-            gh release create main release/* --prerelease --title "main (último build)" --notes "Build automático da branch main (${GITHUB_SHA})."
+            gh release create main release/* --prerelease --title "main (latest build)" --notes "Automatic build of the main branch (${GITHUB_SHA})."
           elif [ "$CHANNEL" = beta ]; then
             gh release create "$TAG" release/* --prerelease --title "$TAG" --generate-notes
           else

@@ -4,14 +4,14 @@ import { EavError, exists, readJson } from '../lib/util.mjs';
 import { findInstall } from '../lib/paths.mjs';
 import { keyPath } from '../lib/installer.mjs';
 
-export const summary = 'Remove a instalação (exige --force); runs/ e cache/ ficam, a menos que use --purge';
+export const summary = 'Removes the installation (requires --force); runs/ and cache/ stay unless you use --purge';
 export const usage = 'eav uninstall --force [--purge] [--project] [--json]';
 export const options = { force: { type: 'boolean' }, purge: { type: 'boolean' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export async function run(v) {
   const inst = findInstall({ project: v.project, global: v.global });
-  if (!inst) throw new EavError('Nenhuma instalação encontrada.');
-  if (!v.force) throw new EavError('Remover exige --force.', { exit: 1, code: 'missing-flag:force', hint: `Vai remover ${inst.layout.root} e as skills eav-* (${inst.manifest.providers.join(', ')}).` });
+  if (!inst) throw new EavError('No installation found.');
+  if (!v.force) throw new EavError('Removing requires --force.', { exit: 1, code: 'missing-flag:force', hint: `Will remove ${inst.layout.root} and the eav-* skills (${inst.manifest.providers.join(', ')}).` });
   const { layout, manifest } = inst;
   const providerMap = readJson(path.join(layout.root, 'provider-map.json'));
   const skillDirs = new Set();
@@ -35,7 +35,7 @@ export async function run(v) {
     }
     if (!kept.length) fs.rmSync(layout.root, { recursive: true, force: true });
   }
-  const result = { status: 'done', removed: layout.root, kept, note: 'A linha do PATH (se o instalador adicionou) fica no seu arquivo de shell; remova se quiser.' };
-  const text = [`Removido: ${layout.root} e as skills eav-*.`, ...(kept.length ? [`Mantido: ${kept.join(', ')} (use --purge para apagar).`] : [])].join('\n');
+  const result = { status: 'done', removed: layout.root, kept, note: 'The PATH line (if the installer added one) stays in your shell file; remove it if you want.' };
+  const text = [`Removed: ${layout.root} and the eav-* skills.`, ...(kept.length ? [`Kept: ${kept.join(', ')} (use --purge to delete).`] : [])].join('\n');
   return { result, text, exists: exists(layout.root) };
 }

@@ -5,9 +5,9 @@ import { EavError, exists, readJson, run } from './util.mjs';
 import { findInstall, locateSelf } from './paths.mjs';
 
 /**
- * O "engine" é a pasta com node_modules das ferramentas de render
- * (hyperframes, shiki, fontes, mermaid-cli). Instalada pelo eav setup em
- * <raiz>/engine; num checkout do repositório, usa o node_modules do próprio repo.
+ * The "engine" is the folder with node_modules of the render tools
+ * (hyperframes, shiki, fonts, mermaid-cli). Installed by eav setup in
+ * <root>/engine; in a repository checkout, it uses the repo's own node_modules.
  */
 export function resolveEngine(opts = {}) {
   const candidates = [];
@@ -49,11 +49,11 @@ export function describeEngine(dir, root) {
 
 export function requireEngine(opts) {
   const e = resolveEngine(opts);
-  if (!e) throw new EavError('As dependências de render não estão instaladas.', { hint: 'Rode "eav setup" (uma vez, com rede).', code: 'engine-missing' });
+  if (!e) throw new EavError('The render dependencies are not installed.', { hint: 'Run "eav setup" (once, needs network).', code: 'engine-missing' });
   return e;
 }
 
-/** Ambiente para chamar o hyperframes: sem telemetria, sem checagem de update, sem instalar skills. */
+/** Environment for calling hyperframes: no telemetry, no update check, no skill install. */
 export function hyperframesEnv(engine, extra = {}) {
   const env = {
     ...process.env,
@@ -68,7 +68,7 @@ export function hyperframesEnv(engine, extra = {}) {
   return env;
 }
 
-/** Caminho do chrome-headless-shell baixado pelo setup (o mesmo do render, usado pela captura e pelo Mermaid). */
+/** Path of the chrome-headless-shell downloaded by setup (the same one as the render, used by capture and Mermaid). */
 export function browserExecutable(engine) {
   if (engine.browserPath) return engine.browserPath;
   const env = { ...process.env, HYPERFRAMES_NO_TELEMETRY: '1', HYPERFRAMES_NO_UPDATE_CHECK: '1' };
@@ -81,7 +81,7 @@ export function browserExecutable(engine) {
 let playwrightModule;
 export async function loadPlaywright(engine) {
   if (!engine.playwright.version) {
-    throw new EavError('playwright-core não está instalado.', { hint: 'Rode "eav setup" de novo (a fase 3 acrescentou o playwright-core ao engine).', code: 'playwright-missing' });
+    throw new EavError('playwright-core is not installed.', { hint: 'Run "eav setup" again (phase 3 added playwright-core to the engine).', code: 'playwright-missing' });
   }
   if (!playwrightModule) playwrightModule = await import(pathToFileURL(engine.playwright.entry).href);
   return playwrightModule;

@@ -23,18 +23,18 @@ const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' 
 function help() {
   const rows = Object.entries(COMMANDS).map(([n, m]) => `  ${n.padEnd(10)} ${m.summary}`);
   return [
-    `everything-as-video ${VERSION}: explica qualquer coisa e entrega um MP4 renderizado localmente.`,
+    `everything-as-video ${VERSION}: explains anything and delivers an MP4 rendered locally.`,
     '',
-    'Uso: eav <comando> [opções]   (todo comando aceita --json)',
+    'Usage: eav <command> [options]   (every command accepts --json)',
     '',
     ...rows,
     '',
-    'Fluxo típico:',
-    '  eav setup                       baixa e fixa as dependências de render (uma vez, com rede)',
-    '  eav plan <qualquer coisa>       cria o run com os materiais (o agente usa /eav-explain)',
-    '  eav render <pasta-do-run>       valida, compõe, renderiza e confere, sem rede',
+    'Typical flow:',
+    '  eav setup                       downloads and pins the render dependencies (once, needs network)',
+    '  eav plan <anything>             creates the run with the materials (the agent uses /eav-explain)',
+    '  eav render <run-folder>         validates, composes, renders and checks, offline',
     '',
-    'Ajuda de um comando: eav <comando> --help',
+    'Help for a command: eav <command> --help',
   ].join('\n');
 }
 
@@ -51,7 +51,7 @@ export async function main(argv) {
   }
   const cmd = COMMANDS[name];
   if (!cmd) {
-    return fail(new EavError(`Comando desconhecido: ${name}. Veja "eav --help".`), wantsJson);
+    return fail(new EavError(`Unknown command: ${name}. See "eav --help".`), wantsJson);
   }
   try {
     const { values, positionals } = parseArgs(rest, { ...COMMON, ...cmd.options });
@@ -72,7 +72,7 @@ export async function main(argv) {
 function fail(err, json) {
   if (!(err instanceof EavError)) {
     if (json) process.stdout.write(JSON.stringify({ status: 'failed', error: String(err?.stack ?? err) }, null, 2) + '\n');
-    else process.stderr.write(`eav: erro inesperado: ${err?.stack ?? err}\n`);
+    else process.stderr.write(`eav: unexpected error: ${err?.stack ?? err}\n`);
     return 1;
   }
   if (json) process.stdout.write(JSON.stringify({ status: 'failed', error: err.message, hint: err.hint ?? null, code: err.code ?? null }, null, 2) + '\n');

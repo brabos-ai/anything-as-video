@@ -1,6 +1,6 @@
-// Gera o vídeo de demonstração do PR de exemplo, passando pelo fluxo real:
-// repositório de exemplo -> eav plan --pr -> spec revisado -> eav diagram -> eav render --offline.
-// Uso: node scripts/make-demo.mjs [pasta-de-saida] [--quality draft|looks|delivery] [--no-offline]
+// Builds the demo video of the example PR, going through the real flow:
+// example repository -> eav plan --pr -> reviewed spec -> eav diagram -> eav render --offline.
+// Usage: node scripts/make-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,11 +24,11 @@ const eav = (...a) => {
 
 fs.rmSync(out, { recursive: true, force: true });
 const repo = makePrRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'eav-fixture-')));
-console.log(`Repositório de exemplo: ${repo.dir} (${repo.range})`);
-eav('plan', '--pr', repo.range, '--repo', repo.dir, '--title', 'Cadastro com e-mail validado', '--out', out);
-// Papel do agente na sessão de planejamento: spec revisado e diagrama gerado localmente
+console.log(`Example repository: ${repo.dir} (${repo.range})`);
+eav('plan', '--pr', repo.range, '--repo', repo.dir, '--title', 'Signup with validated email', '--out', out);
+// The agent's role in the planning session: reviewed spec and a diagram generated locally
 fs.copyFileSync(path.join(ROOT, 'examples', 'pr-demo', 'video.spec.json'), path.join(out, 'video.spec.json'));
-eav('diagram', path.join(ROOT, 'examples', 'pr-demo', 'respostas.mmd'), '--run', out, '--id', 'respostas');
+eav('diagram', path.join(ROOT, 'examples', 'pr-demo', 'answers.mmd'), '--run', out, '--id', 'answers');
 eav('spec', 'validate', out);
 eav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []));
-console.log(`\nDemo pronta em ${path.join(out, 'video.mp4')}`);
+console.log(`\nDemo ready at ${path.join(out, 'video.mp4')}`);

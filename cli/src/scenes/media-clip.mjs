@@ -1,10 +1,10 @@
 import { anim, esc, sceneTitle, textNoBreak } from './common.mjs';
 
 /**
- * MediaClipScene: um trecho de mídia do usuário (vídeo, imagem ou áudio) trazido pelo eav ingest.
- * Mostra a mídia numa moldura (celular para vídeo em pé, janela para o resto), o tempo citado
- * ("0:12 a 0:18") e, ao lado ou embaixo, notas que aparecem nos instantes dados. O áudio original
- * do trecho não sai do navegador: o eav corta e mistura na trilha final (audio: "original").
+ * MediaClipScene: a clip of the user's media (video, image or audio) brought in by eav ingest.
+ * Shows the media in a frame (phone for portrait video, window for the rest), the quoted time
+ * ("0:12 to 0:18") and, beside or below it, notes that appear at the given moments. The clip's original
+ * audio does not come from the browser: eav cuts it and mixes it into the final track (audio: "original").
  */
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -16,7 +16,7 @@ export function clock(t) {
   return `${m}:${s < 10 ? '0' : ''}${txt}`;
 }
 
-/** Trecho efetivamente tocado: [início, fim] em segundos da mídia, e a duração. */
+/** Span actually played: [start, end] in media seconds, and the length. */
 export function clipSpan(scene, mediaDuration = null) {
   const p = scene.props;
   const start = p.mediaStart ?? 0;
@@ -26,7 +26,7 @@ export function clipSpan(scene, mediaDuration = null) {
   return { start: r2(start), end: r2(end), length: r2(Math.max(0, end - start)) };
 }
 
-/** Moldura efetiva: auto vira phone para mídia em pé e window para o resto. */
+/** Effective frame: auto becomes phone for portrait media and window for the rest. */
 export function frameFor(p, m) {
   const f = p.frame ?? 'auto';
   if (f !== 'auto') return f;
@@ -49,7 +49,7 @@ export function render(scene, ctx) {
   const side = !ctx.vertical && (notes.length > 0 || p.quote);
   const css = [];
 
-  // Área da mídia: inteira, ou ~60% da largura quando há notas ao lado.
+  // Media area: full width, or ~60% of the width when there are notes beside it.
   const titleH = p.title ? 102 * ctx.unit : 0;
   const capH = p.caption ? 64 * ctx.unit : 0;
   const below = ctx.vertical && (notes.length || p.quote) ? Math.min(ctx.area.h * 0.34, (notes.length + (p.quote ? 1.4 : 0)) * 86 * ctx.unit + 20 * ctx.unit) : 0;
@@ -94,12 +94,12 @@ export function render(scene, ctx) {
     const b = total ? (span.end / total) * 100 : 100;
     css.push(`@keyframes ${c}-head{from{left:${r2(a)}%}to{left:${r2(b)}%}}`);
     const img = p.visual && ctx.assetSrc(p.visual) ? `<img src="${esc(ctx.assetSrc(p.visual))}" alt=""/>` : '';
-    media = `<div class="eav-mc-wave">${img}<div class="eav-mc-range" style="left:${r2(a)}%;width:${r2(b - a)}%"></div><div class="eav-mc-head" style="left:${r2(a)}%;animation:${c}-head ${r2(Math.max(0.1, Math.min(D, span.length || D)))}s linear 0s both"></div><span class="eav-mc-audio">${esc(ctx.strings.audio ?? 'áudio')}</span></div>`;
+    media = `<div class="eav-mc-wave">${img}<div class="eav-mc-range" style="left:${r2(a)}%;width:${r2(b - a)}%"></div><div class="eav-mc-head" style="left:${r2(a)}%;animation:${c}-head ${r2(Math.max(0.1, Math.min(D, span.length || D)))}s linear 0s both"></div><span class="eav-mc-audio">${esc(ctx.strings.audio ?? 'audio')}</span></div>`;
   } else {
     css.push(`@keyframes ${c}-kb{from{transform:scale(1)}to{transform:scale(1.06)}}`);
     media = `<img src="${esc(ctx.assetSrc(p.media))}" alt="" style="animation:${c}-kb ${D}s linear 0s both"/>`;
   }
-  const time = kind === 'image' ? '' : `<span class="eav-mc-time"><b>${clock(span.start)}</b> ${esc(ctx.strings.to ?? 'a')} <b>${clock(span.end)}</b></span>`;
+  const time = kind === 'image' ? '' : `<span class="eav-mc-time"><b>${clock(span.start)}</b> ${esc(ctx.strings.to ?? 'to')} <b>${clock(span.end)}</b></span>`;
   const items = notes.map((n) => `<div class="eav-mc-note" style="${anim('eav-rise', n.at, 0.5)}"><i></i><span>${textNoBreak(n.text)}</span></div>`);
   const quote = p.quote ? `<div class="eav-mc-quote" style="${anim('eav-fade', 0.4, 0.6)}">“${esc(p.quote)}”</div>` : '';
   const sideHtml = items.length || quote ? `<div class="eav-mc-side">${quote}${items.join('')}</div>` : '';

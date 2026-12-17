@@ -1,103 +1,121 @@
 # everything-as-video
 
-Uma base de skills e ferramentas para que uma LLM consiga explicar qualquer coisa e, no final, entregar um vídeo.
+A set of skills and tools that lets an LLM explain anything and, at the end, deliver a video.
 
-A entrada pode ser praticamente qualquer conteúdo: um Pull Request, uma funcionalidade, uma análise de logs, uma teoria, um reel do Instagram ou o que mais o usuário quiser entender.
+The input can be almost any content: a Pull Request, a feature, a log analysis, a theory, an Instagram reel, or whatever else the user wants to understand.
 
-## Como funciona
+## How it works
 
-1. **Pedido:** o usuário pede um vídeo explicando um determinado conteúdo.
-2. **Análise com evidências:** a LLM analisa o material fornecido em detalhe, reunindo evidências para tudo o que será dito.
-3. **Plano de vídeo:** a partir da análise, a LLM monta um plano pensado para ser simples de entender por quem vai assistir.
-4. **Coleta de assets:** ainda no planejamento, o agente pode abrir o Playwright, tirar screenshots, buscar imagens e reunir os assets necessários.
-5. **Spec do vídeo:** o plano vira uma especificação estruturada (por exemplo, em JSON), que descreve cenas, textos, assets, efeitos e tempos. É, na prática, o vídeo descrito em JSON.
-6. **Renderização isolada:** uma sessão separada lê essa spec e gera o vídeo usando as skills e ferramentas deste repositório.
+1. **Request:** the user asks for a video explaining some content.
+2. **Evidence-based analysis:** the LLM analyzes the material in detail and gathers evidence for everything that will be said.
+3. **Video plan:** from the analysis, the LLM builds a plan designed to be easy for the viewer to understand.
+4. **Asset collection:** still during planning, the agent can open Playwright, take screenshots, look for images, and gather the assets it needs.
+5. **Video spec:** the plan becomes a structured specification (for example, in JSON) that describes scenes, text, assets, effects, and timing. In practice, it is the video described in JSON.
+6. **Isolated rendering:** a separate session reads that spec and produces the video using the skills and tools in this repository.
 
-O pedido e a análise acontecem numa sessão com rede. O render acontece numa sessão separada, que lê só o spec e os assets locais e pode rodar com a rede bloqueada.
+The request and the analysis happen in a session with network access. Rendering happens in a separate session that reads only the spec and the local assets and can run with the network blocked.
 
-## Instalação
+## Installation
 
-Precisa de Node.js 22.19 ou mais novo e do FFmpeg. O repositório é privado, então os downloads usam um token do GitHub (nesta ordem: `EAV_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` ou `gh auth token`). O token só é usado nos downloads e nunca é gravado.
+Requires Node.js 22.19 or newer and FFmpeg.
 
-Linux e macOS:
+Linux and macOS:
 
 ```sh
-curl -fsSL -H "Authorization: Bearer $(gh auth token)" \
-  https://raw.githubusercontent.com/xmaiconx/everything-as-video/main/install.sh | sh -s -- --providers claude,codex
+curl -fsSL https://raw.githubusercontent.com/brabos-ai/everything-as-video/main/install.sh | sh -s -- --providers claude,codex
 ```
 
 Windows (PowerShell):
 
 ```powershell
-$h = @{ Authorization = "Bearer $(gh auth token)" }
-& ([scriptblock]::Create((irm -Headers $h https://raw.githubusercontent.com/xmaiconx/everything-as-video/main/install.ps1))) -Providers claude,codex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/brabos-ai/everything-as-video/main/install.ps1))) -Providers claude,codex
 ```
 
-Sem terminal (agente ou CI) o instalador nunca pergunta nada: sem `--providers` ele sai com código 1 e diz qual flag falta. Outras opções: `--project` (instala em `./.eav` e nas pastas de skills do projeto), `--version X.Y.Z`, `--channel beta`, `--main`, `--ref <branch>` (compila na hora, precisa de npm), `--zip <arquivo>` (zip local), `--force` e `--json`.
+A GitHub token is only needed when installing from a private fork. The installer then looks for one in this order: `EAV_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`. The token is used only for the downloads and is never saved.
 
-Depois de instalar:
+Without a terminal (agent or CI) the installer never asks anything: without `--providers` it exits with code 1 and says which flag is missing. Other options: `--project` (installs into `./.eav` and the project's skill folders), `--version X.Y.Z`, `--channel beta`, `--main`, `--ref <branch>` (builds on the spot, needs npm), `--zip <file>` (local zip), `--force` and `--json`.
+
+After installing:
 
 ```sh
-eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
-eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do release do kokoro-onnx no GitHub; Hugging Face como alternativa)
-                    # vozes por idioma e pronúncia: kit/.eav/voice/VOZES.md
-eav setup --transcribe  # opcional: transcrição local de vídeo e áudio (sherpa-onnx + Whisper small, baixado do GitHub)
-eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
+eav setup     # downloads and pins the render dependencies (once, with network)
+eav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
+                    # voices per language and pronunciation: kit/.eav/voice/VOICES.md
+eav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
+eav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
 ```
 
-As skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-render` e `eav-qa` vão para `~/.claude/skills` (Claude Code) e `~/.agents/skills` (Codex). Toda pasta criada pelo eav ganha um `.gitignore` com `*`, para nada ir parar no git sem querer.
+The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
-## Uso
+## Usage
 
-No agente, peça o vídeo com a skill `/eav-explain`. Pelo terminal, o fluxo é:
+In the agent, ask for the video with the `/eav-explain` skill. From the terminal, the flow is:
 
 ```sh
-eav plan --pr main..minha-branch --repo . --draft   # cria o run com o diff, a análise e um spec rascunho
-eav diagram fluxo.mmd --run <pasta-do-run> --id fluxo  # diagrama Mermaid vira SVG local
-eav capture roteiro.json --run <pasta-do-run> --add-to-spec  # sobe o app, segue os cliques, grava e tira prints
-eav ingest meu-reel.mp4 --run <pasta-do-run> --add-to-spec  # traz vídeo, imagem ou áudio com origem, transcrição e cortes
-eav spec validate <pasta-do-run>                    # schema, evidências e regras de direção
-eav render <pasta-do-run> --offline                 # compõe, renderiza sem rede e roda o QA
+eav plan --pr main..my-branch --repo . --draft   # creates the run with the diff, the analysis and a draft spec
+eav diagram flow.mmd --run <run-folder> --id flow  # turns a Mermaid diagram into a local SVG
+eav capture script.json --run <run-folder> --add-to-spec  # starts the app, follows the clicks, records and takes screenshots
+eav ingest my-reel.mp4 --run <run-folder> --add-to-spec  # brings in video, image or audio with source, transcript and cuts
+eav spec validate <run-folder>                    # schema, evidence and direction rules
+eav render <run-folder> --offline                 # composes, renders without network and runs QA
 ```
 
-Com `"voice": {"engine": "kokoro", "voice": "pf_dora"}` no spec, o vídeo sai narrado (vozes pt-BR: `pf_dora`, `pm_alex`, `pm_santa`). Siglas que a voz lê errado, como CI, QA e JSON, ganham pronúncia própria em `kit/.eav/voice/lexicon.json`, sem mudar as legendas; `eav render --no-voice` ignora a voz. O render entrega `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` e `result.json`. Qualquer entrada sem adaptador próprio (arquivo, pasta, URL ou texto) também funciona: `eav plan notas.md "explique o deploy" --draft`.
+With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.eav/voice/lexicon.json` without changing the captions; `eav render --no-voice` ignores the voice. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `eav plan notes.md "explain the deploy" --draft`.
 
-### Captura de tela
+### Screen capture
 
-`eav capture` abre o sistema num Chromium local com o Playwright, segue um roteiro de passos (abrir, clicar, digitar, esperar, tirar print) e grava o fluxo inteiro em MP4, com viewport fixo. O roteiro segue `kit/.eav/schemas/capture.schema.json`; o exemplo completo é `examples/demo-app/capture.json`. Por padrão o navegador só fala com o próprio app e bloqueia o resto. Campos de senha, `[data-eav-mask]` e passos com `"secret": true` saem mascarados nos prints e na gravação, e o valor nunca vai para os arquivos do run. Use dados de teste; para um valor que não pode ficar no roteiro, use `"valueEnv"`.
+`eav capture` opens the system in a local Chromium with Playwright, follows a script of steps (open, click, type, wait, take a screenshot) and records the whole flow as MP4, with a fixed viewport. The script follows `kit/.eav/schemas/capture.schema.json`; the full example is `examples/demo-app/capture.json`. By default the browser only talks to the app itself and blocks everything else. Password fields, `[data-eav-mask]` and steps with `"secret": true` are masked in screenshots and in the recording, and the value never goes into the run files. Use test data; for a value that cannot live in the script, use `"valueEnv"`.
 
-A captura entra no vídeo pela cena `UIDemoScene`, que mostra o print ou um trecho da gravação numa moldura de navegador, com destaque dos cliques, zoom e cursor. Telas capturadas levam o selo "captura real"; um mockup precisa vir marcado como simulação, e o QA reprova a cena que mostra tela gerada como se fosse real. Para ver tudo junto, `npm run demo:ui` captura o app de exemplo e renderiza um vídeo narrado.
+The capture enters the video through the `UIDemoScene` scene, which shows the screenshot or a clip of the recording inside a browser frame, with click highlights, zoom and cursor. Captured screens carry a "real capture" badge; a mockup must be marked as a simulation, and QA fails a scene that shows a generated screen as if it were real. To see it all together, `npm run demo:ui` captures the example app and renders a narrated video.
 
-### Mídia do usuário
+### User media
 
-`eav ingest` traz para o run um vídeo, reel, imagem ou áudio que a pessoa deu como insumo. O vídeo é normalizado em `assets/ingest/` (H.264, 30 fps, som AAC) e `ingest/<nome>/media.json` guarda a origem (arquivo ou link, sha256 do original, data e ferramenta), a transcrição, os cortes de plano, os quadros-chave, uma folha de contato e os trechos que dá para citar, com cenas e evidências sugeridas. A transcrição roda na máquina, sem serviço externo, depois de `eav setup --transcribe`; quem já tem legenda passa `--transcript legenda.srt`. Link só é baixado com `--rights-confirmed`, depois de a pessoa confirmar que pode usar o conteúdo, e pelo `yt-dlp` que ela mesma instalou; a URL fica guardada sem parâmetros de rastreio.
+`eav ingest` brings into the run a video, reel, image or audio that the person provided as input. Video is normalized into `assets/ingest/` (H.264, 30 fps, AAC sound) and `ingest/<name>/media.json` records the source (file or link, sha256 of the original, date and tool), the transcript, shot cuts, keyframes, a contact sheet and the passages that can be quoted, with suggested scenes and evidence. Transcription runs on the machine, with no external service, after `eav setup --transcribe`; if you already have captions, pass `--transcript captions.srt`. A link is only downloaded with `--rights-confirmed`, after the person confirms they may use the content, and through the `yt-dlp` they installed themselves; the URL is stored without tracking parameters.
 
-A mídia entra no vídeo pela cena `MediaClipScene`: o trecho toca com o som original, numa moldura de celular (vídeo em pé) ou janela, com o selo "trecho original", a marca de tempo da origem, notas e a fala como legenda. O formato `decupagem` alterna trecho citado e explicação narrada. O QA reprova mídia sem origem registrada e narração por cima do som original. Para ver tudo junto, `npm run demo:media` cria um reel de exemplo, ingere e renderiza uma decupagem narrada.
+Media enters the video through the `MediaClipScene` scene: the clip plays with its original sound, inside a phone frame (vertical video) or a window, with the "original clip" badge, the source timestamp, notes and the speech as captions. The `clip-breakdown` format alternates a quoted clip and a narrated explanation. QA fails media without a recorded source and narration over the original sound. To see it all together, `npm run demo:media` creates an example reel, ingests it and renders a narrated clip breakdown.
 
-## Desenvolvimento
+## Development
 
 ```sh
 PUPPETEER_SKIP_DOWNLOAD=1 npm ci
 npx hyperframes browser ensure
-npm test              # instalador, schema, direção, compose, plan, captura, ingestão, segredos e render sem rede
-npm run demo          # gera o vídeo de exemplo do PR em demo-out/pr-demo
-npm run demo:ui       # captura o app de exemplo e gera o vídeo em demo-out/ui-demo
-npm run demo:media    # reel de exemplo ingerido e explicado em demo-out/media-demo (precisa de voz e transcrição)
+npm test              # installer, schema, direction, compose, plan, capture, ingest, secrets and offline render
+npm run demo          # builds the example PR video in demo-out/pr-demo
+npm run demo:ui       # captures the example app and builds the video in demo-out/ui-demo
+npm run demo:media    # example reel ingested and explained in demo-out/media-demo (needs voice and transcription)
 npm run build         # dist/eav.mjs
-npm run pack:release  # zip do release com SHA256SUMS
+npm run pack:release  # release zip with SHA256SUMS
 ```
 
-Pastas: `cli/` (o comando eav), `kit/` (o que é instalado: schemas, guias de direção, tema, skills), `examples/` (specs válidos, inválidos e que quebram a direção), `test/` e `scripts/`.
+Folders: `cli/` (the eav command), `kit/` (what gets installed: schemas, direction guides, theme, skills), `examples/` (valid specs, invalid specs and specs that break the direction rules), `test/` and `scripts/`.
 
-## Documento de referência
+## Reference document
 
-
-A especificação técnica do agente está em [docs/especificacao-agente-code-to-video.md](docs/especificacao-agente-code-to-video.md). Ela descreve restrições, arquitetura, pipeline, contratos de arquivos e critérios de aceite, com foco inicial em transformar código e PRs em vídeo.
+The technical specification of the agent is in [docs/code-to-video-agent-spec.md](docs/code-to-video-agent-spec.md). It describes constraints, architecture, pipeline, file contracts and acceptance criteria, with an initial focus on turning code and PRs into video.
 
 ## Status
 
-Fases 0 a 2 do plano (MVP): instaladores, CLI `eav`, spec com schema e regras de direção, render com HyperFrames sem rede, QA e o adaptador de PR. Fase 3: captura de tela com o Playwright (`eav capture`), a cena `UIDemoScene` e a skill `eav-capture`. Fase 4: ingestão de mídia (`eav ingest`), transcrição local, a cena `MediaClipScene`, o formato `decupagem` e a skill `eav-ingest-media`. A voz com Kokoro (fase 5) já funciona em parte: com `voice` no spec e `eav setup --voice` feito, o render gera a narração sem rede, ajusta a duração das cenas à fala, sincroniza as legendas e o QA confere o áudio. Ainda faltam as fases seguintes.
+Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill) and phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill). Phase 5, voice and captions, is nearly done: with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio. Phase 6 is still to come, with more adapters (logs, documents and spreadsheets, websites and terminal).
 
-## Licenças de terceiros
+### Wishlist
 
-Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Outside the phases, these come in when there is a real use for them:
+
+- **Non-interactive mode.** In normal use eav already runs inside an agent (Claude Code or Codex), through the skills. A non-interactive mode only makes sense when nobody is talking to the agent, such as CI producing a video for every opened PR, or a scheduled script: something calls the agent with `claude -p` or `codex exec` and reads `result.json` in the format of `kit/.eav/schemas/result.schema.json` (`done`, `stopped`, `needs-approval` or `failed`).
+- **Automatic fixing.** It does not depend on the non-interactive mode and can go into the `eav-render` and `eav-qa` skills: fix what QA fails and render again, with up to 2 attempts, recording the cause when the failure persists.
+
+## Third-party licenses
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE).

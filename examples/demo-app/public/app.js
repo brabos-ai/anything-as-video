@@ -1,30 +1,30 @@
-// Validação do cadastro: o e-mail é conferido no navegador antes de ir para o servidor.
+// Signup validation: the email is checked in the browser before it goes to the server.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const form = document.getElementById('form');
 const $ = (id) => document.getElementById(id);
 
-function erro(campo, msg) {
-  const el = $(`${campo}-error`);
-  $(campo).classList.toggle('invalido', Boolean(msg));
+function fieldError(field, msg) {
+  const el = $(`${field}-error`);
+  $(field).classList.toggle('invalid', Boolean(msg));
   el.textContent = msg ?? '';
   el.hidden = !msg;
 }
 
 form.addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const dados = { nome: $('nome').value.trim(), email: $('email').value.trim(), senha: $('senha').value };
-  erro('email', EMAIL.test(dados.email) ? null : 'Esse e-mail parece incompleto. Confira o domínio.');
-  erro('senha', dados.senha.length >= 8 ? null : 'A senha precisa de 8 caracteres ou mais.');
-  if (!EMAIL.test(dados.email) || dados.senha.length < 8) return;
-  $('criar').disabled = true;
-  $('criar').textContent = 'Criando...';
-  const r = await fetch('/api/cadastro', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) });
+  const data = { name: $('name').value.trim(), email: $('email').value.trim(), password: $('password').value };
+  fieldError('email', EMAIL.test(data.email) ? null : 'This email looks incomplete. Check the domain.');
+  fieldError('password', data.password.length >= 8 ? null : 'The password needs 8 characters or more.');
+  if (!EMAIL.test(data.email) || data.password.length < 8) return;
+  $('create').disabled = true;
+  $('create').textContent = 'Creating...';
+  const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   const body = await r.json();
-  $('criar').disabled = false;
-  $('criar').textContent = 'Criar conta';
-  if (!body.ok) return erro(body.campo, body.erro);
-  $('primeiro-nome').textContent = body.primeiroNome;
-  $('email-ok').textContent = dados.email;
-  $('cadastro').hidden = true;
-  $('sucesso').hidden = false;
+  $('create').disabled = false;
+  $('create').textContent = 'Create account';
+  if (!body.ok) return fieldError(body.field, body.error);
+  $('first-name').textContent = body.firstName;
+  $('email-ok').textContent = data.email;
+  $('signup').hidden = true;
+  $('success').hidden = false;
 });

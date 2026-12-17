@@ -6,28 +6,28 @@ import { offlineWrapper } from './isolate.mjs';
 import { narrationSentences } from './timing.mjs';
 
 /**
- * Narração local com Kokoro (fase 5).
+ * Local narration with Kokoro (phase 5).
  *
- * eav setup --voice prepara, com rede, um ambiente Python com kokoro-onnx (hashes fixos)
- * e o modelo Kokoro-82M v1.0 em ONNX (release do kokoro-onnx no GitHub, ou Hugging Face). Depois disso, a síntese roda sem rede, dentro do
- * mesmo isolamento do render. Cada frase é falada inteira (entonação natural); quando a
- * frase tem mais de um bloco de legenda, o tempo dela é dividido pelos blocos conforme o
- * número de letras. A cena cresce quando a fala é mais longa que ela.
+ * eav setup --voice prepares, with network access, a Python environment with kokoro-onnx (pinned hashes)
+ * and the Kokoro-82M v1.0 ONNX model (kokoro-onnx release on GitHub, or Hugging Face). After that, synthesis runs offline, inside the
+ * same isolation as the render. Each sentence is spoken whole (natural intonation); when a
+ * sentence has more than one caption block, its time is split across the blocks by
+ * letter count. The scene grows when the speech is longer than the scene.
  */
 
 const RATE = 24000;
-const LEAD = 0.4; // silêncio antes da primeira fala da cena
-const TAIL = 0.6; // respiro depois da última fala
-const GAP = 0.3; // pausa entre frases
+const LEAD = 0.4; // silence before the scene's first line
+const TAIL = 0.6; // breathing room after the last line
+const GAP = 0.3; // pause between sentences
 const LANG = { p: 'pt-br', a: 'en-us', b: 'en-gb' };
 
 export function voiceLock(kit) {
   const lock = readJson(path.join(kit, 'voice', 'voice.lock.json'));
-  if (!lock) throw new EavError('voice/voice.lock.json não está no kit.', { hint: 'Rode "eav validate --repair".' });
+  if (!lock) throw new EavError('voice/voice.lock.json is missing from the kit.', { hint: 'Run "eav validate --repair".' });
   return lock;
 }
 
-/** Pasta da voz: EAV_VOICE_DIR, <instalação>/cache/voice ou ~/.eav/cache/voice. */
+/** Voice folder: EAV_VOICE_DIR, <install>/cache/voice or ~/.eav/cache/voice. */
 export function voiceDir(opts = {}) {
   if (process.env.EAV_VOICE_DIR) return path.resolve(process.env.EAV_VOICE_DIR);
   const inst = findInstall(opts);
@@ -38,23 +38,23 @@ function venvPython(dir) {
   return process.platform === 'win32' ? path.join(dir, 'venv', 'Scripts', 'python.exe') : path.join(dir, 'venv', 'bin', 'python');
 }
 
-/** O que está instalado da voz. ready=true quando dá para sintetizar sem rede. */
+/** What is installed for the voice. ready=true when synthesis can run offline. */
 export function voiceStatus(opts = {}) {
-  if (process.env.EAV_VOICE_STUB === '1') return { ready: true, stub: true, dir: null, detail: 'voz de teste (EAV_VOICE_STUB=1, só para testes)' };
+  if (process.env.EAV_VOICE_STUB === '1') return { ready: true, stub: true, dir: null, detail: 'test voice (EAV_VOICE_STUB=1, tests only)' };
   const dir = voiceDir(opts);
   const state = readJson(path.join(dir, 'state.json'));
   const python = venvPython(dir);
   const missing = [];
-  if (!exists(python)) missing.push('ambiente Python');
-  if (!state?.model || !exists(path.join(dir, state.model.path))) missing.push('modelo');
-  if (!state?.voicesFile || !exists(path.join(dir, state.voicesFile))) missing.push('vozes');
+  if (!exists(python)) missing.push('Python environment');
+  if (!state?.model || !exists(path.join(dir, state.model.path))) missing.push('model');
+  if (!state?.voicesFile || !exists(path.join(dir, state.voicesFile))) missing.push('voices');
   return {
     ready: missing.length === 0,
     dir,
     python,
     state,
     missing,
-    detail: missing.length ? `falta ${missing.join(', ')}` : `Kokoro ${state.model.repo}@${state.model.revision.slice(0, 10)}, vozes ${state.voices.join(', ')}`,
+    detail: missing.length ? `missing ${missing.join(', ')}` : `Kokoro ${state.model.repo}@${state.model.revision.slice(0, 10)}, voices ${state.voices.join(', ')}`,
   };
 }
 
@@ -79,17 +79,17 @@ function findPython(lock) {
   return null;
 }
 
-/** Baixa um arquivo com curl (respeita o proxy do sistema e segue redirecionamentos). */
+/** Downloads a file with curl (honors the system proxy and follows redirects). */
 function download(url, dest, hosts) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.part`;
   const r = run('curl', ['-fsSL', '--retry', '3', '-o', tmp, url]);
-  if (r.missing) throw new EavError('O setup da voz precisa do curl para baixar o modelo.');
+  if (r.missing) throw new EavError('Voice setup needs curl to download the model.');
   if (r.status !== 0) {
     fs.rmSync(tmp, { force: true });
-    throw new EavError(`não consegui baixar ${url}: ${r.stderr.trim().slice(-300)}`, {
+    throw new EavError(`could not download ${url}: ${r.stderr.trim().slice(-300)}`, {
       code: 'voice-download',
-      hint: `Verifique se a rede libera ${hosts.join(', ')}.`,
+      hint: `Check that the network allows ${hosts.join(', ')}.`,
     });
   }
   fs.renameSync(tmp, dest);
@@ -98,42 +98,42 @@ function download(url, dest, hosts) {
 function hfJson(url) {
   const r = run('curl', ['-fsSL', '--retry', '3', url]);
   if (r.status !== 0) {
-    throw new EavError(`não consegui falar com o Hugging Face (${url}): ${r.stderr.trim().slice(-300)}`, {
+    throw new EavError(`could not reach Hugging Face (${url}): ${r.stderr.trim().slice(-300)}`, {
       code: 'voice-download',
-      hint: 'Libere huggingface.co e *.hf.co, ou use a fonte do GitHub (EAV_VOICE_SOURCE=github).',
+      hint: 'Allow huggingface.co and *.hf.co, or use the GitHub source (EAV_VOICE_SOURCE=github).',
     });
   }
   return JSON.parse(r.stdout);
 }
 
-/** Fontes do modelo na ordem do lock (v1 vira uma fonte Hugging Face). EAV_VOICE_SOURCE escolhe uma. */
+/** Model sources in lock order (a v1 lock becomes one Hugging Face source). EAV_VOICE_SOURCE picks one. */
 export function modelSources(lock) {
   const m = lock.model;
   const all = m.sources ?? [{ name: 'huggingface', kind: 'huggingface', source: m.source, repo: m.repo, revision: m.revision, files: m.files, hosts: ['huggingface.co', '*.hf.co'] }];
   const want = process.env.EAV_VOICE_SOURCE;
   if (!want) return all;
   const picked = all.filter((s) => s.name === want);
-  if (!picked.length) throw new EavError(`EAV_VOICE_SOURCE=${want} não existe no lock (tenho ${all.map((s) => s.name).join(', ')}).`);
+  if (!picked.length) throw new EavError(`EAV_VOICE_SOURCE=${want} is not in the lock (available: ${all.map((s) => s.name).join(', ')}).`);
   return picked;
 }
 
-/** Baixa (ou reaproveita) um arquivo e confere o sha256 do lock. Devolve o sha256. */
+/** Downloads (or reuses) a file and checks the lock's sha256. Returns the sha256. */
 function fetchChecked({ url, dest, expected, known, hosts, log, rel }) {
   if (exists(dest)) {
     const got = sha256File(dest);
     if ((expected && got === expected) || (!expected && known && got === known)) return got;
   }
-  log(`baixando ${rel}`);
+  log(`downloading ${rel}`);
   download(url, dest, hosts);
   const got = sha256File(dest);
   if (expected && expected !== got) {
     fs.rmSync(dest, { force: true });
-    throw new EavError(`${rel} veio com sha256 ${got}, o lock pede ${expected}.`, { code: 'voice-hash' });
+    throw new EavError(`${rel} has sha256 ${got}, the lock expects ${expected}.`, { code: 'voice-hash' });
   }
   return got;
 }
 
-/** Release do GitHub: um .onnx e um arquivo de vozes já no formato do kokoro-onnx. */
+/** GitHub release: one .onnx and one voices file already in kokoro-onnx format. */
 function fetchFromGithub({ src, dir, prev, log }) {
   const base = path.join('model', 'github', src.tag);
   const sha = {};
@@ -148,10 +148,10 @@ function fetchFromGithub({ src, dir, prev, log }) {
   };
 }
 
-/** Hugging Face: modelo + um .bin por voz, juntados num .npz pelo kokoro_tts.py. */
+/** Hugging Face: model + one .bin per voice, merged into a .npz by kokoro_tts.py. */
 function fetchFromHuggingface({ src, dir, prev, voices, kit, python, log }) {
   const revision = src.revision ?? (prev.model?.repo === src.repo && prev.model?.pinnedFromMain ? prev.model.revision : null) ?? hfJson(`${src.source}/api/models/${src.repo}/revision/main`).sha;
-  if (!/^[0-9a-f]{40}$/.test(revision ?? '')) throw new EavError(`commit inválido para ${src.repo}: ${revision}`);
+  if (!/^[0-9a-f]{40}$/.test(revision ?? '')) throw new EavError(`invalid commit for ${src.repo}: ${revision}`);
   const files = { model: src.files.model.path, ...Object.fromEntries(voices.map((v) => [v, `voices/${v}.bin`])) };
   const sha = {};
   for (const [key, rel] of Object.entries(files)) {
@@ -161,7 +161,7 @@ function fetchFromHuggingface({ src, dir, prev, voices, kit, python, log }) {
   }
   const voicesFile = path.join('model', revision, 'voices.npz');
   const b = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'build-voices', path.join(dir, 'model', revision, 'voices'), path.join(dir, voicesFile)]);
-  if (b.status !== 0) throw new EavError(`não consegui montar o arquivo de vozes: ${(b.stderr || b.stdout).slice(-600)}`);
+  if (b.status !== 0) throw new EavError(`could not build the voices file: ${(b.stderr || b.stdout).slice(-600)}`);
   return {
     model: { source: 'huggingface', repo: src.repo, revision, pinnedFromMain: !src.revision, path: path.join('model', revision, src.files.model.path), sha256: sha },
     voicesFile,
@@ -169,9 +169,9 @@ function fetchFromHuggingface({ src, dir, prev, voices, kit, python, log }) {
 }
 
 /**
- * Prepara a voz (com rede): venv + pacotes com hash + modelo + vozes.
- * O modelo vem da primeira fonte do lock que funcionar (GitHub, depois Hugging Face).
- * Arquivos com sha256 no lock são conferidos; os outros têm o sha256 gravado em state.json.
+ * Prepares the voice (with network access): venv + hash-pinned packages + model + voices.
+ * The model comes from the first lock source that works (GitHub, then Hugging Face).
+ * Files with a sha256 in the lock are verified; the others get their sha256 recorded in state.json.
  */
 export function setupVoice({ kit, opts = {}, log = () => {} }) {
   const lock = voiceLock(kit);
@@ -182,45 +182,45 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   const reqFile = path.join(kit, lock.requirements);
   const reqSha = sha256File(reqFile);
   const python = venvPython(dir);
-  if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'voz: python', status: 'skipped', detail: 'ambiente já instalado com este lock' });
+  if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'voice: python', status: 'skipped', detail: 'environment already installed with this lock' });
   else {
     const sys = findPython(lock);
-    if (!sys) throw new EavError(`A voz precisa de Python ${lock.python.min} ou ${lock.python.max}.`, { hint: 'Instale o Python e rode "eav setup --voice" de novo.' });
+    if (!sys) throw new EavError(`The voice needs Python ${lock.python.min} or ${lock.python.max}.`, { hint: 'Install Python and run "eav setup --voice" again.' });
     fs.rmSync(path.join(dir, 'venv'), { recursive: true, force: true });
-    log('criando o ambiente Python da voz');
+    log('creating the voice Python environment');
     let r = run(sys, ['-m', 'venv', path.join(dir, 'venv')]);
-    if (r.status !== 0) throw new EavError(`python -m venv falhou: ${(r.stderr || r.stdout).slice(-600)}`);
-    log('instalando kokoro-onnx e dependências (hashes fixos)');
+    if (r.status !== 0) throw new EavError(`python -m venv failed: ${(r.stderr || r.stdout).slice(-600)}`);
+    log('installing kokoro-onnx and dependencies (pinned hashes)');
     r = run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--require-hashes', '--only-binary=:all:', '-r', reqFile]);
-    if (r.status !== 0) throw new EavError(`pip install falhou: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Confira o acesso a pypi.org e files.pythonhosted.org.' });
-    steps.push({ step: 'voz: python', status: 'done', detail: 'kokoro-onnx instalado com hashes fixos' });
+    if (r.status !== 0) throw new EavError(`pip install failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Check access to pypi.org and files.pythonhosted.org.' });
+    steps.push({ step: 'voice: python', status: 'done', detail: 'kokoro-onnx installed with pinned hashes' });
   }
   const check = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'check']);
-  if (check.status !== 0) throw new EavError(`o ambiente da voz não importou: ${(check.stderr || check.stdout).slice(-800)}`);
+  if (check.status !== 0) throw new EavError(`the voice environment failed to import: ${(check.stderr || check.stdout).slice(-800)}`);
 
   const voices = Object.keys(lock.model.voices);
   const failures = [];
   let got = null;
   for (const src of modelSources(lock)) {
     try {
-      log(`modelo: fonte ${src.name} (${src.repo})`);
+      log(`model: source ${src.name} (${src.repo})`);
       got = src.kind === 'github-release' ? fetchFromGithub({ src, dir, prev, log }) : fetchFromHuggingface({ src, dir, prev, voices, kit, python, log });
       const have = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'list-voices', path.join(dir, got.voicesFile)]);
-      if (have.status !== 0) throw new EavError(`não consegui ler o arquivo de vozes: ${(have.stderr || have.stdout).slice(-400)}`);
+      if (have.status !== 0) throw new EavError(`could not read the voices file: ${(have.stderr || have.stdout).slice(-400)}`);
       const listed = JSON.parse(have.stdout.trim().split('\n').pop()).voices;
       const missing = voices.filter((v) => !listed.includes(v));
-      if (missing.length) throw new EavError(`o arquivo de vozes de ${src.name} não tem ${missing.join(', ')}.`);
+      if (missing.length) throw new EavError(`the ${src.name} voices file lacks ${missing.join(', ')}.`);
       break;
     } catch (e) {
-      // hash errado não cai para a próxima fonte: é sinal de arquivo trocado, não de rede
+      // a wrong hash does not fall back to the next source: it means a swapped file, not a network issue
       if (e.code === 'voice-hash') throw e;
       failures.push(`${src.name}: ${e.message}`);
-      log(`fonte ${src.name} falhou: ${e.message}`);
+      log(`source ${src.name} failed: ${e.message}`);
       got = null;
     }
   }
-  if (!got) throw new EavError(`não consegui baixar o modelo Kokoro de nenhuma fonte. ${failures.join(' | ')}`, { code: 'voice-download', hint: 'Libere github.com e release-assets.githubusercontent.com (ou huggingface.co e *.hf.co).' });
-  steps.push({ step: 'voz: modelo', status: 'done', detail: `${got.model.source}: ${got.model.repo}@${got.model.revision.slice(0, 16)}` });
+  if (!got) throw new EavError(`could not download the Kokoro model from any source. ${failures.join(' | ')}`, { code: 'voice-download', hint: 'Allow github.com and release-assets.githubusercontent.com (or huggingface.co and *.hf.co).' });
+  steps.push({ step: 'voice: model', status: 'done', detail: `${got.model.source}: ${got.model.repo}@${got.model.revision.slice(0, 16)}` });
   const state = {
     engine: 'kokoro',
     requirementsSha: reqSha,
@@ -233,14 +233,14 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   return { dir, steps, state };
 }
 
-/** Catálogo de vozes por idioma do vídeo (voice/catalog.json). */
+/** Voice catalog by video language (voice/catalog.json). */
 export function voiceCatalog(kit) {
   const cat = readJson(path.join(kit, 'voice', 'catalog.json'));
-  if (!cat) throw new EavError('voice/catalog.json não está no kit.', { hint: 'Rode "eav validate --repair".' });
+  if (!cat) throw new EavError('voice/catalog.json is missing from the kit.', { hint: 'Run "eav validate --repair".' });
   return cat;
 }
 
-/** Idioma do vídeo (pt-BR, en-US) e uso de uma voz segundo o catálogo, ou null se a voz não está nele. */
+/** Video language (pt-BR, en-US) and intended use of a voice per the catalog, or null if the voice is not in it. */
 export function voiceInfo(kit, voiceId) {
   for (const [language, entry] of Object.entries(voiceCatalog(kit).languages)) {
     const v = entry.voices.find((x) => x.id === voiceId);
@@ -249,14 +249,14 @@ export function voiceInfo(kit, voiceId) {
   return null;
 }
 
-/** Voz padrão do idioma do vídeo. */
+/** Default voice for the video language. */
 export function defaultVoice(kit, language) {
   return voiceCatalog(kit).languages[language]?.default ?? null;
 }
 
 /**
- * Confere a voz do spec contra o idioma do vídeo: voz de outro idioma é erro, voz de
- * personagem é aviso, e palavras estrangeiras sem pronúncia no léxico viram aviso.
+ * Checks the spec's voice against the video language: a voice from another language is an error,
+ * a character voice is a warning, and foreign words with no lexicon pronunciation are warnings.
  */
 export function checkVoice(spec, kit) {
   const errors = [];
@@ -265,29 +265,29 @@ export function checkVoice(spec, kit) {
   const language = spec.meta.language;
   const entry = voiceCatalog(kit).languages[language];
   if (!entry) {
-    errors.push({ code: 'voice-language', path: '/meta/language', message: `o catálogo de vozes não tem ${language}` });
+    errors.push({ code: 'voice-language', path: '/meta/language', message: `the voice catalog has no ${language}` });
     return { errors, warnings };
   }
   const id = spec.voice.voice ?? entry.default;
   const info = voiceInfo(kit, id);
-  const options = entry.voices.filter((v) => v.use !== 'evitar').map((v) => v.id).join(', ');
-  if (!info) errors.push({ code: 'voice-unknown', path: '/voice/voice', message: `a voz ${id} não está no catálogo (voice/catalog.json); para ${language} use ${options}` });
-  else if (info.language !== language) errors.push({ code: 'voice-language', path: '/voice/voice', message: `a voz ${id} é de ${info.language} e o vídeo é ${language}; use ${options}` });
-  else if (info.use === 'evitar') warnings.push({ code: 'voice-avoid', path: '/voice/voice', message: `a voz ${id} é para evitar (${info.why}); prefira ${entry.default}` });
+  const options = entry.voices.filter((v) => v.use !== 'avoid').map((v) => v.id).join(', ');
+  if (!info) errors.push({ code: 'voice-unknown', path: '/voice/voice', message: `voice ${id} is not in the catalog (voice/catalog.json); for ${language} use ${options}` });
+  else if (info.language !== language) errors.push({ code: 'voice-language', path: '/voice/voice', message: `voice ${id} is ${info.language} and the video is ${language}; use ${options}` });
+  else if (info.use === 'avoid') warnings.push({ code: 'voice-avoid', path: '/voice/voice', message: `voice ${id} should be avoided (${info.why}); prefer ${entry.default}` });
   const lexicon = loadLexicon(kit, entry.lexicon, spec.voice.lexicon ?? []);
   if (entry.lexicon === 'pt-br') {
     for (const [i, s] of spec.scenes.entries()) {
       const words = foreignWords(s.narration ?? '', lexicon);
-      if (words.length) warnings.push({ code: 'voice-foreign-word', path: `/scenes/${i}/narration`, message: `a voz em pt-BR pode ler errado: ${words.join(', ')}. Escreva como um brasileiro fala em voice.lexicon (ex.: {"match": "${words[0]}", "say": "..."})` });
+      if (words.length) warnings.push({ code: 'voice-foreign-word', path: `/scenes/${i}/narration`, message: `the pt-BR voice may mispronounce: ${words.join(', ')}. Spell how a Brazilian says it in voice.lexicon (e.g. {"match": "${words[0]}", "say": "..."})` });
     }
   }
   return { errors, warnings };
 }
 
 /**
- * Léxico de pronúncia para um idioma do Kokoro (pt-br, en-us): o do kit (voice/lexicon.json)
- * mais as entradas do vídeo (voice.lexicon do spec), que valem por cima das do kit.
- * Devolve [regex, fala], das expressões mais longas para as mais curtas.
+ * Pronunciation lexicon for a Kokoro language (pt-br, en-us): the kit's (voice/lexicon.json)
+ * plus the video's entries (the spec's voice.lexicon), which override the kit's.
+ * Returns [regex, spoken text], from the longest expressions to the shortest.
  */
 export function loadLexicon(kit, lang, extra = []) {
   const lex = readJson(path.join(kit, 'voice', 'lexicon.json'));
@@ -301,15 +301,16 @@ export function loadLexicon(kit, lang, extra = []) {
     });
 }
 
-/** Texto que vai para a voz: o da legenda com as trocas do léxico aplicadas. */
+/** Text sent to the voice: the caption text with the lexicon replacements applied. */
 export function spokenText(text, lexicon) {
   return lexicon.reduce((t, [re, say]) => t.replace(re, say), text);
 }
 
 /**
- * Palavras com cara de inglês (ou sigla) numa narração em pt-BR que o léxico não cobre.
- * Heurística: letras k, w ou y; grupos como th, sh, ck, oo, ee; ou final em consoante que
- * palavra portuguesa não tem; ou sigla em maiúsculas. Só gera aviso.
+ * English-looking words (or acronyms) in a pt-BR narration that the lexicon does not cover.
+ * Heuristic: letters k, w or y; clusters like th, sh, ck, oo, ee; or a final consonant that
+ * Portuguese words do not have; or an all-caps acronym. Only produces a warning.
+ * The character class below lists Portuguese letters on purpose (pt-BR detection).
  */
 export function foreignWords(text, lexicon) {
   const rest = lexicon.reduce((t, [re]) => t.replace(re, ' '), text);
@@ -332,7 +333,7 @@ export function voiceLanguage(voice) {
 
 export function readWav(file) {
   const buf = fs.readFileSync(file);
-  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new EavError(`não é WAV: ${file}`);
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new EavError(`not a WAV file: ${file}`);
   let off = 12;
   let fmt = null;
   while (off + 8 <= buf.length) {
@@ -340,13 +341,13 @@ export function readWav(file) {
     const size = buf.readUInt32LE(off + 4);
     if (id === 'fmt ') fmt = { channels: buf.readUInt16LE(off + 10), rate: buf.readUInt32LE(off + 12), bits: buf.readUInt16LE(off + 22) };
     if (id === 'data') {
-      if (!fmt || fmt.bits !== 16 || fmt.channels !== 1) throw new EavError(`WAV precisa ser mono 16 bits: ${file}`);
+      if (!fmt || fmt.bits !== 16 || fmt.channels !== 1) throw new EavError(`WAV must be mono 16-bit: ${file}`);
       const data = buf.subarray(off + 8, off + 8 + size);
       return { rate: fmt.rate, samples: new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length)) };
     }
     off += 8 + size + (size % 2);
   }
-  throw new EavError(`WAV sem dados: ${file}`);
+  throw new EavError(`WAV has no data: ${file}`);
 }
 
 export function writeWav(file, samples, rate = RATE) {
@@ -369,7 +370,7 @@ export function writeWav(file, samples, rate = RATE) {
   fs.writeFileSync(file, Buffer.concat([h, data]));
 }
 
-/** Só para testes: um tom curto por palavra, para exercitar o tempo e a mixagem sem o modelo. */
+/** Tests only: a short tone per word, to exercise timing and mixing without the model. */
 function stubSynth(items) {
   for (const it of items) {
     const words = it.text.split(/\s+/).filter(Boolean).length;
@@ -381,24 +382,24 @@ function stubSynth(items) {
 }
 
 /**
- * Sintetiza a narração de todas as cenas (sem rede) e devolve um spec ajustado:
- * cada cena dura pelo menos o tempo da fala e ganha voiceCues com os tempos reais.
- * Os WAV ficam em <run>/audio/ e são reaproveitados quando texto e voz não mudam.
+ * Synthesizes the narration of every scene (offline) and returns an adjusted spec:
+ * each scene lasts at least as long as its speech and gets voiceCues with the real timings.
+ * The WAVs live in <run>/audio/ and are reused when text and voice do not change.
  */
 export function prepareNarration({ spec, runDir, kit, offline = false, opts = {} }) {
   const status = voiceStatus(opts);
   if (!status.ready) {
-    throw new EavError(`a voz não está instalada (${status.detail}).`, { code: 'voice-missing', hint: 'Rode "eav setup --voice" uma vez, com rede.' });
+    throw new EavError(`the voice is not installed (${status.detail}).`, { code: 'voice-missing', hint: 'Run "eav setup --voice" once, with network access.' });
   }
   const voice = spec.voice.voice ?? defaultVoice(kit, spec.meta.language);
   const info = voiceInfo(kit, voice);
-  if (!info) throw new EavError(`a voz ${voice} não está no catálogo de vozes (voice/catalog.json).`);
+  if (!info) throw new EavError(`voice ${voice} is not in the voice catalog (voice/catalog.json).`);
   if (info.language !== spec.meta.language) {
-    throw new EavError(`a voz ${voice} é de ${info.language} e o vídeo é ${spec.meta.language}.`, { code: 'voice-language', hint: `Use ${defaultVoice(kit, spec.meta.language)} ou outra voz de ${spec.meta.language} do catálogo.` });
+    throw new EavError(`voice ${voice} is ${info.language} and the video is ${spec.meta.language}.`, { code: 'voice-language', hint: `Use ${defaultVoice(kit, spec.meta.language)} or another ${spec.meta.language} voice from the catalog.` });
   }
   const lang = info.kokoroLang;
   const g2p = info.g2p;
-  if (!status.stub && !status.state.voices.includes(voice)) throw new EavError(`a voz ${voice} não foi baixada (tenho ${status.state.voices.join(', ')}).`, { hint: 'Rode "eav setup --voice" de novo para baixar as vozes do catálogo.' });
+  if (!status.stub && !status.state.voices.includes(voice)) throw new EavError(`voice ${voice} was not downloaded (available: ${status.state.voices.join(', ')}).`, { hint: 'Run "eav setup --voice" again to download the catalog voices.' });
   const speed = spec.voice.speed ?? 1;
   const audioDir = path.join(runDir, 'audio');
   fs.mkdirSync(audioDir, { recursive: true });
@@ -426,7 +427,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
       let env = { ...process.env, PYTHONNOUSERSITE: '1', HF_HUB_OFFLINE: '1' };
       if (offline) {
         const wrap = offlineWrapper();
-        if (!wrap) throw new EavError('não consegui isolar a rede para a síntese de voz.');
+        if (!wrap) throw new EavError('could not isolate the network for voice synthesis.');
         const w = wrap(cmd, args);
         cmd = w.cmd;
         args = w.args;
@@ -434,11 +435,11 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
       }
       const r = run(cmd, args, { env, cwd: audioDir });
       fs.writeFileSync(path.join(runDir, 'logs', 'voice.log'), `${r.stdout}\n${r.stderr}`);
-      if (r.status !== 0) throw new EavError(`a síntese de voz falhou: ${(r.stderr || r.stdout).trim().slice(-800)}`, { hint: 'Veja logs/voice.log.' });
+      if (r.status !== 0) throw new EavError(`voice synthesis failed: ${(r.stderr || r.stdout).trim().slice(-800)}`, { hint: 'See logs/voice.log.' });
       fs.rmSync(job, { force: true });
     }
   }
-  // tempos: cada frase no seu lugar; os blocos de legenda dividem a frase pelo número de letras
+  // timings: each sentence in its place; caption blocks split the sentence by letter count
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const timeline = [];
   const scenes = plan.map(({ scene, parts }) => {
@@ -447,7 +448,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     const cues = [];
     const speech = parts.map((p, i) => {
       const w = readWav(p.out);
-      if (w.rate !== RATE) throw new EavError(`taxa de amostragem inesperada em ${p.out}: ${w.rate}`);
+      if (w.rate !== RATE) throw new EavError(`unexpected sample rate in ${p.out}: ${w.rate}`);
       const seconds = w.samples.length / RATE;
       const letters = p.chunks.reduce((n, c) => n + c.length, 0);
       let c0 = t;
@@ -465,7 +466,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     timeline.push({ scene: scene.id, start: 0, duration, speech: r3(t - LEAD), sentences: speech, cues });
     return { ...scene, duration, voiceCues: cues };
   });
-  // início de cada cena no vídeo (cenas sem narração também contam no relógio)
+  // start of each scene in the video (scenes without narration also count on the clock)
   let clock = 0;
   for (const s of scenes) {
     const tl = timeline.find((x) => x.scene === s.id);
@@ -477,7 +478,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   return { spec: fitted, timeline, voice, language: info.language, use: info.use, g2p, engine: engineId, stub: Boolean(status.stub) };
 }
 
-/** Junta as falas numa trilha só, com cada bloco no seu instante. */
+/** Merges the speech into a single track, each block at its moment. */
 export function mixNarration({ timeline = [], clips = [], duration, runDir, out }) {
   const total = Math.ceil(duration * RATE);
   const mix = new Int16Array(total);
@@ -488,7 +489,7 @@ export function mixNarration({ timeline = [], clips = [], duration, runDir, out 
       for (let i = 0; i < w.samples.length && at + i < total; i++) mix[at + i] = w.samples[i];
     }
   }
-  // áudio original dos trechos (MediaClipScene): soma por cima, com limite para não estourar
+  // original audio of the clips (MediaClipScene): mixed on top, clamped to avoid clipping
   for (const c of clips) {
     const w = readWav(path.join(runDir, c.file));
     const at = Math.round(c.start * RATE);
@@ -499,8 +500,8 @@ export function mixNarration({ timeline = [], clips = [], duration, runDir, out 
 }
 
 /**
- * Corta o áudio original de cada MediaClipScene com audio "original" e grava em audio/,
- * mono 24 kHz, com volume normalizado e fade curto nas pontas. Devolve onde cada um entra no vídeo.
+ * Cuts the original audio of each MediaClipScene with audio "original" and writes it to audio/,
+ * mono 24 kHz, loudness-normalized with a short fade at both ends. Returns where each one enters the video.
  */
 export function prepareClipAudio({ spec, runDir }) {
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
@@ -515,13 +516,13 @@ export function prepareClipAudio({ spec, runDir }) {
       if (a.duration) end = Math.min(end, a.duration);
       const len = Math.min(end - from, s.duration);
       if (len > 0.05) {
-        const rel = path.join('audio', `trecho-${s.id}.wav`);
+        const rel = path.join('audio', `clip-${s.id}.wav`);
         const fadeOut = Math.min(0.2, len / 4);
         const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(from), '-t', String(len), '-i', path.join(runDir, a.path), '-vn', '-ac', '1',
           '-af', `loudnorm=I=-18:TP=-2:LRA=11,afade=t=in:st=0:d=0.05,afade=t=out:st=${Math.max(0, len - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`,
           '-ar', String(RATE), '-c:a', 'pcm_s16le', path.join(runDir, rel)]);
         if (r.status === 0 && exists(path.join(runDir, rel))) clips.push({ scene: s.id, start: Math.round(t * 1000) / 1000, from, length: Math.round(len * 1000) / 1000, file: rel });
-        else if (!/does not contain any stream|Output file .* does not contain/i.test(r.stderr)) throw new EavError(`não consegui cortar o áudio do trecho ${s.id}: ${r.stderr.trim().slice(-400)}`);
+        else if (!/does not contain any stream|Output file .* does not contain/i.test(r.stderr)) throw new EavError(`could not cut the audio of clip ${s.id}: ${r.stderr.trim().slice(-400)}`);
       }
     }
     t += s.duration;
@@ -529,9 +530,9 @@ export function prepareClipAudio({ spec, runDir }) {
   return clips;
 }
 
-/** Coloca a trilha de voz no MP4 (vídeo copiado, áudio AAC). */
+/** Puts the voice track into the MP4 (video copied, AAC audio). */
 export function muxAudio({ video, wav, out }) {
   const r = run('ffmpeg', ['-y', '-v', 'error', '-nostdin', '-i', video, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out]);
-  if (r.status !== 0) throw new EavError(`ffmpeg não juntou o áudio: ${r.stderr.trim().slice(-600)}`);
+  if (r.status !== 0) throw new EavError(`ffmpeg failed to mux the audio: ${r.stderr.trim().slice(-600)}`);
   return out;
 }

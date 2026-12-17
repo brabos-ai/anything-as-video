@@ -15,7 +15,7 @@ export function loadRules(kit) {
   return { ...base, rules };
 }
 
-/** Itens de apoio (texto na tela) de uma cena, com o instante em que aparecem. */
+/** Support items (on-screen text) of a scene, with the time each one appears. */
 function supportItems(scene) {
   const p = scene.props;
   switch (scene.type) {
@@ -37,8 +37,8 @@ function supportItems(scene) {
 const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene']);
 
 /**
- * Aplica as regras medíveis dos guias de direção.
- * Cada problema traz a regra, o guia e a cena para o agente corrigir.
+ * Applies the measurable rules from the direction guides.
+ * Each issue carries the rule, the guide and the scene so the agent can fix it.
  */
 export function lintDirection(spec, { kit, theme }) {
   const R = loadRules(kit);
@@ -57,141 +57,142 @@ export function lintDirection(spec, { kit, theme }) {
   spec.scenes.forEach((s, i) => {
     const p = s.props;
     const tr = s.transitionIn ?? 'cut';
-    if (!R.transitions.vocabulary.includes(tr)) add('transition-vocabulary', s, `transição "${tr}" fora do vocabulário (${R.transitions.vocabulary.join(', ')})`);
-    if (tr === 'fade' && !(i === 0 || i === last || s.chapter)) add('fade-placement', s, 'fade só na abertura, no fechamento ou em cena com chapter: true');
+    if (!R.transitions.vocabulary.includes(tr)) add('transition-vocabulary', s, `transition "${tr}" is not in the vocabulary (${R.transitions.vocabulary.join(', ')})`);
+    if (tr === 'fade' && !(i === 0 || i === last || s.chapter)) add('fade-placement', s, 'fade only on the opening, the closing or a scene with chapter: true');
     if (i > 0 && tr !== 'cut' && tr !== 'fade') {
       const prev = spec.scenes[i - 1];
       if (prev.type === 'CodeDiffScene' && s.type === 'CodeDiffScene' && prev.props.file === p.file) {
-        add('no-cut-mid-code', s, `transição "${tr}" no meio do mesmo arquivo de código (${p.file}); use cut`);
+        add('no-cut-mid-code', s, `transition "${tr}" in the middle of the same code file (${p.file}); use cut`);
       }
     }
-    // Duração e ritmo
+    // Duration and pacing
     const dr = rules['scene-duration'];
-    if (s.duration < dr.min || s.duration > dr.max) add('scene-duration', s, `cena com ${s.duration}s (faixa ${dr.min} a ${dr.max}s)`);
+    if (s.duration < dr.min || s.duration > dr.max) add('scene-duration', s, `scene is ${s.duration}s (range ${dr.min} to ${dr.max}s)`);
     const times = [...changeTimes(s), s.duration];
     let gap = 0;
     for (let k = 1; k < times.length; k++) gap = Math.max(gap, times[k] - times[k - 1]);
-    // Gravação de tela já muda sozinha; o limite vale para print parado.
+    // A screen recording changes on its own; the limit applies to a still screenshot.
     const kindOf = (id) => mediaKind(assets.get(id)?.path ?? '');
     const playing = (s.type === 'UIDemoScene' && kindOf(p.media) === 'video') || (s.type === 'MediaClipScene' && ['video', 'audio'].includes(kindOf(p.media)));
     if (!playing && s.duration > rules['change-interval'].max && gap > rules['change-interval'].max) {
-      add('change-interval', s, `${Math.round(gap * 10) / 10}s sem nada mudar na tela (máximo ${rules['change-interval'].max}s)`);
+      add('change-interval', s, `${Math.round(gap * 10) / 10}s with nothing changing on screen (max ${rules['change-interval'].max}s)`);
     }
     if (s.narration) {
       const nf = rules['narration-fits'];
       const wps = nf.wordsPerSecond[spec.meta.language] ?? 2.6;
       const need = countWords(s.narration) / wps + nf.breathSeconds;
-      if (need > s.duration + 0.05) add('narration-fits', s, `narração precisa de ~${Math.round(need * 10) / 10}s e a cena tem ${s.duration}s`);
-      if (/\b(e também|and also)\b/i.test(s.narration)) add('one-idea-per-scene', s, 'narração com "e também": separe em duas cenas');
+      if (need > s.duration + 0.05) add('narration-fits', s, `narration needs ~${Math.round(need * 10) / 10}s and the scene has ${s.duration}s`);
+      // "e também" is the pt-BR form of "and also"; kept so pt-BR narration is checked too.
+      if (/\b(e também|and also)\b/i.test(s.narration)) add('one-idea-per-scene', s, 'narration with "and also": split it into two scenes');
     }
-    // Texto
+    // Text
     const title = p.title;
-    if (title && countWords(title) > rules['title-length'].max) add('title-length', s, `título com ${countWords(title)} palavras (máximo ${rules['title-length'].max})`);
+    if (title && countWords(title) > rules['title-length'].max) add('title-length', s, `title has ${countWords(title)} words (max ${rules['title-length'].max})`);
     const items = supportItems(s);
     const perBlock = s.type === 'BeforeAfterScene' ? Math.max(p.before.points.length, p.after.points.length) : items.length;
-    if (perBlock > rules['support-lines'].max) add('support-lines', s, `${perBlock} itens de apoio (máximo ${rules['support-lines'].max})`);
+    if (perBlock > rules['support-lines'].max) add('support-lines', s, `${perBlock} support items (max ${rules['support-lines'].max})`);
     const wr = rules['words-per-line'];
     for (const it of items) {
       const n = countWords(it.text);
-      if (n > wr.max) add('words-per-line', s, `item com ${n} palavras: "${it.text.slice(0, 50)}" (máximo ${wr.max})`, 'error');
-      else if (n > wr.target + 2) add('words-per-line', s, `item com ${n} palavras (alvo ${wr.target}): "${it.text.slice(0, 50)}"`);
+      if (n > wr.max) add('words-per-line', s, `item has ${n} words: "${it.text.slice(0, 50)}" (max ${wr.max})`, 'error');
+      else if (n > wr.target + 2) add('words-per-line', s, `item has ${n} words (target ${wr.target}): "${it.text.slice(0, 50)}"`);
     }
     if (s.type === 'DataFlowScene') {
-      for (const n of p.nodes) if (countWords(n.label) > 4) add('words-per-line', s, `nó "${n.label}" com mais de 4 palavras`);
+      for (const n of p.nodes) if (countWords(n.label) > 4) add('words-per-line', s, `node "${n.label}" has more than 4 words`);
     }
-    // Código
+    // Code
     if (s.type === 'CodeDiffScene') {
       const max = rules['code-lines-visible'].max;
-      if (p.lines.length > max) add('code-lines-visible', s, `${p.lines.length} linhas de código (máximo ${max})`);
+      if (p.lines.length > max) add('code-lines-visible', s, `${p.lines.length} lines of code (max ${max})`);
       const ll = vertical ? rules['code-line-length'].maxVertical : rules['code-line-length'].max;
       const longest = Math.max(...p.lines.map((l) => l.text.length));
-      if (longest > ll) add('code-line-length', s, `linha de código com ${longest} caracteres (máximo ${ll}${vertical ? ' no vertical' : ''})`);
+      if (longest > ll) add('code-line-length', s, `code line has ${longest} characters (max ${ll}${vertical ? ' in vertical' : ''})`);
       const reveal = p.reveal ?? 'none';
-      if (!R.effects.codeReveal.includes(reveal)) add('effect-vocabulary', s, `reveal "${reveal}" fora do vocabulário (${R.effects.codeReveal.join(', ')})`);
+      if (!R.effects.codeReveal.includes(reveal)) add('effect-vocabulary', s, `reveal "${reveal}" is not in the vocabulary (${R.effects.codeReveal.join(', ')})`);
       for (const st of p.steps ?? []) {
-        if (st.at >= s.duration) add('step-inside-scene', s, `passo em ${st.at}s depois do fim da cena (${s.duration}s)`);
-        for (const ln of st.lines) if (ln > p.lines.length) add('step-inside-scene', s, `passo destaca a linha ${ln}, mas a cena tem ${p.lines.length}`);
+        if (st.at >= s.duration) add('step-inside-scene', s, `step at ${st.at}s is after the end of the scene (${s.duration}s)`);
+        for (const ln of st.lines) if (ln > p.lines.length) add('step-inside-scene', s, `step highlights line ${ln}, but the scene has ${p.lines.length}`);
       }
       const steps = p.steps ?? [];
       if (steps.length) {
         const tail = s.duration - Math.max(...steps.map((x) => x.at));
         const min = rules['no-cut-mid-code'].minTailSeconds;
-        if (tail < min) add('no-cut-mid-code', s, `último destaque a ${Math.round(tail * 10) / 10}s do fim; deixe pelo menos ${min}s antes do corte`);
+        if (tail < min) add('no-cut-mid-code', s, `last highlight is ${Math.round(tail * 10) / 10}s from the end; leave at least ${min}s before the cut`);
       }
     }
     if (s.type === 'DiagramScene') {
       const eff = p.effect ?? 'none';
-      if (!R.effects.diagram.includes(eff)) add('effect-vocabulary', s, `effect "${eff}" fora do vocabulário (${R.effects.diagram.join(', ')})`);
+      if (!R.effects.diagram.includes(eff)) add('effect-vocabulary', s, `effect "${eff}" is not in the vocabulary (${R.effects.diagram.join(', ')})`);
     }
     if (s.type === 'UIDemoScene') {
       const kinds = R.effects.uiHighlight ?? ['click', 'box'];
       for (const h of p.highlights ?? []) {
-        if (!kinds.includes(h.kind ?? 'click')) add('effect-vocabulary', s, `destaque "${h.kind}" fora do vocabulário (${kinds.join(', ')})`);
-        if (h.at >= s.duration) add('step-inside-scene', s, `destaque em ${h.at}s depois do fim da cena (${s.duration}s)`);
-        if (h.until !== undefined && h.until <= h.at) add('step-inside-scene', s, `destaque com until (${h.until}s) antes de at (${h.at}s)`);
+        if (!kinds.includes(h.kind ?? 'click')) add('effect-vocabulary', s, `highlight "${h.kind}" is not in the vocabulary (${kinds.join(', ')})`);
+        if (h.at >= s.duration) add('step-inside-scene', s, `highlight at ${h.at}s is after the end of the scene (${s.duration}s)`);
+        if (h.until !== undefined && h.until <= h.at) add('step-inside-scene', s, `highlight has until (${h.until}s) before at (${h.at}s)`);
       }
       for (const z of p.zoom ?? []) {
-        if (z.at >= s.duration) add('step-inside-scene', s, `zoom em ${z.at}s depois do fim da cena (${s.duration}s)`);
-        if (z.until !== undefined && z.until <= z.at) add('step-inside-scene', s, `zoom com until (${z.until}s) antes de at (${z.at}s)`);
+        if (z.at >= s.duration) add('step-inside-scene', s, `zoom at ${z.at}s is after the end of the scene (${s.duration}s)`);
+        if (z.until !== undefined && z.until <= z.at) add('step-inside-scene', s, `zoom has until (${z.until}s) before at (${z.at}s)`);
       }
       const a = assets.get(p.media);
       if (a && a.provenance === 'captured' && a.simulated) {
-        add('capture-provenance', s, `asset "${a.id}" diz provenance captured e simulated true ao mesmo tempo; captura real não é simulação`);
+        add('capture-provenance', s, `asset "${a.id}" says provenance captured and simulated true at the same time; a real capture is not a simulation`);
       } else if (a && a.provenance !== 'captured' && !a.simulated && !s.simulated) {
-        add('capture-provenance', s, `UIDemoScene mostra "${a.id}" (provenance ${a.provenance}) como se fosse tela real; use eav capture ou marque o asset com simulated: true`);
+        add('capture-provenance', s, `UIDemoScene shows "${a.id}" (provenance ${a.provenance}) as if it were a real screen; use eav capture or mark the asset with simulated: true`);
       }
     }
     if (s.type === 'MediaClipScene') {
       const frames = R.effects.mediaFrame ?? ['auto', 'phone', 'window', 'none'];
-      if (!frames.includes(p.frame ?? 'auto')) add('effect-vocabulary', s, `frame "${p.frame}" fora do vocabulário (${frames.join(', ')})`);
-      for (const n of p.notes ?? []) if (n.at >= s.duration) add('step-inside-scene', s, `nota em ${n.at}s depois do fim da cena (${s.duration}s)`);
+      if (!frames.includes(p.frame ?? 'auto')) add('effect-vocabulary', s, `frame "${p.frame}" is not in the vocabulary (${frames.join(', ')})`);
+      for (const n of p.notes ?? []) if (n.at >= s.duration) add('step-inside-scene', s, `note at ${n.at}s is after the end of the scene (${s.duration}s)`);
       const a = assets.get(p.media);
       const kind = kindOf(p.media);
       if (a && !s.simulated && !a.simulated) {
         if (a.provenance === 'generated') {
-          add('media-provenance', s, `MediaClipScene mostra "${a.id}" (provenance generated) como se fosse mídia real; use mídia do usuário (eav ingest) ou marque simulated: true`);
+          add('media-provenance', s, `MediaClipScene shows "${a.id}" (provenance generated) as if it were real media; use the user's media (eav ingest) or mark simulated: true`);
         } else if (a.provenance === 'user' || a.provenance === 'downloaded') {
-          if (!a.source?.sha256) add('media-provenance', s, `asset "${a.id}" sem source.sha256: ingira a mídia com eav ingest para registrar a origem`);
+          if (!a.source?.sha256) add('media-provenance', s, `asset "${a.id}" has no source.sha256: ingest the media with eav ingest to record its origin`);
           if (a.provenance === 'downloaded' && (a.source?.rights !== 'confirmed' || !a.source?.url)) {
-            add('media-provenance', s, `asset "${a.id}" foi baixado e precisa de source.url e source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
+            add('media-provenance', s, `asset "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
           }
         }
       } else if (a && a.simulated && a.provenance === 'captured') {
-        add('capture-provenance', s, `asset "${a.id}" diz provenance captured e simulated true ao mesmo tempo; captura real não é simulação`);
+        add('capture-provenance', s, `asset "${a.id}" says provenance captured and simulated true at the same time; a real capture is not a simulation`);
       }
       const original = (p.audio ?? 'original') === 'original' && kind !== 'image' && a?.hasAudio !== false;
       if (original && s.narration && s.narration.trim()) {
-        add('clip-audio-narration', s, 'a cena toca o áudio original do trecho e também tem narração; tire a narração daqui (explique na cena seguinte) ou use audio: "muted"');
+        add('clip-audio-narration', s, 'the scene plays the clip\'s original audio and also has narration; remove the narration here (explain in the next scene) or use audio: "muted"');
       }
       if (kind !== 'image') {
         const len = clipSpan(s, a?.duration).length;
         const qmax = rules['quote-length']?.max ?? 20;
-        if (len > qmax) add('quote-length', s, `trecho citado com ${Math.round(len * 10) / 10}s (máximo ${qmax}s): corte em trechos menores e explique entre eles`);
+        if (len > qmax) add('quote-length', s, `quoted clip is ${Math.round(len * 10) / 10}s (max ${qmax}s): cut it into shorter clips and explain between them`);
       }
-      if (a?.simulated && !s.simulated) add('simulated-marked', s, `asset "${p.media}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');
+      if (a?.simulated && !s.simulated) add('simulated-marked', s, `asset "${p.media}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
     }
-    // Prova e simulação
-    if (FACTUAL.has(s.type) && !s.simulated && !(s.evidenceIds ?? []).length) add('evidence-required', s, `cena ${s.type} sem evidenceIds`);
+    // Evidence and simulation
+    if (FACTUAL.has(s.type) && !s.simulated && !(s.evidenceIds ?? []).length) add('evidence-required', s, `${s.type} scene without evidenceIds`);
     const evs = (s.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
     if (evs.length && evs.every((e) => assets.get(e.ref.material)?.simulated)) {
-      add('simulated-marked', s, 'a única evidência da cena é material simulado; ligue uma evidência real');
+      add('simulated-marked', s, 'the only evidence for the scene is simulated material; link real evidence');
     }
     if (s.type === 'UIDemoScene' && assets.get(p.media)?.simulated && !s.simulated) {
-      add('simulated-marked', s, `asset "${p.media}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');
+      add('simulated-marked', s, `asset "${p.media}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
     }
     if (s.type === 'DiagramScene' && assets.get(p.asset)?.simulated && !s.simulated) {
-      add('simulated-marked', s, `asset "${p.asset}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');
+      add('simulated-marked', s, `asset "${p.asset}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
     }
   });
 
   const total = totalDuration(spec);
   const recipe = R.recipes[spec.meta.recipe];
-  if (!recipe) add('recipe-known', null, `formato "${spec.meta.recipe}" não está em direction/formats.md`);
-  else if (total < recipe.min || total > recipe.max) add('total-duration', null, `vídeo com ${total}s; o formato ${spec.meta.recipe} pede ${recipe.min} a ${recipe.max}s`);
-  if (spec.meta.draft) add('draft-reviewed', null, 'spec ainda é rascunho (meta.draft: true); revise roteiro e narração e remova draft');
+  if (!recipe) add('recipe-known', null, `format "${spec.meta.recipe}" is not in direction/formats.md`);
+  else if (total < recipe.min || total > recipe.max) add('total-duration', null, `video is ${total}s; the ${spec.meta.recipe} format calls for ${recipe.min} to ${recipe.max}s`);
+  if (spec.meta.draft) add('draft-reviewed', null, 'spec is still a draft (meta.draft: true); review the script and narration and remove draft');
   if (theme) {
     for (const c of checkContrast(theme, rules['contrast-aa'].min)) {
-      if (!c.ok) add('contrast-aa', null, `contraste ${c.fg} sobre ${c.bg} é ${c.ratio}:1 (mínimo ${rules['contrast-aa'].min}:1)`);
+      if (!c.ok) add('contrast-aa', null, `contrast of ${c.fg} on ${c.bg} is ${c.ratio}:1 (min ${rules['contrast-aa'].min}:1)`);
     }
   }
   return {

@@ -4,10 +4,10 @@ import { EavError, isInteractive } from '../lib/util.mjs';
 import { describeSource, locateSelf } from '../lib/paths.mjs';
 import { installFrom } from '../lib/installer.mjs';
 
-export const summary = 'Instala o kit (global em ~/.eav ou --project em .eav/) e as skills dos agentes';
+export const summary = 'Installs the kit (global in ~/.eav or --project in .eav/) and the agent skills';
 export const usage = 'eav install --providers claude,codex [--project] [--yes] [--force] [--json]';
-export const details = `Sem terminal (stdin não é TTY) ou com --yes, nada é perguntado: falta de --providers sai com código 1.
-Variáveis equivalentes: EAV_PROVIDERS, EAV_YES. Sobrescrever arquivos alterados à mão ou remover provedores exige --force.`;
+export const details = `Without a terminal (stdin is not a TTY) or with --yes, nothing is asked: a missing --providers exits with code 1.
+Equivalent variables: EAV_PROVIDERS, EAV_YES. Overwriting hand-edited files or removing providers requires --force.`;
 export const options = {
   providers: { type: 'list', env: 'EAV_PROVIDERS' },
   project: { type: 'boolean', env: 'EAV_PROJECT' },
@@ -23,7 +23,7 @@ export const options = {
 export async function askProviders() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
   try {
-    const answer = await rl.question('Para quais agentes instalar as skills? (claude, codex ou claude,codex) ');
+    const answer = await rl.question('Which agents should get the skills? (claude, codex or claude,codex) ');
     return answer.split(',').map((s) => s.trim()).filter(Boolean);
   } finally {
     rl.close();
@@ -34,14 +34,14 @@ export async function run(v) {
   let providers = v.providers ?? [];
   if (!providers.length) {
     if (isInteractive() && !v.yes) providers = await askProviders();
-    if (!providers.length) throw new EavError('Falta --providers (claude, codex ou claude,codex).', { exit: 1, code: 'missing-flag:providers' });
+    if (!providers.length) throw new EavError('Missing --providers (claude, codex or claude,codex).', { exit: 1, code: 'missing-flag:providers' });
   }
   let source;
   if (v.from) source = describeSource(v.from);
   else {
     source = locateSelf();
     if (source.kind === 'installed') {
-      throw new EavError('Este eav já é a cópia instalada.', { hint: 'Para atualizar use "eav update"; para reinstalar de uma pasta use --from <pasta>.' });
+      throw new EavError('This eav is already the installed copy.', { hint: 'To update use "eav update"; to reinstall from a folder use --from <folder>.' });
     }
   }
   const { layout, manifest, warnings, conflicts } = await installFrom(source, {
@@ -66,11 +66,11 @@ export async function run(v) {
     next: ['eav setup', 'eav doctor'],
   };
   const text = [
-    `everything-as-video ${manifest.version} instalado (${manifest.scope}) em ${layout.root}`,
-    `Skills: ${manifest.providers.join(', ')}. Comando: ${bin}`,
-    ...warnings.map((w) => `Aviso: ${w}`),
-    ...(conflicts.length ? [`Mantive ${conflicts.length} arquivo(s) alterado(s) à mão: ${conflicts.join(', ')} (use --force para sobrescrever).`] : []),
-    'Próximo passo: eav setup (baixa as dependências de render) e eav doctor.',
+    `everything-as-video ${manifest.version} installed (${manifest.scope}) in ${layout.root}`,
+    `Skills: ${manifest.providers.join(', ')}. Command: ${bin}`,
+    ...warnings.map((w) => `Warning: ${w}`),
+    ...(conflicts.length ? [`Kept ${conflicts.length} hand-edited file(s): ${conflicts.join(', ')} (use --force to overwrite).`] : []),
+    'Next step: eav setup (downloads the render dependencies) and eav doctor.',
   ].join('\n');
   return { result, text };
 }

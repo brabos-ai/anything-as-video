@@ -1,9 +1,9 @@
 import { EavError } from './util.mjs';
 
 /**
- * Parser simples de flags: --nome valor, --nome=valor, --bool, -x.
- * `spec` = { nome: { type: 'string'|'boolean'|'list', short?, env? } }.
- * Variáveis de ambiente (env) valem quando a flag não foi passada.
+ * Simple flag parser: --name value, --name=value, --bool, -x.
+ * `spec` = { name: { type: 'string'|'boolean'|'list', short?, env? } }.
+ * Environment variables (env) apply when the flag was not passed.
  */
 export function parseArgs(argv, spec) {
   const values = {};
@@ -23,7 +23,7 @@ export function parseArgs(argv, spec) {
       inline = eq > 0 ? a.slice(eq + 1) : undefined;
     } else if (/^-[a-zA-Z]$/.test(a)) {
       name = shorts[a.slice(1)];
-      if (!name) throw new EavError(`Flag desconhecida: ${a}`, { exit: 1 });
+      if (!name) throw new EavError(`Unknown flag: ${a}`, { exit: 1 });
     } else {
       positionals.push(a);
       continue;
@@ -35,14 +35,14 @@ export function parseArgs(argv, spec) {
         values[camel(name.slice(3))] = false;
         continue;
       }
-      throw new EavError(`Flag desconhecida: --${name}`, { exit: 1 });
+      throw new EavError(`Unknown flag: --${name}`, { exit: 1 });
     }
     if (s.type === 'boolean') {
       values[key] = inline === undefined ? true : !['false', '0', 'no'].includes(inline);
       continue;
     }
     const v = inline ?? argv[++i];
-    if (v === undefined) throw new EavError(`A flag --${name} precisa de um valor.`, { exit: 1 });
+    if (v === undefined) throw new EavError(`The flag --${name} needs a value.`, { exit: 1 });
     if (s.type === 'list') values[key] = [...(values[key] ?? []), ...v.split(',').map((x) => x.trim()).filter(Boolean)];
     else values[key] = v;
   }

@@ -7,10 +7,10 @@ import { readJson } from './util.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Descobre de onde o CLI está rodando:
- *  - installed: ~/.eav/lib/eav.mjs (o kit está em ~/.eav)
- *  - release: zip extraído (<x>/eav.mjs e <x>/kit/)
- *  - repo: checkout do repositório (cli/src/... e kit/)
+ * Finds out where the CLI is running from:
+ *  - installed: ~/.eav/lib/eav.mjs (the kit is in ~/.eav)
+ *  - release: extracted zip (<x>/eav.mjs and <x>/kit/)
+ *  - repo: repository checkout (cli/src/... and kit/)
  */
 export function locateSelf() {
   if (process.env.EAV_SOURCE_DIR) return describeSource(process.env.EAV_SOURCE_DIR);
@@ -30,10 +30,10 @@ export function locateSelf() {
     if (fs.existsSync(path.join(dir, 'kit', '.eav', 'schemas'))) return describeSource(dir);
     dir = path.dirname(dir);
   }
-  throw new Error('Não encontrei o kit do everything-as-video perto do CLI.');
+  throw new Error('Could not find the everything-as-video kit near the CLI.');
 }
 
-/** Descreve uma pasta de origem (release extraído ou checkout do repo). */
+/** Describes a source folder (extracted release or repo checkout). */
 export function describeSource(dir) {
   const base = path.resolve(dir);
   const kit = path.join(base, 'kit');
@@ -62,7 +62,7 @@ export function expandHome(p) {
   return p.startsWith('~/') ? path.join(userHome(), p.slice(2)) : p;
 }
 
-/** Pastas de destino de uma instalação. */
+/** Target folders of an installation. */
 export function targetLayout(scope, projectDir = process.cwd()) {
   if (scope === 'project') {
     const pd = path.resolve(projectDir);
@@ -79,9 +79,9 @@ export function skillsDirFor(providerMap, provider, layout) {
 }
 
 /**
- * Acha a instalação que um comando deve usar.
- * --project força a do diretório atual; --global força a global; sem flag,
- * usa .eav/ do diretório atual se existir, senão a global.
+ * Finds the installation a command should use.
+ * --project forces the one in the current directory; --global forces the global one; with no flag,
+ * uses .eav/ in the current directory if it exists, otherwise the global one.
  */
 export function findInstall({ project = false, global = false, cwd = process.cwd() } = {}) {
   const projectRoot = path.join(cwd, '.eav');
@@ -96,8 +96,8 @@ export function findInstall({ project = false, global = false, cwd = process.cwd
 }
 
 /**
- * Pasta do kit (schemas, temas, direção) para os comandos de vídeo:
- * a instalação encontrada, ou o kit ao lado do CLI.
+ * Kit folder (schemas, themes, direction) for the video commands:
+ * the installation found, or the kit next to the CLI.
  */
 export function kitDir(opts = {}) {
   const inst = findInstall(opts);
@@ -105,7 +105,7 @@ export function kitDir(opts = {}) {
   return locateSelf().kitEav;
 }
 
-/** Onde ficam os runs quando --out não é passado. */
+/** Where runs go when --out is not passed. */
 export function defaultRunsDir(opts = {}) {
   const inst = findInstall(opts);
   if (inst) return path.join(inst.layout.root, 'runs');

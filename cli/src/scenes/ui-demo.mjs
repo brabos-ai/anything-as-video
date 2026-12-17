@@ -1,21 +1,21 @@
 import { anim, esc, sceneTitle, timedKeyframes } from './common.mjs';
 
 /**
- * UIDemoScene: tela capturada pelo eav capture (print ou gravação), com moldura de navegador,
- * destaques de clique e zoom. As caixas vêm em pixels da mídia capturada e viram porcentagem,
- * então a cena funciona em qualquer formato.
+ * UIDemoScene: screen captured by eav capture (screenshot or recording), with a browser frame,
+ * click highlights and zoom. Boxes come in pixels of the captured media and become percentages,
+ * so the scene works in any format.
  */
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const pct = (v, total) => `${r2((v / total) * 100)}%`;
 
 export function highlightWindow(h, duration) {
-  // clique dura pouco: depois dele a tela costuma mudar e a caixa antiga ficaria fora do lugar
+  // a click is short: after it the screen usually changes and the old box would be out of place
   const until = Math.min(duration, h.until ?? h.at + ((h.kind ?? 'click') === 'click' ? 0.6 : 1.8));
   return { at: h.at, until: Math.max(h.at + 0.3, until) };
 }
 
-/** Transform de zoom (origem 0 0) que centraliza a caixa e não deixa sobrar borda. */
+/** Zoom transform (origin 0 0) that centers the box and leaves no empty border. */
 export function zoomTransform(z, mw, mh) {
   const bw = z.box.w / mw;
   const bh = z.box.h / mh;
@@ -28,7 +28,7 @@ export function zoomTransform(z, mw, mh) {
   return { s: r2(s), transform: `translate(${r2(tx)}%,${r2(ty)}%) scale(${r2(s)})` };
 }
 
-/** Lado da etiqueta: fora da caixa, onde houver espaço, para não cobrir o campo de cima ou de baixo. */
+/** Tag side: outside the box, where there is room, so it does not cover the field above or below. */
 export function tagSide(box, mw, mh) {
   if (box.x / mw > 0.22) return 'eav-left';
   if ((box.x + box.w) / mw < 0.78) return 'eav-right';
@@ -46,7 +46,7 @@ export function render(scene, ctx) {
   const browser = (p.frame ?? 'browser') === 'browser';
   const css = [];
 
-  // Tamanho da janela em pixels: cabe na área útil mantendo a proporção da mídia.
+  // Window size in pixels: fits the usable area keeping the media aspect ratio.
   const barH = browser ? 46 * ctx.unit : 0;
   const availW = ctx.area.w;
   const availH = ctx.area.h - (p.title ? 102 * ctx.unit : 0) - (p.caption ? 64 * ctx.unit : 0);
@@ -87,7 +87,7 @@ export function render(scene, ctx) {
     }
   });
 
-  // Cursor desenhado: a gravação headless não mostra o ponteiro, então ele vai de um clique ao outro.
+  // Drawn cursor: the headless recording does not show the pointer, so it moves from one click to the next.
   const clicks = hls.filter((h) => (h.kind ?? 'click') === 'click');
   if (clicks.length) {
     const pos = (h) => ({ left: pct(h.box.x + h.box.w / 2, mw), top: pct(h.box.y + h.box.h / 2, mh) });
@@ -98,11 +98,11 @@ export function render(scene, ctx) {
     states.push({ at: Math.max(0.05, clicks[0].at - 1.1), props: { left: startLeft, top: startTop, opacity: 1 } });
     for (const h of clicks) states.push({ at: Math.max(states[states.length - 1].at + 0.05, h.at - 0.5), props: { ...pos(h), opacity: 1 } });
     css.push(timedKeyframes(`${c}-cur`, D, states, 0.45));
-    // a animação fica num div: o render não avança animações CSS aplicadas direto num <svg>
+    // the animation sits on a div: the render does not advance CSS animations applied directly to an <svg>
     parts.push(`<div class="eav-ui-cursor" style="left:${startLeft};top:${startTop};opacity:0;animation:${c}-cur ${D}s linear 0s both"><svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M2 2 L2 26 L8.5 20 L13 30 L17 28.2 L12.6 18.6 L21.5 18.6 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
   }
 
-  // Zoom: aproxima na caixa e volta.
+  // Zoom: zooms into the box and back out.
   let zoomStyle = '';
   const zooms = p.zoom ?? [];
   if (zooms.length) {

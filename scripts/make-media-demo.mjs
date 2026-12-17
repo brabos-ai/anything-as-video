@@ -1,10 +1,10 @@
-// Gera o vídeo de demonstração da fase 4 (mídia como entrada), pelo fluxo da sessão de planejamento:
-// 1. cria um reel de exemplo (vertical, narrado, feito pelo próprio eav, conteúdo nosso);
-// 2. eav plan + eav ingest do reel (transcrição local, cortes, quadros, trechos);
-// 3. decupagem: cada trecho citado com o som original e explicado em seguida, voz pf_dora;
+// Builds the phase 4 demo video (media as input), following the planning session flow:
+// 1. creates a sample reel (vertical, narrated, made by eav itself, our own content);
+// 2. eav plan + eav ingest of the reel (local transcription, cuts, frames, passages);
+// 3. clip breakdown: each quoted passage plays with its original sound and is explained right after, voice af_heart;
 // 4. eav spec validate + eav render --offline.
-// Precisa de `eav setup --voice` e `eav setup --transcribe` (ou --transcript com a legenda do reel).
-// Uso: node scripts/make-media-demo.mjs [pasta-de-saida] [--quality draft|looks|delivery] [--no-offline] [--transcript legenda.srt]
+// Needs `eav setup --voice` and `eav setup --transcribe` (or --transcript with the reel's captions).
+// Usage: node scripts/make-media-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline] [--transcript captions.srt]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +20,8 @@ const quality = flag('--quality') ?? 'looks';
 const offline = !args.includes('--no-offline');
 const transcript = flag('--transcript');
 const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(ROOT, 'demo-out', 'media-demo'));
-const reelRun = path.join(out, 'reel-de-exemplo');
-const run = path.join(out, 'decupagem');
+const reelRun = path.join(out, 'sample-reel');
+const run = path.join(out, 'clip-breakdown');
 const eav = (...a) => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), ...a], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -33,61 +33,58 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, '.gitignore'), '*\n');
 
-// 1. O reel de exemplo: quatro planos curtos, narrados com outra voz (pm_alex).
-const roteiro = [
-  { id: 'gancho', type: 'TitleScene', narration: 'Três dicas para revisar um pull request mais rápido.', props: { kicker: 'Revisão de código', title: '3 dicas para revisar um PR' } },
-  { id: 'dica-1', type: 'BulletScene', narration: 'Primeira dica: leia a descrição antes do código. Ela conta o que mudou e por quê.', props: { title: '1. Leia a descrição', bullets: ['O que mudou', 'Por que mudou'] } },
-  { id: 'dica-2', type: 'BulletScene', narration: 'Segunda dica: comece pelos testes. Eles mostram o comportamento esperado.', props: { title: '2. Comece pelos testes', bullets: ['Comportamento esperado'] } },
-  { id: 'dica-3', type: 'BulletScene', narration: 'Terceira dica: em cada comentário, sugira a correção, não aponte só o problema.', props: { title: '3. Sugira a correção', bullets: ['Não só o problema'] } },
+// 1. The sample reel: four short shots, narrated with another voice (am_michael).
+const script = [
+  { id: 'hook', type: 'TitleScene', narration: 'Three tips to review a pull request faster.', props: { kicker: 'Code review', title: '3 tips to review a PR' } },
+  { id: 'tip-1', type: 'BulletScene', narration: 'First tip: read the description before the code. It tells you what changed and why.', props: { title: '1. Read the description', bullets: ['What changed', 'Why it changed'] } },
+  { id: 'tip-2', type: 'BulletScene', narration: 'Second tip: start with the tests. They show the expected behavior.', props: { title: '2. Start with the tests', bullets: ['Expected behavior'] } },
+  { id: 'tip-3', type: 'BulletScene', narration: 'Third tip: in every comment, suggest the fix, not just the problem.', props: { title: '3. Suggest the fix', bullets: ['Not just the problem'] } },
 ];
-eav('plan', 'Reel de exemplo com três dicas de revisão de código', '--title', 'Reel de exemplo', '--out', reelRun);
+eav('plan', 'Sample reel with three code review tips', '--title', 'Sample reel', '--out', reelRun);
 write(path.join(reelRun, 'video.spec.json'), {
   schemaVersion: 1,
   meta: {
-    title: '3 dicas para revisar um PR',
-    language: 'pt-BR',
+    title: '3 tips to review a PR',
+    language: 'en-US',
     recipe: 'explainer',
-    recipeReason: 'Reel de exemplo criado para a demonstração da fase 4; o conteúdo é nosso.',
-    sources: [{ kind: 'roteiro', ref: 'scripts/make-media-demo.mjs', note: 'texto escrito para o exemplo' }],
+    recipeReason: 'Sample reel made for the phase 4 demo; the content is our own.',
+    sources: [{ kind: 'script', ref: 'scripts/make-media-demo.mjs', note: 'text written for the sample' }],
   },
   format: { preset: 'vertical', fps: 30 },
   theme: 'default',
-  voice: { engine: 'kokoro', voice: 'pm_alex', speed: 1.05 },
+  voice: { engine: 'kokoro', voice: 'am_michael', speed: 1.05 },
   assets: [],
-  evidence: [{ id: 'ev-roteiro', type: 'inference', claim: 'Dicas escritas para o reel de exemplo', ref: { path: 'scripts/make-media-demo.mjs', label: 'roteiro do reel' } }],
-  scenes: roteiro.map((s, i) => ({ ...s, duration: 4, ...(i ? { evidenceIds: ['ev-roteiro'] } : {}) })),
+  evidence: [{ id: 'ev-script', type: 'inference', claim: 'Tips written for the sample reel', ref: { path: 'scripts/make-media-demo.mjs', label: 'reel script' } }],
+  scenes: script.map((s, i) => ({ ...s, duration: 4, ...(i ? { evidenceIds: ['ev-script'] } : {}) })),
 });
 eav('render', reelRun, '--quality', 'looks', ...(offline ? ['--offline'] : []));
-const reel = path.join(out, 'reel-3-dicas.mp4');
+const reel = path.join(out, 'reel-3-tips.mp4');
 fs.copyFileSync(path.join(reelRun, 'video.mp4'), reel);
 
-// 2. A decupagem começa como começaria com um reel recebido: plan, depois ingest.
-eav('plan', reel, 'Explique como esse reel prende a atenção, citando os trechos', '--title', 'Como um reel de dicas prende a atenção', '--out', run);
-eav('ingest', reel, '--run', run, '--name', 'reel-dicas', ...(transcript ? ['--transcript', transcript] : []));
-const media = JSON.parse(fs.readFileSync(path.join(run, 'ingest', 'reel-dicas', 'media.json'), 'utf8'));
-// A transcrição automática erra termo técnico e uma palavra ou outra. O agente confere ouvindo o trecho
-// e corrige o texto que vai para a tela; o media.json guarda o que o Whisper ouviu.
+// 2. The clip breakdown starts the way it would with a reel someone sent: plan, then ingest.
+eav('plan', reel, 'Explain how this reel holds attention, quoting its passages', '--title', 'How a tips reel holds attention', '--out', run);
+eav('ingest', reel, '--run', run, '--name', 'reel-tips', '--language', 'en-US', ...(transcript ? ['--transcript', transcript] : []));
+const media = JSON.parse(fs.readFileSync(path.join(run, 'ingest', 'reel-tips', 'media.json'), 'utf8'));
+// Automatic transcription gets a technical term or a word wrong now and then. The agent checks by listening
+// to the passage and fixes the on-screen text; media.json keeps what Whisper heard.
 const fixes = [
-  [/pool\s*requeste?s?|pul\s*request/gi, 'pull request'],
-  [/\blei a descri/gi, 'leia a descri'],
-  [/\bsurgir a corre[cç][aã]o/gi, 'sugira a correção,'],
-  [/\bpor que\?/gi, 'por quê.'],
-  [/^eles /, 'Eles '],
-  [/(Primeira|Segunda|Terceira) dica,/g, '$1 dica:'],
+  [/pool\s*requests?|pul\s*request/gi, 'pull request'],
+  [/^they /, 'They '],
+  [/(First|Second|Third) tip,/g, '$1 tip:'],
 ];
 const fix = (t) => fixes.reduce((acc, [re, to]) => acc.replace(re, to), t);
 const raw = media.transcript ? JSON.parse(fs.readFileSync(path.join(run, media.transcript.file), 'utf8')).segments : [];
 const segs = raw.map((s) => ({ ...s, text: fix(s.text) }));
 if (!segs.length) {
-  console.error('A transcrição do reel veio vazia. Rode "eav setup --transcribe" ou passe --transcript com a legenda.');
+  console.error('The reel transcript came back empty. Run "eav setup --transcribe" or pass --transcript with the captions.');
   process.exit(1);
 }
 
-// O agente lê a transcrição e acha onde cada parte começa.
+// The agent reads the transcript and finds where each part starts.
 const norm = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const marks = [/dicas para/, /primeira/, /segunda/, /terceira/].map((re) => segs.findIndex((s) => re.test(norm(s.text))));
+const marks = [/tips to/, /\bfirst\b/, /\bsecond\b/, /\bthird\b/].map((re) => segs.findIndex((s) => re.test(norm(s.text))));
 if (marks.some((i) => i < 0)) {
-  console.error('Não achei as quatro partes na transcrição:\n' + segs.map((s) => `${s.start}-${s.end} ${s.text}`).join('\n'));
+  console.error('Could not find the four parts in the transcript:\n' + segs.map((s) => `${s.start}-${s.end} ${s.text}`).join('\n'));
   process.exit(1);
 }
 const asset = media.suggested.assets[0];
@@ -106,18 +103,18 @@ const parts = marks.map((first, k) => {
 const longest = Math.ceil(Math.max(...parts.map((p) => p.end - p.start)));
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const evidence = parts.map((p, k) => ({
-  id: `ev-trecho-${k + 1}`,
+  id: `ev-clip-${k + 1}`,
   type: 'observed',
-  claim: `No trecho ${clock(p.start)} a ${clock(p.end)}, o reel diz: "${p.text}"`,
-  ref: { material: 'ingest-reel-dicas', time: `${p.start}-${p.end}`, label: 'reel-3-dicas.mp4' },
+  claim: `From ${clock(p.start)} to ${clock(p.end)}, the reel says: "${p.text}"`,
+  ref: { material: 'ingest-reel-tips', time: `${p.start}-${p.end}`, label: 'reel-3-tips.mp4' },
 }));
 const clip = (k, notes) => ({
-  id: `trecho-${k + 1}`,
+  id: `clip-${k + 1}`,
   type: 'MediaClipScene',
   duration: r2(parts[k].end - parts[k].start + 0.4),
   evidenceIds: [evidence[k].id],
   props: {
-    title: k === 0 ? 'O gancho' : `Dica ${k}`,
+    title: k === 0 ? 'The hook' : `Tip ${k}`,
     media: asset.id,
     mediaStart: parts[k].start,
     mediaEnd: parts[k].end,
@@ -128,79 +125,79 @@ const clip = (k, notes) => ({
   },
 });
 
-// 3. O spec da decupagem: trecho, pausa, explicação.
+// 3. The clip breakdown spec: passage, pause, explanation.
 const specFile = path.join(run, 'video.spec.json');
 write(specFile, {
   schemaVersion: 1,
   meta: {
-    title: 'Como um reel de dicas prende a atenção',
-    language: 'pt-BR',
-    audience: 'quem grava vídeos curtos',
-    recipe: 'decupagem',
-    recipeReason: 'A entrada é um reel: cada trecho é citado com o som original e a mecânica é explicada em seguida.',
-    sources: [{ kind: 'mídia', ref: 'ingest/reel-dicas/media.json', note: 'reel de exemplo ingerido com eav ingest' }],
+    title: 'How a tips reel holds attention',
+    language: 'en-US',
+    audience: 'people who make short videos',
+    recipe: 'clip-breakdown',
+    recipeReason: 'The input is a reel: each passage is quoted with its original sound and the mechanism is explained right after.',
+    sources: [{ kind: 'media', ref: 'ingest/reel-tips/media.json', note: 'sample reel ingested with eav ingest' }],
   },
   format: { preset: 'landscape', fps: 30 },
   theme: 'default',
-  voice: { engine: 'kokoro', voice: 'pf_dora', speed: 1 },
+  voice: { engine: 'kokoro', voice: 'af_heart', speed: 1 },
   assets: media.suggested.assets,
   evidence,
   scenes: [
     {
-      id: 'abertura',
+      id: 'opening',
       type: 'TitleScene',
       duration: 5.5,
       transitionIn: 'fade',
-      narration: `Um reel de ${Math.round(asset.duration)} segundos que prende até o fim. Vamos ver como.`,
-      props: { kicker: 'Decupagem', title: 'Como um reel de dicas prende a atenção', subtitle: 'Trechos originais, com o som do vídeo' },
+      narration: `A ${Math.round(asset.duration)} second reel that holds you to the end. Let's see how.`,
+      props: { kicker: 'Clip breakdown', title: 'How a tips reel holds attention', subtitle: 'Original passages, with the video sound' },
     },
-    clip(0, [{ at: 0.6, text: 'Número na promessa' }, { at: 1.8, text: 'Tema no primeiro segundo' }]),
+    clip(0, [{ at: 0.6, text: 'A number in the promise' }, { at: 1.8, text: 'Topic in the first second' }]),
     {
-      id: 'explica-gancho',
+      id: 'explain-hook',
       type: 'BulletScene',
       duration: 8,
-      narration: 'O gancho promete um número exato de dicas. Quem assiste sabe quanto vai investir e espera a terceira.',
+      narration: 'The hook promises an exact number of tips. Viewers know how much time it takes and wait for the third one.',
       evidenceIds: [evidence[0].id],
-      props: { title: 'Por que o gancho funciona', bullets: ['Promessa com número', 'Assunto dito de cara'] },
+      props: { title: 'Why the hook works', bullets: ['A promise with a number', 'Topic stated up front'] },
     },
-    clip(1, [{ at: 0.5, text: 'A dica vem numerada' }, { at: 2.4, text: 'O motivo vem junto' }]),
+    clip(1, [{ at: 0.5, text: 'The tip is numbered' }, { at: 2.4, text: 'The reason comes with it' }]),
     {
-      id: 'explica-dica-1',
+      id: 'explain-tip-1',
       type: 'BulletScene',
       duration: 9,
-      narration: 'Cada dica abre com o número e fecha com o motivo. A pessoa sabe onde está e por que aquilo importa.',
+      narration: 'Each tip opens with its number and closes with its reason. Viewers know where they are and why it matters.',
       evidenceIds: [evidence[1].id],
-      props: { title: 'Ordem e motivo', bullets: ['Número marca o progresso', 'Motivo na mesma frase'] },
+      props: { title: 'Order and reason', bullets: ['The number marks progress', 'Reason in the same sentence'] },
     },
-    clip(2, [{ at: 0.5, text: 'Ação concreta' }]),
+    clip(2, [{ at: 0.5, text: 'A concrete action' }]),
     {
-      id: 'explica-dica-2',
+      id: 'explain-tip-2',
       type: 'BulletScene',
       duration: 6.5,
-      narration: 'A segunda dica é uma ação que dá para fazer hoje, sem ferramenta nova.',
+      narration: 'The second tip is an action you can take today, with no new tool.',
       evidenceIds: [evidence[2].id],
-      props: { title: 'Ação, não teoria', bullets: ['Dá para fazer hoje'] },
+      props: { title: 'Action, not theory', bullets: ['You can do it today'] },
     },
-    clip(3, [{ at: 0.6, text: 'Diz o que fazer' }, { at: 2.6, text: 'Não só o que evitar' }]),
+    clip(3, [{ at: 0.6, text: 'Says what to do' }, { at: 2.6, text: 'Not just what to avoid' }]),
     {
-      id: 'explica-dica-3',
+      id: 'explain-tip-3',
       type: 'BulletScene',
       duration: 8,
-      narration: 'A última dica fecha com uma troca: em vez de só apontar o erro, sugerir a correção. É a frase que a pessoa leva embora.',
+      narration: 'The last tip closes with a swap: instead of just pointing out the mistake, suggest the fix. That is the line viewers take away.',
       evidenceIds: [evidence[3].id],
-      props: { title: 'Fecho com uma troca', bullets: ['Apontar vira sugerir', 'Frase fácil de lembrar'] },
+      props: { title: 'Closing with a swap', bullets: ['Pointing becomes suggesting', 'An easy line to remember'] },
     },
     {
-      id: 'resumo',
+      id: 'summary',
       type: 'ResultScene',
       duration: 9,
       transitionIn: 'fade',
-      narration: `Promessa com número, dicas numeradas com o motivo e ações que dá para fazer hoje. Nenhum trecho passa de ${longest} segundos.`,
+      narration: `A promise with a number, numbered tips with their reason, and actions you can take today. No passage runs longer than ${longest} seconds.`,
       evidenceIds: evidence.map((e) => e.id),
-      props: { title: 'A mecânica do reel', points: ['Promessa com número', 'Dica numerada com motivo', 'Ação concreta em cada dica'] },
+      props: { title: 'The reel mechanism', points: ['A promise with a number', 'Numbered tip with a reason', 'A concrete action in each tip'] },
     },
   ],
 });
 eav('spec', 'validate', run);
 eav('render', run, '--quality', quality, ...(offline ? ['--offline'] : []));
-console.log(`\nDemo pronta em ${path.join(run, 'video.mp4')}`);
+console.log(`\nDemo ready at ${path.join(run, 'video.mp4')}`);

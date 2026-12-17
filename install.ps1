@@ -1,10 +1,10 @@
-# Instalador do everything-as-video (eav) para Windows (PowerShell 5.1 ou 7+).
+# everything-as-video (eav) installer for Windows (PowerShell 5.1 or 7+).
 #
-#   & ([scriptblock]::Create((irm <url-do-install.ps1>))) -Providers claude,codex
+#   & ([scriptblock]::Create((irm <install.ps1-url>))) -Providers claude,codex
 #
-# Nunca pergunta nada sem terminal: sem -Providers (ou EAV_PROVIDERS) e sem console interativo, sai com código 1.
-# Mesmas opções do install.sh: -Providers, -Project, -Version, -Channel, -Main, -Ref, -Zip, -Repo, -Force, -NoPath, -Json.
-# Token para repositório privado, nesta ordem: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token". Nunca é gravado.
+# Never asks anything without a terminal: with no -Providers (or EAV_PROVIDERS) and no interactive console, exits with code 1.
+# Same options as install.sh: -Providers, -Project, -Version, -Channel, -Main, -Ref, -Zip, -Repo (default brabos-ai/everything-as-video), -Force, -NoPath, -Json.
+# A token is only needed for a private repository or fork. Order: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token". Never written to disk.
 [CmdletBinding()]
 param(
   [string]$Providers = $env:EAV_PROVIDERS,
@@ -14,7 +14,7 @@ param(
   [switch]$Main,
   [string]$Ref = $env:EAV_REF,
   [string]$Zip = $env:EAV_ZIP,
-  [string]$Repo = $(if ($env:EAV_REPO) { $env:EAV_REPO } else { 'xmaiconx/everything-as-video' }),
+  [string]$Repo = $(if ($env:EAV_REPO) { $env:EAV_REPO } else { 'brabos-ai/everything-as-video' }),
   [switch]$Force,
   [switch]$NoPath,
   [switch]$Json,
@@ -34,18 +34,18 @@ function Fail([string]$msg) {
   exit 1
 }
 
-if ($Channel -notin @('stable', 'beta')) { Fail '-Channel aceita stable ou beta' }
+if ($Channel -notin @('stable', 'beta')) { Fail '-Channel accepts stable or beta' }
 
 if (-not $Providers) {
   $interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected -and -not $Json -and -not $Yes
-  if ($interactive) { $Providers = Read-Host 'Para quais agentes instalar as skills? (claude, codex ou claude,codex)' }
-  if (-not $Providers) { Fail 'falta -Providers (claude, codex ou claude,codex). Sem terminal nada é perguntado.' }
+  if ($interactive) { $Providers = Read-Host 'Which agents should get the skills? (claude, codex or claude,codex)' }
+  if (-not $Providers) { Fail 'missing -Providers (claude, codex or claude,codex). Nothing is asked without a terminal.' }
 }
 
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { Fail 'precisa do Node.js 22.19 ou mais novo (https://nodejs.org).' }
+if (-not $node) { Fail 'needs Node.js 22.19 or newer (https://nodejs.org).' }
 $nodeVer = [version](& node -p "process.versions.node")
-if ($nodeVer -lt [version]'22.19.0') { Fail "precisa do Node.js 22.19 ou mais novo (encontrei $(& node -v))." }
+if ($nodeVer -lt [version]'22.19.0') { Fail "needs Node.js 22.19 or newer (found $(& node -v))." }
 
 $Token = $env:EAV_TOKEN
 if (-not $Token) { $Token = $env:GITHUB_TOKEN }
@@ -66,18 +66,18 @@ function ApiGet([string]$path) {
   $out = Join-Path $Tmp 'api.json'
   try { Fetch "$Api/repos/$Repo/$path" 'application/vnd.github+json' $out }
   catch {
-    if (-not $Token) { Fail "não consegui ler $Repo ($path). Repositório privado: rode ""gh auth login"" ou defina EAV_TOKEN." }
-    Fail "não consegui ler $Repo ($path)."
+    if (-not $Token) { Fail "could not read $Repo ($path). If it is private, run ""gh auth login"" or set EAV_TOKEN." }
+    Fail "could not read $Repo ($path)."
   }
   return Get-Content -Raw -LiteralPath $out | ConvertFrom-Json
 }
 function VerifySums([string]$file, [string]$sums) {
   $name = Split-Path -Leaf $file
   $line = Get-Content -LiteralPath $sums | Where-Object { $_.Trim().EndsWith($name) } | Select-Object -First 1
-  if (-not $line) { Fail "SHA256SUMS não lista $name." }
+  if (-not $line) { Fail "SHA256SUMS does not list $name." }
   $want = ($line.Trim() -split '\s+')[0].ToLower()
   $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLower()
-  if ($want -ne $got) { Fail "checksum não confere para $name (esperado $want, veio $got)." }
+  if ($want -ne $got) { Fail "checksum mismatch for $name (expected $want, got $got)." }
 }
 
 try {
@@ -85,28 +85,28 @@ try {
   $SourceType = 'release'
   $SourceRef = ''
   if ($Zip) {
-    if (-not (Test-Path -LiteralPath $Zip)) { Fail "zip não encontrado: $Zip" }
+    if (-not (Test-Path -LiteralPath $Zip)) { Fail "zip not found: $Zip" }
     $sums = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Zip)) 'SHA256SUMS'
     if (Test-Path -LiteralPath $sums) { VerifySums (Resolve-Path -LiteralPath $Zip).Path $sums }
-    else { Say "Aviso: sem SHA256SUMS ao lado de $Zip, checksum não conferido." }
+    else { Say "Warning: no SHA256SUMS next to $Zip, checksum not verified." }
     Expand-Archive -LiteralPath $Zip -DestinationPath $Src -Force
     $SourceType = 'zip'; $SourceRef = Split-Path -Leaf $Zip
   }
   elseif ($Ref) {
-    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Fail '-Ref compila o código na hora e precisa de npm.' }
-    Say "Baixando $Repo@$Ref e compilando..."
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Fail '-Ref builds the code on the spot and needs npm.' }
+    Say "Downloading $Repo@$Ref and building..."
     $tgz = Join-Path $Tmp 'src.tgz'
     Fetch "$Api/repos/$Repo/tarball/$Ref" 'application/vnd.github+json' $tgz
     $refDir = Join-Path $Tmp 'ref'
     New-Item -ItemType Directory -Path $refDir | Out-Null
     & tar -xzf $tgz -C $refDir
-    if ($LASTEXITCODE -ne 0) { Fail "não consegui extrair o código de $Ref." }
+    if ($LASTEXITCODE -ne 0) { Fail "could not extract the code of $Ref." }
     $Src = (Get-ChildItem -LiteralPath $refDir -Directory | Select-Object -First 1).FullName
     $env:PUPPETEER_SKIP_DOWNLOAD = '1'
     Push-Location $Src
     try {
-      & npm ci --no-audit --no-fund | Out-Null; if ($LASTEXITCODE -ne 0) { Fail "npm ci falhou em $Ref." }
-      & npm run build | Out-Null; if ($LASTEXITCODE -ne 0) { Fail "o build de $Ref falhou." }
+      & npm ci --no-audit --no-fund | Out-Null; if ($LASTEXITCODE -ne 0) { Fail "npm ci failed for $Ref." }
+      & npm run build | Out-Null; if ($LASTEXITCODE -ne 0) { Fail "the build of $Ref failed." }
     } finally { Pop-Location }
     $SourceType = 'ref'; $SourceRef = $Ref
   }
@@ -118,13 +118,13 @@ try {
       $list = ApiGet 'releases?per_page=50'
       $rel = $list | Where-Object { $_.tag_name -match '-beta\.\d+$' } | Select-Object -First 1
       if (-not $rel) { $rel = $list | Where-Object { -not $_.prerelease } | Select-Object -First 1 }
-      if (-not $rel) { Fail "nenhum release beta em $Repo." }
+      if (-not $rel) { Fail "no beta release in $Repo." }
     }
     $zipAsset = $rel.assets | Where-Object { $_.name -match '^everything-as-video-.*\.zip$' } | Select-Object -First 1
     $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS' } | Select-Object -First 1
-    if (-not $zipAsset) { Fail 'o release não tem o zip everything-as-video-*.zip.' }
-    if (-not $sumsAsset) { Fail "o release $($rel.tag_name) não tem SHA256SUMS." }
-    Say "Baixando $($zipAsset.name) ($($rel.tag_name))..."
+    if (-not $zipAsset) { Fail 'the release has no everything-as-video-*.zip asset.' }
+    if (-not $sumsAsset) { Fail "release $($rel.tag_name) has no SHA256SUMS." }
+    Say "Downloading $($zipAsset.name) ($($rel.tag_name))..."
     $zipFile = Join-Path $Tmp $zipAsset.name
     $sumsFile = Join-Path $Tmp 'SHA256SUMS'
     Fetch $zipAsset.url 'application/octet-stream' $zipFile
@@ -136,7 +136,7 @@ try {
 
   $eavJs = Join-Path $Src 'eav.mjs'
   if (-not (Test-Path -LiteralPath $eavJs)) { $eavJs = Join-Path $Src 'dist\eav.mjs' }
-  if (-not (Test-Path -LiteralPath $eavJs)) { Fail 'o pacote baixado não tem eav.mjs.' }
+  if (-not (Test-Path -LiteralPath $eavJs)) { Fail 'the downloaded package has no eav.mjs.' }
 
   $eavArgs = @('install', '--from', $Src, '--providers', $Providers, '--yes', '--source-type', $SourceType, '--source-repo', $Repo, '--channel', $Channel)
   if ($SourceRef) { $eavArgs += @('--source-ref', $SourceRef) }
@@ -153,7 +153,7 @@ try {
     if (-not $userPath) { $userPath = '' }
     if (-not ($userPath -split ';' | Where-Object { $_ -eq $binDir })) {
       [Environment]::SetEnvironmentVariable('Path', (($userPath.TrimEnd(';') + ";$binDir").TrimStart(';')), 'User')
-      Say "Adicionei $binDir ao PATH do usuário. Abra um terminal novo para usar o comando eav."
+      Say "Added $binDir to the user PATH. Open a new terminal to use the eav command."
     }
   }
 }

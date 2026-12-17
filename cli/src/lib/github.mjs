@@ -4,10 +4,13 @@ import path from 'node:path';
 import { EavError, exists, run, sha256File, which } from './util.mjs';
 import { describeSource } from './paths.mjs';
 
-export const DEFAULT_REPO = 'xmaiconx/everything-as-video';
+export const DEFAULT_REPO = 'brabos-ai/everything-as-video';
 const API = process.env.EAV_GITHUB_API || 'https://api.github.com';
 
-/** Token na ordem do plano: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, gh auth token. Nunca é gravado. */
+/**
+ * Optional token, only needed for a private repository or fork.
+ * Order: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, gh auth token. Never written to disk.
+ */
 export function resolveToken() {
   for (const k of ['EAV_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN']) if (process.env[k]) return { token: process.env[k], from: k };
   if (which('gh')) {
@@ -30,8 +33,8 @@ async function httpGet(url, { token, accept = 'application/vnd.github+json', out
     const r = run('curl', curlArgs(url, { token, accept, out }));
     if (r.status !== 0) {
       const notFound = /404/.test(r.stderr);
-      throw new EavError(`Falha ao baixar ${url} (${r.stderr.trim() || `curl ${r.status}`}).`, {
-        hint: notFound && !token ? 'Repositório privado: rode "gh auth login" ou defina EAV_TOKEN com leitura de Contents.' : undefined,
+      throw new EavError(`Failed to download ${url} (${r.stderr.trim() || `curl ${r.status}`}).`, {
+        hint: notFound && !token ? `Could not read ${url}. If the repository is private (or a private fork), run "gh auth login" or set EAV_TOKEN with Contents read access.` : undefined,
       });
     }
     return out ? null : r.stdout;
@@ -40,8 +43,8 @@ async function httpGet(url, { token, accept = 'application/vnd.github+json', out
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(url, { headers, redirect: 'follow' });
   if (!res.ok) {
-    throw new EavError(`Falha ao baixar ${url} (HTTP ${res.status}).`, {
-      hint: res.status === 404 && !token ? 'Repositório privado: rode "gh auth login" ou defina EAV_TOKEN com leitura de Contents.' : undefined,
+    throw new EavError(`Failed to download ${url} (HTTP ${res.status}).`, {
+      hint: res.status === 404 && !token ? `Could not read ${url}. If the repository is private (or a private fork), run "gh auth login" or set EAV_TOKEN with Contents read access.` : undefined,
     });
   }
   if (!out) return await res.text();
@@ -49,14 +52,14 @@ async function httpGet(url, { token, accept = 'application/vnd.github+json', out
   return null;
 }
 
-/** Escolhe o release: --version, --main (pré-release "main"), --channel beta ou o último estável. */
+/** Picks the release: --version, --main (the "main" pre-release), --channel beta or the latest stable. */
 export async function resolveRelease({ repo = DEFAULT_REPO, version, channel = 'stable', main = false, token }) {
   if (main) return JSON.parse(await httpGet(`${API}/repos/${repo}/releases/tags/main`, { token }));
   if (version) return JSON.parse(await httpGet(`${API}/repos/${repo}/releases/tags/${version.startsWith('v') ? version : `v${version}`}`, { token }));
   if (channel === 'stable') return JSON.parse(await httpGet(`${API}/repos/${repo}/releases/latest`, { token }));
   const list = JSON.parse(await httpGet(`${API}/repos/${repo}/releases?per_page=50`, { token }));
   const pick = list.find((r) => /-beta\.\d+$/.test(r.tag_name)) ?? list.find((r) => !r.prerelease);
-  if (!pick) throw new EavError(`Nenhum release ${channel} em ${repo}.`);
+  if (!pick) throw new EavError(`No ${channel} release in ${repo}.`);
   return pick;
 }
 
@@ -70,15 +73,15 @@ export function extractArchive(file, dest) {
     if (!which(cmd)) continue;
     if (run(cmd, args).status === 0) return;
   }
-  throw new EavError(`Não consegui extrair ${file}.`, { hint: isZip ? 'Instale unzip ou tar.' : 'Instale tar.' });
+  throw new EavError(`Could not extract ${file}.`, { hint: isZip ? 'Install unzip or tar.' : 'Install tar.' });
 }
 
-/** Baixa o zip do release, confere o SHA256SUMS e devolve a origem extraída. */
+/** Downloads the release zip, checks SHA256SUMS and returns the extracted source. */
 export async function downloadRelease({ repo, version, channel, main, token }) {
   const rel = await resolveRelease({ repo, version, channel, main, token });
   const zip = rel.assets.find((a) => /^everything-as-video-.*\.zip$/.test(a.name));
   const sums = rel.assets.find((a) => a.name === 'SHA256SUMS');
-  if (!zip) throw new EavError(`O release ${rel.tag_name} não tem o zip everything-as-video-*.zip.`);
+  if (!zip) throw new EavError(`Release ${rel.tag_name} has no everything-as-video-*.zip asset.`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eav-update-'));
   const zipFile = path.join(tmp, zip.name);
   await httpGet(zip.url, { token, accept: 'application/octet-stream', out: zipFile });
@@ -93,15 +96,15 @@ export async function downloadRelease({ repo, version, channel, main, token }) {
 
 export function verifySums(file, name, sumsText) {
   const line = sumsText.split('\n').find((l) => l.trim().endsWith(name));
-  if (!line) throw new EavError(`SHA256SUMS não lista ${name}.`);
+  if (!line) throw new EavError(`SHA256SUMS does not list ${name}.`);
   const want = line.trim().split(/\s+/)[0].toLowerCase();
   const got = sha256File(file);
-  if (want !== got) throw new EavError(`Checksum não confere para ${name} (esperado ${want}, veio ${got}).`);
+  if (want !== got) throw new EavError(`Checksum mismatch for ${name} (expected ${want}, got ${got}).`);
 }
 
-/** --ref: baixa o código de uma branch ou commit e compila na hora (precisa de npm). */
+/** --ref: downloads the code of a branch or commit and builds it on the spot (needs npm). */
 export async function buildFromRef({ repo, ref, token }) {
-  if (!which('npm')) throw new EavError('--ref compila o código na hora e precisa de npm.');
+  if (!which('npm')) throw new EavError('--ref builds the code on the spot and needs npm.');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eav-ref-'));
   const tgz = path.join(tmp, 'src.tgz');
   await httpGet(`${API}/repos/${repo}/tarball/${encodeURIComponent(ref)}`, { token, accept: 'application/vnd.github+json', out: tgz });
@@ -112,8 +115,8 @@ export async function buildFromRef({ repo, ref, token }) {
   const env = { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' };
   for (const args of [['ci', '--no-audit', '--no-fund'], ['run', 'build']]) {
     const r = run('npm', args, { cwd: base, env, shell: process.platform === 'win32' });
-    if (r.status !== 0) throw new EavError(`npm ${args.join(' ')} falhou: ${r.stderr.slice(-800)}`);
+    if (r.status !== 0) throw new EavError(`npm ${args.join(' ')} failed: ${r.stderr.slice(-800)}`);
   }
-  if (!exists(path.join(base, 'dist', 'eav.mjs'))) throw new EavError('O build não gerou dist/eav.mjs.');
+  if (!exists(path.join(base, 'dist', 'eav.mjs'))) throw new EavError('The build did not produce dist/eav.mjs.');
   return { source: describeSource(base), tmp };
 }

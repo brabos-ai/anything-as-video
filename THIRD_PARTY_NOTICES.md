@@ -1,58 +1,57 @@
-# Avisos de terceiros
+# Third-party notices
 
-O everything-as-video usa os pacotes abaixo, com versões fixadas no `package-lock.json` e em `kit/.eav/engine/package-lock.json`. O zip do release leva só o código do eav e o kit; as dependências de render são baixadas pelo `eav setup` direto do registro do npm.
+everything-as-video uses the packages below, with versions pinned in `package-lock.json` and in `kit/.eav/engine/package-lock.json`. The release zip carries only the eav code and the kit; the render dependencies are downloaded by `eav setup` straight from the npm registry.
 
-| Pacote | Versão | Licença | Uso |
+| Package | Version | License | Use |
 |---|---|---|---|
-| hyperframes | 0.10.46 | Apache-2.0 | composição HTML e render do MP4 |
-| shiki | 4.6.1 | MIT | realce de sintaxe nas cenas de código |
-| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid para SVG) |
-| playwright-core | 1.66.0 | Apache-2.0 | `eav capture` (usa o Chromium do HyperFrames; não baixa navegador nem ffmpeg próprios) |
-| ajv | 8.20.0 | MIT | validação do spec |
-| ajv-formats | 3.0.1 | MIT | formatos do JSON Schema |
-| esbuild | 0.28.2 | MIT | build do `dist/eav.mjs` (só desenvolvimento) |
-| @fontsource/inter | 5.3.2 | OFL-1.1 | fonte Inter, embutida localmente no vídeo |
-| @fontsource/jetbrains-mono | 5.3.1 | OFL-1.1 | fonte JetBrains Mono, embutida localmente no vídeo |
-| chrome-headless-shell | baixado pelo HyperFrames | BSD-3-Clause e outras (Chromium) | navegador headless do render |
+| hyperframes | 0.10.46 | Apache-2.0 | HTML composition and MP4 rendering |
+| shiki | 4.6.1 | MIT | syntax highlighting in code scenes |
+| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid to SVG) |
+| playwright-core | 1.66.0 | Apache-2.0 | `eav capture` (uses the HyperFrames Chromium; does not download its own browser or ffmpeg) |
+| ajv | 8.20.0 | MIT | spec validation |
+| ajv-formats | 3.0.1 | MIT | JSON Schema formats |
+| esbuild | 0.28.2 | MIT | build of `dist/eav.mjs` (development only) |
+| @fontsource/inter | 5.3.2 | OFL-1.1 | Inter font, embedded locally in the video |
+| @fontsource/jetbrains-mono | 5.3.1 | OFL-1.1 | JetBrains Mono font, embedded locally in the video |
+| chrome-headless-shell | downloaded by HyperFrames | BSD-3-Clause and others (Chromium) | headless browser for rendering |
 
-Dependências indiretas com licenças que pedem atenção, todas usadas sem modificação e sem redistribuição no zip do release:
+Indirect dependencies with licenses that need attention, all used unmodified and not redistributed in the release zip:
 
-- `@img/sharp-libvips-*` (LGPL-3.0-or-later), carregada dinamicamente pelo sharp.
-- `elkjs` (EPL-2.0 OR GPL-3.0-or-later), usada pelo Mermaid.
+- `@img/sharp-libvips-*` (LGPL-3.0-or-later), loaded dynamically by sharp.
+- `elkjs` (EPL-2.0 OR GPL-3.0-or-later), used by Mermaid.
 
-## Voz (opcional, `eav setup --voice`)
+## Voice (optional, `eav setup --voice`)
 
-O `eav setup --voice` cria um ambiente Python isolado na máquina do usuário e instala os pacotes abaixo do PyPI, com versões e hashes fixados em `kit/.eav/voice/requirements.lock.txt`. Nada disso vai no zip do release.
+`eav setup --voice` creates an isolated Python environment on the user's machine and installs the packages below from PyPI, with versions and hashes pinned in `kit/.eav/voice/requirements.lock.txt`. None of this goes into the release zip.
 
-| Pacote | Versão | Licença | Uso |
+| Package | Version | License | Use |
 |---|---|---|---|
-| kokoro-onnx | 0.6.1 | MIT | síntese de voz com o modelo Kokoro |
-| onnxruntime | 1.32.0 | MIT | execução do modelo ONNX |
-| numpy | 2.5.5 | BSD-3-Clause | áudio e vetores de voz |
-| phonemizer | 3.6.0 | GPL-3.0 | texto para fonemas |
-| espeakng-loader | 0.2.4 | MIT (traz o espeak-ng, GPL-3.0) | biblioteca do espeak-ng usada pelo phonemizer |
-| Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | release model-files-v1.1 do kokoro-onnx, sha256 fixado | Apache-2.0 | modelo e vozes em ONNX, baixados de github.com/thewh1teagle/kokoro-onnx; alternativa: onnx-community/Kokoro-82M-v1.0-ONNX no Hugging Face |
+| kokoro-onnx | 0.6.1 | MIT | speech synthesis with the Kokoro model |
+| onnxruntime | 1.32.0 | MIT | running the ONNX model |
+| numpy | 2.5.5 | BSD-3-Clause | audio and voice vectors |
+| phonemizer | 3.6.0 | GPL-3.0 | text to phonemes |
+| espeakng-loader | 0.2.4 | MIT (bundles espeak-ng, GPL-3.0) | espeak-ng library used by phonemizer |
+| Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | kokoro-onnx release model-files-v1.1, sha256 pinned | Apache-2.0 | model and voices in ONNX, downloaded from github.com/thewh1teagle/kokoro-onnx; fallback: onnx-community/Kokoro-82M-v1.0-ONNX on Hugging Face |
+| misaki (hexgrad/misaki) | main branch, read on 2026-12-17 | Apache-2.0 | not installed: `kit/.eav/voice/kokoro_tts.py` reproduces the two phoneme replacement tables from `misaki/espeak.py` (EspeakG2P and EspeakFallback), so that Kokoro receives phonemes in the same format it was trained on |
 
-| misaki (hexgrad/misaki) | branch main, lida em 2026-12-17 | Apache-2.0 | não é instalado: `kit/.eav/voice/kokoro_tts.py` reproduz as duas tabelas de troca de fonemas de `misaki/espeak.py` (EspeakG2P e EspeakFallback), para entregar ao Kokoro os fonemas no mesmo formato do treino |
+phonemizer and espeak-ng are GPL-3.0: eav only calls them as programs the user installed, without copying or distributing their code.
 
-O phonemizer e o espeak-ng são GPL-3.0: o eav só os chama como programas instalados pelo próprio usuário, sem copiar nem distribuir código deles.
+The misaki tables in `kokoro_tts.py` are under the Apache License 2.0 (Copyright hexgrad), with their origin noted in the file itself; license text at https://www.apache.org/licenses/LICENSE-2.0. The full Apache License 2.0 text is also in [LICENSE](LICENSE) at the repository root (everything-as-video itself is licensed under Apache-2.0).
 
-As tabelas do misaki em `kokoro_tts.py` estão sob a Apache License 2.0 (Copyright hexgrad), com a origem anotada no próprio arquivo; texto da licença em https://www.apache.org/licenses/LICENSE-2.0.
+## Transcription (optional, `eav setup --transcribe`)
 
-## Transcrição (opcional, `eav setup --transcribe`)
+`eav setup --transcribe` installs, on the user's machine and outside the release zip, the package below from the npm registry (version and hash pinned in `kit/.eav/transcribe/package-lock.json`) and downloads the already converted Whisper model from the sherpa-onnx `asr-models` release on GitHub, with sha256 pinned in `kit/.eav/transcribe/transcribe.lock.json`.
 
-O `eav setup --transcribe` instala, na máquina do usuário e fora do zip do release, o pacote abaixo do registro do npm (versão e hash fixados em `kit/.eav/transcribe/package-lock.json`) e baixa o modelo Whisper já convertido do release `asr-models` do sherpa-onnx no GitHub, com sha256 fixado em `kit/.eav/transcribe/transcribe.lock.json`.
-
-| Pacote | Versão | Licença | Uso |
+| Package | Version | License | Use |
 |---|---|---|---|
-| sherpa-onnx-node (e o pacote da plataforma, como sherpa-onnx-linux-x64) | 2.0.4 | Apache-2.0 | transcrição local, sem rede |
-| onnxruntime (biblioteca dentro do pacote da plataforma) | a que vem com o sherpa-onnx 2.0.4 | MIT | execução do modelo ONNX |
-| Whisper small (openai/whisper), int8 em ONNX | release asr-models do k2-fsa/sherpa-onnx, sha256 fixado | MIT | modelo de reconhecimento de fala; `base` como opção menor |
+| sherpa-onnx-node (and the platform package, such as sherpa-onnx-linux-x64) | 2.0.4 | Apache-2.0 | local transcription, offline |
+| onnxruntime (library inside the platform package) | the one bundled with sherpa-onnx 2.0.4 | MIT | running the ONNX model |
+| Whisper small (openai/whisper), int8 in ONNX | k2-fsa/sherpa-onnx asr-models release, sha256 pinned | MIT | speech recognition model; `base` as a smaller option |
 
-## Download de vídeo por link (opcional)
+## Video download by link (optional)
 
-`eav ingest <url> --rights-confirmed` chama o `yt-dlp` que o próprio usuário instalou (licença Unlicense). O eav não instala nem distribui o yt-dlp e só baixa depois de o usuário confirmar que pode usar o conteúdo.
+`eav ingest <url> --rights-confirmed` calls the `yt-dlp` the user installed themselves (Unlicense). eav does not install or distribute yt-dlp and only downloads after the user confirms they may use the content.
 
-FFmpeg não é distribuído: o usuário instala pelo sistema.
+FFmpeg is not distributed: the user installs it through their system.
 
-Não usamos Remotion (licença própria) nem GSAP (licença não OSI). As ideias de direção de vídeo e de onde vieram estão em `kit/.eav/direction/sources.md`. Fora as tabelas do misaki citadas acima, nenhum trecho de outro projeto foi copiado nesta versão.
+We do not use Remotion (its own license) or GSAP (non-OSI license). The video direction ideas and where they came from are in `kit/.eav/direction/sources.md`. Apart from the misaki tables mentioned above, no code from another project was copied in this version.

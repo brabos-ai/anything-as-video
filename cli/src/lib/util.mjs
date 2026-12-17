@@ -5,7 +5,7 @@ import path from 'node:path';
 
 export const VERSION = '0.1.0';
 
-/** Erro que o CLI mostra sem stack trace. `exit` vira o código de saída. */
+/** Error the CLI shows without a stack trace. `exit` becomes the exit code. */
 export class EavError extends Error {
   constructor(message, { exit = 1, hint, code } = {}) {
     super(message);
@@ -28,7 +28,7 @@ export function readJson(file) {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
     if (err.code === 'ENOENT') return undefined;
-    throw new EavError(`JSON inválido em ${file}: ${err.message}`);
+    throw new EavError(`Invalid JSON in ${file}: ${err.message}`);
   }
 }
 
@@ -46,7 +46,7 @@ export function exists(p) {
   return fs.existsSync(p);
 }
 
-/** Lista arquivos (não pastas) de `dir`, com caminhos relativos usando "/". */
+/** Lists files (not folders) in `dir`, with relative paths using "/". */
 export function listFiles(dir, { skip = () => false } = {}) {
   const out = [];
   if (!fs.existsSync(dir)) return out;
@@ -68,7 +68,7 @@ export function copyFile(src, dest) {
   fs.copyFileSync(src, dest);
 }
 
-/** Converte um glob simples (*, **) em RegExp sobre caminhos com "/". */
+/** Converts a simple glob (*, **) into a RegExp over paths with "/". */
 export function globToRegExp(glob) {
   let re = '';
   for (let i = 0; i < glob.length; i++) {
@@ -89,14 +89,14 @@ export function matchesAny(rel, globs) {
   return globs.some((g) => globToRegExp(g).test(rel));
 }
 
-/** Executa um comando e devolve { status, stdout, stderr }. Nunca usa shell. */
+/** Runs a command and returns { status, stdout, stderr }. Never uses a shell. */
 export function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
-  if (r.error && r.error.code === 'ENOENT') return { status: 127, stdout: '', stderr: `${cmd}: não encontrado`, missing: true };
+  if (r.error && r.error.code === 'ENOENT') return { status: 127, stdout: '', stderr: `${cmd}: not found`, missing: true };
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '', signal: r.signal };
 }
 
-/** Executa um comando com saída gravada num arquivo de log. */
+/** Runs a command with its output written to a log file. */
 export function runLogged(cmd, args, { logFile, env, cwd } = {}) {
   return new Promise((resolve) => {
     const log = logFile ? fs.createWriteStream(logFile, { flags: 'a' }) : null;
