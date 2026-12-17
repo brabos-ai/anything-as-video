@@ -16,6 +16,7 @@ The video language (`meta.language`) decides the voice. The list of voices, the 
    The caption and the screen keep "Kubernetes"; only the audio changes. Validate warns (`voice-foreign-word`) when the narration has a word that looks English or an acronym with no pronunciation in the lexicon.
 5. **How to write the pronunciation in pt-BR:** use Brazilian spelling and put an accent on the stressed syllable (`guít rãb`, `púl ricuésti`, `diplói`). End with `i` when Brazilians say the "i" at the end (`prômpti`, `iscrípti`). A spelled-out acronym becomes the letters written out (`pê érre`, `cê éle i`). To check: `python -I kokoro_tts.py phonemes pt-br "text"` shows the phonemes.
 6. **English video** barely needs a lexicon: espeak-ng in English already spells out acronyms like CI, CLI and PR. The en-us lexicon only has what it gets wrong (`eav`, `pt-BR`).
+7. **The narration is written in the video language.** The voice reads the text as written, so switching a video from en-US to pt-BR means changing `meta.language`, the voice and the text (narration and on-screen text), and nothing else. Validate warns (`narration-language`) when the narration reads as the other language. `examples/specs/valid/tour` and `examples/specs/valid/tour-pt-br` are the same video in both languages.
 
 ## Why the pt-BR voice sounded European Portuguese and mixed with English
 

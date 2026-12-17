@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { run } from '../cli/src/lib/util.mjs';
 import { validateSpec } from '../cli/src/lib/spec.mjs';
-import { checkVoice, defaultVoice, foreignWords, loadLexicon, spokenText, voiceCatalog, voiceInfo, voiceLock, voiceStatus } from '../cli/src/lib/voice.mjs';
+import { checkNarrationLanguage, checkVoice, defaultVoice, foreignWords, loadLexicon, spokenText, voiceCatalog, voiceInfo, voiceLock, voiceStatus } from '../cli/src/lib/voice.mjs';
 import { tmpDir } from './helpers/run.mjs';
 
 // Voice catalog by language: the voice must speak the video language.
@@ -98,6 +98,48 @@ test('the video lexicon overrides the kit and the longest term wins', () => {
   const ci = loadLexicon(KIT, 'pt-br', [{ match: 'docker', say: 'dóquer', ignoreCase: true }]);
   assert.equal(spokenText('Docker e docker.', ci), 'dóquer e dóquer.');
   assert.equal(spokenText('Run eav.', loadLexicon(KIT, 'en-us')), 'Run E A V.');
+});
+
+test('narration in another language than meta.language is one warning, not a lexicon entry per word', () => {
+  const english = 'This video shows each scene type that the tool can build, with the evidence and the local files.';
+  const portuguese = 'Este vídeo mostra cada tipo de cena que a ferramenta monta, com as evidências e os arquivos locais.';
+  assert.deepEqual(checkNarrationLanguage(spec('en-US', 'af_heart', english)), []);
+  assert.deepEqual(checkNarrationLanguage(spec('pt-BR', 'pm_alex', portuguese)), []);
+  assert.deepEqual(checkNarrationLanguage(spec('en-US', null, 'A short scene.')), [], 'too short to judge');
+  assert.deepEqual(checkNarrationLanguage(spec('en-US', 'af_heart', 'We ship Kubernetes on GitHub with the CLI.')), []);
+  assert.deepEqual(checkNarrationLanguage(spec('pt-BR', 'pm_alex', 'O deploy do Kubernetes saiu no GitHub com um novo Dockerfile.')), []);
+  const dir = tmpDir();
+  let r = validateSpec(spec('pt-BR', 'pm_alex', english), { kit: KIT, runDir: dir });
+  assert.deepEqual(codes(r), ['narration-language']);
+  r = validateSpec(spec('en-US', 'af_heart', portuguese), { kit: KIT, runDir: dir });
+  assert.deepEqual(codes(r), ['narration-language']);
+});
+
+test('the tour example comes out in en-US and pt-BR changing only the language, the voice and the text', () => {
+  const read = (name) => JSON.parse(fs.readFileSync(path.resolve('examples/specs/valid', name, 'video.spec.json'), 'utf8'));
+  const en = read('tour');
+  const pt = read('tour-pt-br');
+  assert.equal(en.meta.language, 'en-US');
+  assert.equal(pt.meta.language, 'pt-BR');
+  // same video: format, theme, assets, evidence ids, scene ids, types, durations, transitions and timings
+  const shape = (s) => JSON.stringify({
+    format: s.format, theme: s.theme, voice: s.voice,
+    assets: s.assets.map((a) => [a.id, a.path, a.provenance]),
+    evidence: s.evidence.map((e) => [e.id, e.type, e.ref]),
+    scenes: s.scenes.map((x) => [x.id, x.type, x.duration, x.transitionIn ?? null, x.evidenceIds ?? [], Boolean(x.narration), x.props.steps?.map((k) => [k.at, k.lines]) ?? null, x.props.nodes?.map((n) => n.id) ?? null, x.props.asset ?? null]),
+  });
+  assert.equal(shape(pt), shape(en));
+  // with the default voice of each language, both validate with no warning
+  for (const s of [en, pt]) {
+    const dir = path.resolve('examples/specs/valid', s === en ? 'tour' : 'tour-pt-br');
+    s.voice = { engine: 'kokoro', voice: defaultVoice(KIT, s.meta.language) };
+    const r = validateSpec(s, { kit: KIT, runDir: dir });
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+    assert.deepEqual(codes(r), [], `${s.meta.language}: ${JSON.stringify(r.warnings)}`);
+  }
+  // switching only the language and the voice of the English spec is flagged: the text must be in pt-BR too
+  const swapped = { ...read('tour'), meta: { ...en.meta, language: 'pt-BR' }, voice: { engine: 'kokoro', voice: 'pm_alex' } };
+  assert.deepEqual(codes(validateSpec(swapped, { kit: KIT, runDir: path.resolve('examples/specs/valid/tour') })), ['narration-language']);
 });
 
 const st = voiceStatus();

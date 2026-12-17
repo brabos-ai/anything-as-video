@@ -4,7 +4,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { EavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
-import { checkVoice } from './voice.mjs';
+import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 
 export const PRESETS = {
   landscape: { width: 1920, height: 1080 },
@@ -158,7 +158,10 @@ export function validateSpec(spec, { kit, runDir }) {
   }
   const voice = checkVoice(spec, kit);
   errors.push(...voice.errors);
-  warnings.push(...voice.warnings);
+  const language = checkNarrationLanguage(spec);
+  warnings.push(...language);
+  // with the whole narration in another language, a lexicon entry per word is the wrong advice
+  warnings.push(...voice.warnings.filter((w) => !(language.length && w.code === 'voice-foreign-word')));
   return { ok: errors.length === 0, errors, warnings };
 }
 
