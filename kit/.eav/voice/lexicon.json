@@ -87,6 +87,7 @@
     { "match": "skill", "say": "squíl", "ignoreCase": true },
     { "match": "skills", "say": "squíls", "ignoreCase": true },
     { "match": "script", "say": "iscrípti", "ignoreCase": true },
+    { "match": "spec", "say": "ispéqui", "ignoreCase": true },
     { "match": "scripts", "say": "iscríptis", "ignoreCase": true },
     { "match": "design", "say": "dizáin", "ignoreCase": true },
     { "match": "layout", "say": "lêi áute", "ignoreCase": true },

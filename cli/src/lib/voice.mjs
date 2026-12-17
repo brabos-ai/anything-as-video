@@ -284,6 +284,37 @@ export function checkVoice(spec, kit) {
   return { errors, warnings };
 }
 
+// Short function words that set English and Portuguese apart (words that exist in both, like "a", "as", "do" and "no", stay out).
+const FUNCTION_WORDS = {
+  'en-US': new Set('the and of to is are was were with this that it its for by at from be has have what which who then than your you will can each how why when where into after before only not but or an on in'.split(' ')),
+  'pt-BR': new Set('o os de da dos das que é e em um uma para com não na nas nos por se mais como ao pelo pela isso este esta essa esse também mas ou são foi tem já quando onde depois antes só cada seu sua'.split(' ')),
+};
+
+/** Counts the English and Portuguese function words in a text. */
+export function narrationLanguageScore(text) {
+  const score = { 'en-US': 0, 'pt-BR': 0 };
+  for (const w of (text ?? '').toLowerCase().match(/[\p{L}]+/gu) ?? []) {
+    for (const lang of Object.keys(score)) if (FUNCTION_WORDS[lang].has(w)) score[lang] += 1;
+  }
+  return score;
+}
+
+/**
+ * Checks that the narration is written in meta.language. The voice only reads what is written,
+ * so switching meta.language and the voice also means writing the narration in the new language.
+ */
+export function checkNarrationLanguage(spec) {
+  const language = spec.meta?.language;
+  const other = language === 'pt-BR' ? 'en-US' : language === 'en-US' ? 'pt-BR' : null;
+  if (!other) return [];
+  const score = narrationLanguageScore(spec.scenes.map((s) => s.narration ?? '').join(' '));
+  if (score[other] >= 4 && score[other] > 2 * score[language]) {
+    const name = { 'en-US': 'English', 'pt-BR': 'Portuguese' };
+    return [{ code: 'narration-language', path: '/meta/language', message: `the narration reads as ${name[other]} but meta.language is ${language}: write the narration and the on-screen text in ${language} (the voice and the captions use the text as written)` }];
+  }
+  return [];
+}
+
 /**
  * Pronunciation lexicon for a Kokoro language (pt-br, en-us): the kit's (voice/lexicon.json)
  * plus the video's entries (the spec's voice.lexicon), which override the kit's.
