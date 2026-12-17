@@ -48,6 +48,10 @@ export function changeTimes(scene) {
     case 'DiagramScene':
       if (p.effect === 'zoom-in') t.push(r2(scene.duration * 0.45));
       break;
+    case 'UIDemoScene':
+      for (const h of p.highlights ?? []) t.push(h.at, ...(h.until !== undefined ? [h.until] : []));
+      for (const z of p.zoom ?? []) t.push(z.at, ...(z.until !== undefined ? [z.until] : []));
+      break;
   }
   return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);
 }

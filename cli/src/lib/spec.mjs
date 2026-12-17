@@ -3,6 +3,7 @@ import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { EavError, exists, readJson } from './util.mjs';
+import { mediaKind } from './media.mjs';
 
 export const PRESETS = {
   landscape: { width: 1920, height: 1080 },
@@ -23,7 +24,7 @@ export function schemaValidator(kit, name) {
   return v;
 }
 
-function ajvMessages(errors = []) {
+export function ajvMessages(errors = []) {
   // Erros de if/then repetem a mesma falha; mostra os mais específicos.
   const out = [];
   const seen = new Set();
@@ -97,6 +98,16 @@ export function validateSpec(spec, { kit, runDir }) {
     }
     if (s.type === 'DiagramScene' && !assets.has(s.props.asset)) {
       errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/asset`, message: `asset inexistente: ${s.props.asset}` });
+    }
+    if (s.type === 'UIDemoScene') {
+      const a = assets.get(s.props.media);
+      if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/media`, message: `asset inexistente: ${s.props.media}` });
+      else if (!mediaKind(a.path) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
+      else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) >= a.duration) {
+        errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s passa do fim da gravação (${a.duration}s)` });
+      } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + s.duration > a.duration + 0.5) {
+        warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `a cena passa ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s do fim da gravação; o último quadro fica parado` });
+      }
     }
     if (s.type === 'DataFlowScene') {
       const nodes = new Set(s.props.nodes.map((n) => n.id));

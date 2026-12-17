@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EavError, exists, readJson } from './util.mjs';
+import { EavError, exists, readJson, run } from './util.mjs';
 import { findInstall, locateSelf } from './paths.mjs';
 
 /**
@@ -37,6 +37,7 @@ export function describeEngine(dir, root) {
     hyperframes: { bin: path.join(nm, 'hyperframes', 'bin', 'hyperframes.mjs'), version: ver('hyperframes') },
     shiki: { entry: path.join(nm, 'shiki', 'dist', 'index.mjs'), version: ver('shiki') },
     mermaid: { bin: path.join(nm, '@mermaid-js', 'mermaid-cli', 'src', 'cli.js'), version: ver('@mermaid-js/mermaid-cli') },
+    playwright: { entry: path.join(nm, 'playwright-core', 'index.mjs'), version: ver('playwright-core') },
     fonts: {
       inter: path.join(nm, '@fontsource', 'inter', 'files'),
       mono: path.join(nm, '@fontsource', 'jetbrains-mono', 'files'),
@@ -65,6 +66,25 @@ export function hyperframesEnv(engine, extra = {}) {
   if (engine.cacheDir) env.HYPERFRAMES_CACHE_DIR = engine.cacheDir;
   if (engine.browserPath) env.HYPERFRAMES_BROWSER_PATH = engine.browserPath;
   return env;
+}
+
+/** Caminho do chrome-headless-shell baixado pelo setup (o mesmo do render, usado pela captura e pelo Mermaid). */
+export function browserExecutable(engine) {
+  if (engine.browserPath) return engine.browserPath;
+  const env = { ...process.env, HYPERFRAMES_NO_TELEMETRY: '1', HYPERFRAMES_NO_UPDATE_CHECK: '1' };
+  if (engine.cacheDir) env.HYPERFRAMES_CACHE_DIR = engine.cacheDir;
+  const r = run(process.execPath, [engine.hyperframes.bin, 'browser', 'path'], { env });
+  const line = r.stdout.trim().split('\n').pop() ?? '';
+  return r.status === 0 && exists(line) ? line : null;
+}
+
+let playwrightModule;
+export async function loadPlaywright(engine) {
+  if (!engine.playwright.version) {
+    throw new EavError('playwright-core não está instalado.', { hint: 'Rode "eav setup" de novo (a fase 3 acrescentou o playwright-core ao engine).', code: 'playwright-missing' });
+  }
+  if (!playwrightModule) playwrightModule = await import(pathToFileURL(engine.playwright.entry).href);
+  return playwrightModule;
 }
 
 let shikiModule;

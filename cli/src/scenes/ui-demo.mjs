@@ -1,0 +1,132 @@
+import { anim, esc, sceneTitle, timedKeyframes } from './common.mjs';
+
+/**
+ * UIDemoScene: tela capturada pelo eav capture (print ou gravação), com moldura de navegador,
+ * destaques de clique e zoom. As caixas vêm em pixels da mídia capturada e viram porcentagem,
+ * então a cena funciona em qualquer formato.
+ */
+
+const r2 = (x) => Math.round(x * 100) / 100;
+const pct = (v, total) => `${r2((v / total) * 100)}%`;
+
+export function highlightWindow(h, duration) {
+  // clique dura pouco: depois dele a tela costuma mudar e a caixa antiga ficaria fora do lugar
+  const until = Math.min(duration, h.until ?? h.at + ((h.kind ?? 'click') === 'click' ? 0.6 : 1.8));
+  return { at: h.at, until: Math.max(h.at + 0.3, until) };
+}
+
+/** Transform de zoom (origem 0 0) que centraliza a caixa e não deixa sobrar borda. */
+export function zoomTransform(z, mw, mh) {
+  const bw = z.box.w / mw;
+  const bh = z.box.h / mh;
+  const s = z.scale ?? Math.max(1.3, Math.min(2.2, 0.55 / Math.max(bw, bh)));
+  const cx = (z.box.x + z.box.w / 2) / mw;
+  const cy = (z.box.y + z.box.h / 2) / mh;
+  const clamp = (v) => Math.min(0, Math.max((1 - s) * 100, v));
+  const tx = clamp((0.5 - cx * s) * 100);
+  const ty = clamp((0.5 - cy * s) * 100);
+  return { s: r2(s), transform: `translate(${r2(tx)}%,${r2(ty)}%) scale(${r2(s)})` };
+}
+
+/** Lado da etiqueta: fora da caixa, onde houver espaço, para não cobrir o campo de cima ou de baixo. */
+export function tagSide(box, mw, mh) {
+  if (box.x / mw > 0.22) return 'eav-left';
+  if ((box.x + box.w) / mw < 0.78) return 'eav-right';
+  return box.y / mh < 0.12 ? 'eav-below' : 'eav-above';
+}
+
+export function render(scene, ctx) {
+  const p = scene.props;
+  const c = ctx.cls;
+  const D = scene.duration;
+  const m = ctx.media(p.media) ?? {};
+  const mw = m.width ?? 1920;
+  const mh = m.height ?? 1080;
+  const src = ctx.assetSrc(p.media);
+  const browser = (p.frame ?? 'browser') === 'browser';
+  const css = [];
+
+  // Tamanho da janela em pixels: cabe na área útil mantendo a proporção da mídia.
+  const barH = browser ? 46 * ctx.unit : 0;
+  const availW = ctx.area.w;
+  const availH = ctx.area.h - (p.title ? 102 * ctx.unit : 0) - (p.caption ? 64 * ctx.unit : 0);
+  const viewW = Math.min(availW, ((availH - barH) * mw) / mh);
+  const viewH = (viewW * mh) / mw;
+  css.push(`.${c} .eav-ui{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.${c} .eav-ui-win{position:relative;flex:none;width:${r2(viewW)}px;height:${r2(viewH + barH)}px;display:flex;flex-direction:column;border-radius:${ctx.u(18)};overflow:hidden;background:var(--surface);box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45)}
+.${c} .eav-ui-bar{flex:none;height:${r2(barH)}px;display:flex;align-items:center;gap:${ctx.u(16)};padding:0 ${ctx.u(20)};background:var(--surface2)}
+.${c} .eav-ui-url{flex:1;max-width:60%;margin:0 auto;padding:${ctx.u(6)} ${ctx.u(18)};border-radius:999px;background:var(--bg);color:var(--muted);font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(20)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.${c} .eav-ui-view{position:relative;flex:1;min-height:0;overflow:hidden;background:#fff}
+.${c} .eav-ui-zoom{position:absolute;inset:0;transform-origin:0 0}
+.${c} .eav-ui-zoom img,.${c} .eav-ui-zoom video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.${c} .eav-ui-hl{position:absolute;border:${ctx.u(5)} solid var(--accent);border-radius:${ctx.u(12)};box-shadow:0 0 ${ctx.u(26)} rgba(125,211,252,0.75)}
+.${c} .eav-ui-tag{position:absolute;padding:${ctx.u(6)} ${ctx.u(14)};border-radius:${ctx.u(10)};background:var(--accent);color:var(--bg);font-size:${ctx.u(24)};font-weight:800;white-space:nowrap}
+.${c} .eav-ui-tag.eav-left{right:100%;top:50%;transform:translateY(-50%);margin-right:${ctx.u(14)}}
+.${c} .eav-ui-tag.eav-right{left:100%;top:50%;transform:translateY(-50%);margin-left:${ctx.u(14)}}
+.${c} .eav-ui-tag.eav-above{left:0;bottom:100%;margin-bottom:${ctx.u(10)}}
+.${c} .eav-ui-tag.eav-below{left:0;top:100%;margin-top:${ctx.u(10)}}
+.${c} .eav-ui-ripple{position:absolute;width:${ctx.u(70)};height:${ctx.u(70)};margin:${ctx.u(-35)} 0 0 ${ctx.u(-35)};border-radius:50%;border:${ctx.u(5)} solid var(--accent);opacity:0}
+.${c} .eav-ui-cursor{position:absolute;width:${ctx.u(34)};height:${ctx.u(46)};margin:${ctx.u(-4)} 0 0 ${ctx.u(-6)};z-index:3;filter:drop-shadow(0 ${ctx.u(3)} ${ctx.u(4)} rgba(0,0,0,0.45))}
+@keyframes eav-ripple{0%{opacity:0;transform:scale(0.3)}6%{opacity:0.95;transform:scale(0.4)}100%{opacity:0;transform:scale(2.4)}}`);
+
+  const hls = p.highlights ?? [];
+  const parts = [];
+  hls.forEach((h, k) => {
+    const w = highlightWindow(h, D);
+    const name = `${c}-hl${k}`;
+    css.push(timedKeyframes(name, D, [
+      { at: 0, props: { opacity: 0, transform: 'scale(1.12)' } },
+      { at: Math.max(0, w.at - 0.15), props: { opacity: 1, transform: 'scale(1)' } },
+      { at: w.until, props: { opacity: 0, transform: 'scale(1)' } },
+    ], 0.2));
+    const tag = h.label ? `<span class="eav-ui-tag ${tagSide(h.box, mw, mh)}">${esc(h.label)}</span>` : '';
+    const pad = 6;
+    parts.push(`<div class="eav-ui-hl" style="left:${pct(h.box.x - pad, mw)};top:${pct(h.box.y - pad, mh)};width:${pct(h.box.w + 2 * pad, mw)};height:${pct(h.box.h + 2 * pad, mh)};animation:${name} ${D}s linear 0s both">${tag}</div>`);
+    if ((h.kind ?? 'click') === 'click') {
+      parts.push(`<div class="eav-ui-ripple" style="left:${pct(h.box.x + h.box.w / 2, mw)};top:${pct(h.box.y + h.box.h / 2, mh)};${anim('eav-ripple', h.at, 0.7, 'ease-out')}"></div>`);
+    }
+  });
+
+  // Cursor desenhado: a gravação headless não mostra o ponteiro, então ele vai de um clique ao outro.
+  const clicks = hls.filter((h) => (h.kind ?? 'click') === 'click');
+  if (clicks.length) {
+    const pos = (h) => ({ left: pct(h.box.x + h.box.w / 2, mw), top: pct(h.box.y + h.box.h / 2, mh) });
+    const first = pos(clicks[0]);
+    const startLeft = `${Math.min(92, parseFloat(first.left) + 9)}%`;
+    const startTop = `${Math.min(92, parseFloat(first.top) + 14)}%`;
+    const states = [{ at: 0, props: { left: startLeft, top: startTop, opacity: 0 } }];
+    states.push({ at: Math.max(0.05, clicks[0].at - 1.1), props: { left: startLeft, top: startTop, opacity: 1 } });
+    for (const h of clicks) states.push({ at: Math.max(states[states.length - 1].at + 0.05, h.at - 0.5), props: { ...pos(h), opacity: 1 } });
+    css.push(timedKeyframes(`${c}-cur`, D, states, 0.45));
+    // a animação fica num div: o render não avança animações CSS aplicadas direto num <svg>
+    parts.push(`<div class="eav-ui-cursor" style="left:${startLeft};top:${startTop};opacity:0;animation:${c}-cur ${D}s linear 0s both"><svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M2 2 L2 26 L8.5 20 L13 30 L17 28.2 L12.6 18.6 L21.5 18.6 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
+  }
+
+  // Zoom: aproxima na caixa e volta.
+  let zoomStyle = '';
+  const zooms = p.zoom ?? [];
+  if (zooms.length) {
+    const states = [{ at: 0, props: { transform: 'translate(0%,0%) scale(1)' } }];
+    for (const z of zooms) {
+      const until = Math.min(D, z.until ?? z.at + 2.5);
+      states.push({ at: z.at, props: { transform: zoomTransform(z, mw, mh).transform } });
+      if (until < D - 0.05) states.push({ at: until, props: { transform: 'translate(0%,0%) scale(1)' } });
+    }
+    css.push(timedKeyframes(`${c}-zoom`, D, states, 0.6));
+    zoomStyle = `animation:${c}-zoom ${D}s cubic-bezier(.4,0,.2,1) 0s both`;
+  }
+
+  let media;
+  if (m.kind === 'video') {
+    const ms = r2(p.mediaStart ?? 0);
+    const poster = ctx.poster ? `<img src="${esc(ctx.poster)}" alt=""/>` : '';
+    media = `${poster}<video id="${c}-video" class="clip" src="${esc(src)}" muted playsinline data-start="${ctx.start}" data-duration="${D}" data-media-start="${ms}" data-track-index="4"></video>`;
+  } else {
+    media = `<img src="${esc(src)}" alt=""/>`;
+  }
+  const bar = browser
+    ? `<div class="eav-ui-bar"><span class="eav-dots"><i></i><i></i><i></i></span><span class="eav-ui-url">${esc(p.url ?? '')}</span></div>`
+    : '';
+  const html = `${sceneTitle(p.title, ctx)}<div class="eav-ui" style="${anim('eav-pop', 0.05, 0.5)}"><div class="eav-ui-win">${bar}<div class="eav-ui-view"><div class="eav-ui-zoom" style="${zoomStyle}">${media}${parts.join('')}</div></div></div></div>${p.caption ? `<div class="eav-footer" style="${anim('eav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
+  return { html, css: css.join('\n') };
+}

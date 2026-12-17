@@ -1,4 +1,4 @@
-import { anim, esc, timedKeyframes } from './common.mjs';
+import { anim, esc, timedKeyframes, textNoBreak } from './common.mjs';
 
 function tokensHtml(tokens, fallback) {
   if (!tokens) return esc(fallback);
@@ -71,7 +71,7 @@ export function render(scene, ctx) {
     })
     .join('\n');
   const lang = p.language ? `<span class="eav-chip">${esc(p.language)}</span>` : '';
-  const html = `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${esc(p.title)}</h2>` : ''}
+  const html = `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}
 <div class="eav-code-wrap">
   <div class="eav-code" style="${anim('eav-pop', 0.1, 0.5)}">
     <div class="eav-code-head"><span class="eav-dots"><i></i><i></i><i></i></span><span class="eav-file">${esc(p.file)}</span>${lang}</div>

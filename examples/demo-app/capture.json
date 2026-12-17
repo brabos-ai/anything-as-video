@@ -1,0 +1,29 @@
+{
+  "$schema": "../../kit/.eav/schemas/capture.schema.json",
+  "schemaVersion": 1,
+  "name": "cadastro",
+  "app": {
+    "url": "http://localhost:{port}/",
+    "start": { "command": "node", "args": ["server.mjs"], "readyPath": "/", "timeoutSeconds": 20 }
+  },
+  "viewport": { "width": 1280, "height": 720, "deviceScaleFactor": 1.5 },
+  "stepDelayMs": 450,
+  "steps": [
+    { "action": "goto", "url": "/" },
+    { "action": "wait", "ms": 600 },
+    { "action": "screenshot", "id": "inicio", "label": "Tela de cadastro", "highlight": ["#cadastro"] },
+    { "action": "type", "selector": "#nome", "value": "Ana Souza", "label": "Nome", "delayMs": 60 },
+    { "action": "type", "selector": "#email", "value": "ana.souza@exemplo", "label": "E-mail sem domínio", "delayMs": 60 },
+    { "action": "type", "selector": "#senha", "value": "senha-de-teste-123", "secret": true, "label": "Senha de teste", "delayMs": 40 },
+    { "action": "click", "selector": "#criar", "label": "Criar conta" },
+    { "action": "waitFor", "selector": "#email-error", "label": "Erro no e-mail" },
+    { "action": "wait", "ms": 2400 },
+    { "action": "screenshot", "id": "erro", "label": "Erro de e-mail", "highlight": ["#email-error"] },
+    { "action": "mark", "id": "correcao" },
+    { "action": "type", "selector": "#email", "value": "ana.souza@exemplo.com.br", "label": "E-mail corrigido", "delayMs": 50 },
+    { "action": "click", "selector": "#criar", "label": "Criar conta de novo" },
+    { "action": "waitFor", "selector": "#sucesso", "label": "Conta criada" },
+    { "action": "wait", "ms": 3000 },
+    { "action": "screenshot", "id": "sucesso", "label": "Conta criada", "highlight": ["#sucesso h2"] }
+  ]
+}

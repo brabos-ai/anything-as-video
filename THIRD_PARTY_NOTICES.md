@@ -7,6 +7,7 @@ O everything-as-video usa os pacotes abaixo, com versões fixadas no `package-lo
 | hyperframes | 0.10.46 | Apache-2.0 | composição HTML e render do MP4 |
 | shiki | 4.6.1 | MIT | realce de sintaxe nas cenas de código |
 | @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid para SVG) |
+| playwright-core | 1.66.0 | Apache-2.0 | `eav capture` (usa o Chromium do HyperFrames; não baixa navegador nem ffmpeg próprios) |
 | ajv | 8.20.0 | MIT | validação do spec |
 | ajv-formats | 3.0.1 | MIT | formatos do JSON Schema |
 | esbuild | 0.28.2 | MIT | build do `dist/eav.mjs` (só desenvolvimento) |

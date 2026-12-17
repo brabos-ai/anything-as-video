@@ -5,3 +5,4 @@ demo-out/
 /.eav/
 *.log
 .DS_Store
+/.setup.json

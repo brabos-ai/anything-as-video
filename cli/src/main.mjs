@@ -13,8 +13,9 @@ import * as compose from './commands/compose.mjs';
 import * as render from './commands/render.mjs';
 import * as qa from './commands/qa.mjs';
 import * as diagram from './commands/diagram.mjs';
+import * as capture from './commands/capture.mjs';
 
-const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, diagram };
+const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, diagram, capture };
 
 const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 

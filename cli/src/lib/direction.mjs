@@ -3,6 +3,7 @@ import { countWords, readJson } from './util.mjs';
 import { changeTimes } from './timing.mjs';
 import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
+import { mediaKind } from './media.mjs';
 
 export function loadRules(kit) {
   const base = readJson(path.join(kit, 'direction', 'rules.json'));
@@ -23,12 +24,14 @@ function supportItems(scene) {
       return (p.points ?? []).map((text) => ({ text }));
     case 'BeforeAfterScene':
       return [...p.before.points, ...p.after.points].map((text) => ({ text }));
+    case 'UIDemoScene':
+      return (p.highlights ?? []).filter((h) => h.label).map((h) => ({ text: h.label, at: h.at }));
     default:
       return [];
   }
 }
 
-const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene']);
+const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene']);
 
 /**
  * Aplica as regras medíveis dos guias de direção.
@@ -65,7 +68,9 @@ export function lintDirection(spec, { kit, theme }) {
     const times = [...changeTimes(s), s.duration];
     let gap = 0;
     for (let k = 1; k < times.length; k++) gap = Math.max(gap, times[k] - times[k - 1]);
-    if (s.duration > rules['change-interval'].max && gap > rules['change-interval'].max) {
+    // Gravação de tela já muda sozinha; o limite vale para print parado.
+    const playing = s.type === 'UIDemoScene' && mediaKind(assets.get(p.media)?.path ?? '') === 'video';
+    if (!playing && s.duration > rules['change-interval'].max && gap > rules['change-interval'].max) {
       add('change-interval', s, `${Math.round(gap * 10) / 10}s sem nada mudar na tela (máximo ${rules['change-interval'].max}s)`);
     }
     if (s.narration) {
@@ -114,11 +119,32 @@ export function lintDirection(spec, { kit, theme }) {
       const eff = p.effect ?? 'none';
       if (!R.effects.diagram.includes(eff)) add('effect-vocabulary', s, `effect "${eff}" fora do vocabulário (${R.effects.diagram.join(', ')})`);
     }
+    if (s.type === 'UIDemoScene') {
+      const kinds = R.effects.uiHighlight ?? ['click', 'box'];
+      for (const h of p.highlights ?? []) {
+        if (!kinds.includes(h.kind ?? 'click')) add('effect-vocabulary', s, `destaque "${h.kind}" fora do vocabulário (${kinds.join(', ')})`);
+        if (h.at >= s.duration) add('step-inside-scene', s, `destaque em ${h.at}s depois do fim da cena (${s.duration}s)`);
+        if (h.until !== undefined && h.until <= h.at) add('step-inside-scene', s, `destaque com until (${h.until}s) antes de at (${h.at}s)`);
+      }
+      for (const z of p.zoom ?? []) {
+        if (z.at >= s.duration) add('step-inside-scene', s, `zoom em ${z.at}s depois do fim da cena (${s.duration}s)`);
+        if (z.until !== undefined && z.until <= z.at) add('step-inside-scene', s, `zoom com until (${z.until}s) antes de at (${z.at}s)`);
+      }
+      const a = assets.get(p.media);
+      if (a && a.provenance === 'captured' && a.simulated) {
+        add('capture-provenance', s, `asset "${a.id}" diz provenance captured e simulated true ao mesmo tempo; captura real não é simulação`);
+      } else if (a && a.provenance !== 'captured' && !a.simulated && !s.simulated) {
+        add('capture-provenance', s, `UIDemoScene mostra "${a.id}" (provenance ${a.provenance}) como se fosse tela real; use eav capture ou marque o asset com simulated: true`);
+      }
+    }
     // Prova e simulação
     if (FACTUAL.has(s.type) && !s.simulated && !(s.evidenceIds ?? []).length) add('evidence-required', s, `cena ${s.type} sem evidenceIds`);
     const evs = (s.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
     if (evs.length && evs.every((e) => assets.get(e.ref.material)?.simulated)) {
       add('simulated-marked', s, 'a única evidência da cena é material simulado; ligue uma evidência real');
+    }
+    if (s.type === 'UIDemoScene' && assets.get(p.media)?.simulated && !s.simulated) {
+      add('simulated-marked', s, `asset "${p.media}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');
     }
     if (s.type === 'DiagramScene' && assets.get(p.asset)?.simulated && !s.simulated) {
       add('simulated-marked', s, `asset "${p.asset}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');

@@ -18,7 +18,7 @@
     "badgeInk": "#1A1200",
     "captionBg": "rgba(5, 8, 18, 0.82)"
   },
-  "textPairs": [["ink", "bg"], ["muted", "bg"], ["accent", "bg"], ["ink", "surface"], ["muted", "surface"], ["badgeInk", "badge"], ["ink", "captionBg"]],
+  "textPairs": [["ink", "bg"], ["muted", "bg"], ["accent", "bg"], ["ink", "surface"], ["muted", "surface"], ["badgeInk", "badge"], ["ink", "captionBg"], ["bg", "good"], ["bg", "accent"]],
   "fonts": {
     "display": "Inter",
     "mono": "JetBrains Mono"

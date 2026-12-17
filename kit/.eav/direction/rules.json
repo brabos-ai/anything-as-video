@@ -7,7 +7,8 @@
   },
   "effects": {
     "codeReveal": ["none", "lines"],
-    "diagram": ["none", "fade", "zoom-in"]
+    "diagram": ["none", "fade", "zoom-in"],
+    "uiHighlight": ["click", "box"]
   },
   "recipes": {
     "pr-antes-depois": { "min": 60, "max": 120 },
@@ -38,6 +39,7 @@
     { "id": "recipe-known", "guide": "formats.md", "level": "warning", "summary": "meta.recipe é um formato de formats.md" },
     { "id": "one-idea-per-scene", "guide": "anti-patterns.md", "level": "warning", "summary": "narração com mais de uma ideia (\"e também\") vira outra cena" },
     { "id": "evidence-required", "guide": "anti-patterns.md", "level": "error", "summary": "toda cena factual aponta para evidência" },
+    { "id": "capture-provenance", "guide": "anti-patterns.md", "level": "error", "summary": "UIDemoScene só mostra tela real vinda de eav capture (provenance captured); qualquer outra mídia vai marcada como simulação" },
     { "id": "simulated-marked", "guide": "anti-patterns.md", "level": "error", "summary": "simulação aparece marcada e nunca serve de prova" },
     { "id": "contrast-aa", "guide": "text-and-captions.md", "level": "error", "summary": "contraste mínimo WCAG AA (4.5:1) entre texto e fundo", "min": 4.5 },
     { "id": "draft-reviewed", "guide": "anti-patterns.md", "level": "warning", "summary": "spec rascunho (meta.draft) precisa de revisão do agente antes de publicar" }

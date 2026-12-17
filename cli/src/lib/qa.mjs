@@ -56,6 +56,11 @@ export function framesAndSheet(video, spec, runDir) {
 /** Procura segredo em tudo que vira tela, legenda ou log. */
 export function scanSecrets(runDir) {
   const files = ['video.spec.json', 'composition/index.html', 'captions.srt', 'logs/render.log', 'analysis.json', 'plan.md'];
+  // capturas de tela: o resumo e o log do app de cada roteiro
+  const capDir = path.join(runDir, 'capture');
+  if (exists(capDir)) {
+    for (const name of fs.readdirSync(capDir)) for (const f of ['capture.json', 'app.log']) files.push(`capture/${name}/${f}`);
+  }
   const hits = [];
   for (const f of files) {
     const p = path.join(runDir, f);

@@ -62,6 +62,7 @@ export async function run(v) {
     add('hyperframes', Boolean(engine.hyperframes.version), `hyperframes ${engine.hyperframes.version}`, 'eav setup', true, engine.hyperframes.version);
     add('shiki', Boolean(engine.shiki.version), `shiki ${engine.shiki.version}`, 'eav setup', true, engine.shiki.version);
     add('mermaid', Boolean(engine.mermaid.version), engine.mermaid.version ? `mermaid-cli ${engine.mermaid.version} (eav diagram)` : 'mermaid-cli ausente', 'eav setup', false, engine.mermaid.version);
+    add('playwright', Boolean(engine.playwright.version), engine.playwright.version ? `playwright-core ${engine.playwright.version} (eav capture)` : 'playwright-core ausente (eav capture não funciona)', 'eav setup', false, engine.playwright.version);
     const f = fontFiles(engine);
     add('fonts', f.display.length > 0 && f.mono.length > 0, `${f.display.length + f.mono.length} arquivos de fonte locais (Inter, JetBrains Mono)`, 'eav setup', true);
     let browser = engine.browserPath;

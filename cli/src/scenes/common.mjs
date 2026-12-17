@@ -2,6 +2,11 @@ import { escapeHtml } from '../lib/util.mjs';
 
 export const esc = escapeHtml;
 
+/** Escapa e impede a quebra de linha no hífen de palavras como "e-mail" (o navegador quebraria em "e-" / "mail"). */
+export function textNoBreak(s) {
+  return esc(s).replace(/[^\s<>]+-[^\s<>]+/g, (w) => `<span style="white-space:nowrap">${w}</span>`);
+}
+
 /** Animação CSS com atraso relativo ao início da cena (o HyperFrames usa tempo local do clipe). */
 export function anim(name, delay = 0, dur = 0.6, easing = 'cubic-bezier(.2,.7,.2,1)') {
   return `animation:${name} ${dur}s ${easing} ${Math.max(0, delay).toFixed(2)}s both`;
@@ -29,5 +34,5 @@ export function timedKeyframes(name, duration, states, ramp = 0.3) {
 
 export function sceneTitle(text, ctx, delay = 0.1) {
   if (!text) return '';
-  return `<h2 class="eav-h" style="${anim('eav-rise', delay)}">${esc(text)}</h2>`;
+  return `<h2 class="eav-h" style="${anim('eav-rise', delay)}">${textNoBreak(text)}</h2>`;
 }

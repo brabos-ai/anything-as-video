@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "externo",
+  "app": {
+    "url": "http://127.0.0.1:{port}/",
+    "start": { "command": "node", "args": ["../../../../examples/demo-app/server.mjs", "public"], "timeoutSeconds": 20 }
+  },
+  "viewport": { "width": 800, "height": 450, "deviceScaleFactor": 1 },
+  "stepDelayMs": 150,
+  "steps": [
+    { "action": "goto", "url": "/" },
+    { "action": "screenshot", "id": "pagina", "highlight": ["#ok"] },
+    { "action": "click", "selector": "#ok", "label": "Confirmar" },
+    { "action": "waitFor", "selector": "body[data-clicado='1']" }
+  ]
+}

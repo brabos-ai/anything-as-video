@@ -1,4 +1,4 @@
-import { anim, esc, sceneTitle } from './common.mjs';
+import { anim, esc, sceneTitle, textNoBreak } from './common.mjs';
 import { bulletTimes } from '../lib/timing.mjs';
 
 export function render(scene, ctx) {
@@ -7,7 +7,7 @@ export function render(scene, ctx) {
   const items = p.bullets
     .map((b, i) => {
       const text = typeof b === 'string' ? b : b.text;
-      return `<li style="${anim('eav-slide-in', times[i], 0.55)}"><span class="eav-dot"></span><span>${esc(text)}</span></li>`;
+      return `<li style="${anim('eav-slide-in', times[i], 0.55)}"><span class="eav-dot"></span><span>${textNoBreak(text)}</span></li>`;
     })
     .join('\n');
   return {
