@@ -1,0 +1,12 @@
+2026-12-17 10:02:01,120 INFO  [main] checkout-api starting on port 8080
+2026-12-17 10:02:01,480 INFO  [db] connected to postgres://checkout:example-only-password@db:5432/shop
+2026-12-17 10:02:02,010 DEBUG [cache] warmup done in 512ms
+2026-12-17 10:02:05,300 WARN  [pool] connection pool at 90% (18/20)
+2026-12-17 10:02:05,900 WARN  [pool] connection pool at 95% (19/20)
+2026-12-17 10:02:06,450 WARN  [pool] connection pool at 100% (20/20)
+2026-12-17 10:02:19,010 ERROR [api] POST /orders failed: timeout acquiring connection after 12000ms api_key=example-not-a-real-key
+    at Pool.acquire (pool.js:88)
+    at OrdersRepo.create (orders.js:41)
+2026-12-17 10:02:19,500 INFO  [api] retrying POST /orders
+2026-12-17 10:02:20,100 ERROR [api] POST /orders failed: timeout acquiring connection after 12000ms
+2026-12-17 10:02:21,000 FATAL [main] health check failed, shutting down

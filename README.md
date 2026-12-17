@@ -42,10 +42,11 @@ eav setup     # downloads and pins the render dependencies (once, with network)
 eav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
                     # voices per language and pronunciation: kit/.eav/voice/VOICES.md
 eav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
+eav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDown (Python 3.12 or 3.13, pinned and hashed)
 eav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
 ```
 
-The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
+The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
 ## Usage
 
@@ -61,6 +62,22 @@ eav render <run-folder> --offline                 # composes, renders without ne
 ```
 
 With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.eav/voice/lexicon.json` without changing the captions; `eav render --no-voice` ignores the voice. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `eav plan notes.md "explain the deploy" --draft`.
+
+### Adapters
+
+Each adapter improves one kind of input that already works through the generic path. They record what they read in the run, and `eav spec validate` checks the scenes against it. Details in `kit/.eav/adapters/`.
+
+```sh
+eav plan app.log --draft                          # log: masked copy, events, first error; LogTimelineScene
+eav plan report.pdf orders.csv --draft            # documents and spreadsheets (MarkItDown for PDF and Office); ChartScene
+eav plan --site https://example.com --draft       # website: headings, links, text and real screenshots
+eav plan --terminal "npm test" --cwd . --draft    # terminal: the real output of each command; TerminalScene
+eav plan --tape demo.tape --draft                 # terminal: a VHS recording, with the VHS you installed
+eav plan --topic "How does HTTP caching work?" --draft  # topic: research with sources
+eav source add <run> https://... --title "..." --quote "..." --check  # records a checked source for the SourcesScene
+```
+
+A number in a chart must match its table, a log event must point to its line, a terminal line must be in the recorded session and a researched topic must show its sources. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so `eav source add --check` can reach the page. `npm run demo:adapters` puts them all in one narrated video.
 
 ### Screen capture
 
@@ -83,6 +100,7 @@ npm test              # installer, schema, direction, compose, plan, capture, in
 npm run demo          # builds the example PR video in demo-out/pr-demo
 npm run demo:ui       # captures the example app and builds the video in demo-out/ui-demo
 npm run demo:media    # example reel ingested and explained in demo-out/media-demo (needs voice and transcription)
+npm run demo:adapters # log, spreadsheet, site, terminal and sources in demo-out/adapters-demo
 npm run build         # dist/eav.mjs
 npm run pack:release  # release zip with SHA256SUMS
 ```
@@ -95,7 +113,7 @@ The technical specification of the agent is in [docs/code-to-video-agent-spec.md
 
 ## Status
 
-Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill) and phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill). Phase 5 (voice and captions): with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio. The same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings. Phase 6 is still to come, with more adapters (logs, documents and spreadsheets, websites and terminal).
+Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill), phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill), phase 5 (voice and captions: with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio; the same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings) and phase 6 (adapters for logs, documents and spreadsheets, websites, terminal sessions and researched topics, with the `LogTimelineScene`, `ChartScene`, `TerminalScene` and `SourcesScene` scenes, `eav source` and the `eav-research` and `eav-terminal` skills).
 
 ### Wishlist
 

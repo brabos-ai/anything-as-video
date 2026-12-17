@@ -5,6 +5,7 @@ import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
 import { mediaKind } from './media.mjs';
 import { clipSpan } from '../scenes/media-clip.mjs';
+import { checkChartScene, checkLogScene, checkTerminalScene } from './provenance.mjs';
 
 export function loadRules(kit) {
   const base = readJson(path.join(kit, 'direction', 'rules.json'));
@@ -29,18 +30,22 @@ function supportItems(scene) {
       return (p.highlights ?? []).filter((h) => h.label).map((h) => ({ text: h.label, at: h.at }));
     case 'MediaClipScene':
       return (p.notes ?? []).map((n) => ({ text: n.text, at: n.at }));
+    case 'LogTimelineScene':
+      return p.events.map((e) => ({ text: e.text, at: e.at }));
     default:
       return [];
   }
 }
 
-const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene']);
+const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene', 'LogTimelineScene', 'TerminalScene', 'ChartScene']);
+// scenes with their own item limit (support-lines counts the rest)
+const OWN_LIMIT = new Set(['LogTimelineScene']);
 
 /**
  * Applies the measurable rules from the direction guides.
  * Each issue carries the rule, the guide and the scene so the agent can fix it.
  */
-export function lintDirection(spec, { kit, theme }) {
+export function lintDirection(spec, { kit, theme, runDir = null }) {
   const R = loadRules(kit);
   const rules = R.rules;
   const issues = [];
@@ -90,7 +95,7 @@ export function lintDirection(spec, { kit, theme }) {
     if (title && countWords(title) > rules['title-length'].max) add('title-length', s, `title has ${countWords(title)} words (max ${rules['title-length'].max})`);
     const items = supportItems(s);
     const perBlock = s.type === 'BeforeAfterScene' ? Math.max(p.before.points.length, p.after.points.length) : items.length;
-    if (perBlock > rules['support-lines'].max) add('support-lines', s, `${perBlock} support items (max ${rules['support-lines'].max})`);
+    if (!OWN_LIMIT.has(s.type) && perBlock > rules['support-lines'].max) add('support-lines', s, `${perBlock} support items (max ${rules['support-lines'].max})`);
     const wr = rules['words-per-line'];
     for (const it of items) {
       const n = countWords(it.text);
@@ -119,6 +124,32 @@ export function lintDirection(spec, { kit, theme }) {
         const min = rules['no-cut-mid-code'].minTailSeconds;
         if (tail < min) add('no-cut-mid-code', s, `last highlight is ${Math.round(tail * 10) / 10}s from the end; leave at least ${min}s before the cut`);
       }
+    }
+    if (s.type === 'LogTimelineScene') {
+      const max = rules['log-events']?.max ?? 6;
+      if (p.events.length > max) add('log-events', s, `${p.events.length} log events on screen (max ${max})`);
+      for (const e of p.events) if (e.at !== undefined && e.at >= s.duration) add('step-inside-scene', s, `event at ${e.at}s is after the end of the scene (${s.duration}s)`);
+      if (runDir && !s.simulated) for (const m of checkLogScene(s, runDir)) add('log-provenance', s, m);
+    }
+    if (s.type === 'TerminalScene') {
+      const shown = p.lines.length;
+      const max = rules['code-lines-visible'].max;
+      if (shown > max) add('code-lines-visible', s, `${shown} terminal lines (max ${max})`);
+      const ll = vertical ? rules['code-line-length'].maxVertical : rules['code-line-length'].max;
+      const longest = Math.max(...p.lines.map((l) => l.text.length + (l.kind === 'cmd' ? 2 : 0)));
+      if (longest > ll) add('code-line-length', s, `terminal line has ${longest} characters (max ${ll}${vertical ? ' in vertical' : ''}); cut the output or use a skip line`);
+      for (const l of p.lines) if (l.at !== undefined && l.at >= s.duration) add('step-inside-scene', s, `terminal line at ${l.at}s is after the end of the scene (${s.duration}s)`);
+      if (!s.simulated) {
+        if (!runDir) {
+          if (!p.source) add('terminal-provenance', s, 'TerminalScene without props.source: record the session with eav plan --terminal or mark the scene simulated: true');
+        } else for (const m of checkTerminalScene(s, runDir)) add('terminal-provenance', s, m);
+      }
+    }
+    if (s.type === 'ChartScene') {
+      const max = rules['chart-items']?.max ?? 8;
+      if (p.items.length > max) add('chart-items', s, `${p.items.length} items in the chart (max ${max}); group the rest`);
+      for (const it of p.items) if (countWords(it.label) > 5) add('words-per-line', s, `chart label "${it.label}" has more than 5 words`);
+      if (runDir && !s.simulated) for (const m of checkChartScene(s, runDir, rules['chart-data-source']?.tolerance)) add('chart-data-source', s, m);
     }
     if (s.type === 'DiagramScene') {
       const eff = p.effect ?? 'none';
@@ -184,6 +215,25 @@ export function lintDirection(spec, { kit, theme }) {
       add('simulated-marked', s, `asset "${p.asset}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
     }
   });
+
+  // Web sources: every web evidence the scenes use has an https url and the day it was read,
+  // and a video that rests on the web lists its sources on screen.
+  const topic = (spec.meta.sources ?? []).some((x) => x.kind === 'topic');
+  const usedWeb = new Map();
+  for (const s of spec.scenes) {
+    for (const id of s.evidenceIds ?? []) {
+      const e = evidence.get(id);
+      if (e?.type === 'web') usedWeb.set(id, e);
+    }
+  }
+  for (const [id, e] of usedWeb) {
+    if (!/^https:\/\//i.test(e.ref.url ?? '')) add('web-evidence', null, `web evidence "${id}" needs an https ref.url`, topic ? 'error' : undefined);
+    if (!e.ref.accessed) add('web-evidence', null, `web evidence "${id}" has no ref.accessed (day the page was read)`, topic ? 'error' : undefined);
+  }
+  const listed = new Set(spec.scenes.filter((s) => s.type === 'SourcesScene').flatMap((s) => s.props.items.map((it) => it.evidence)));
+  const unlisted = [...usedWeb.keys()].filter((id) => !listed.has(id));
+  if (unlisted.length) add('cited-sources', null, `web sources used by the scenes but not shown in a SourcesScene: ${unlisted.join(', ')}`, topic ? 'error' : undefined);
+  else if (topic && !listed.size) add('cited-sources', null, 'a researched topic (eav plan --topic) needs web evidence and a SourcesScene that lists it', 'error');
 
   const total = totalDuration(spec);
   const recipe = R.recipes[spec.meta.recipe];

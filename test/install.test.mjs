@@ -12,7 +12,7 @@ test('global install without a terminal and with --providers exits 0 and install
   assert.equal(res.status, 'done');
   assert.equal(res.eav, path.join(home, '.eav', 'bin', 'eav'));
   assert.ok(fs.existsSync(res.eav));
-  for (const s of ['eav-explain', 'eav-analyze', 'eav-plan', 'eav-capture', 'eav-ingest-media', 'eav-render', 'eav-qa']) {
+  for (const s of ['eav-explain', 'eav-analyze', 'eav-plan', 'eav-capture', 'eav-ingest-media', 'eav-research', 'eav-terminal', 'eav-render', 'eav-qa']) {
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', s, 'SKILL.md')), s);
   }
   assert.equal(fs.readFileSync(path.join(home, '.eav', '.gitignore'), 'utf8').split('\n')[0].trim().length > 0, true);

@@ -149,6 +149,13 @@ export function validateSpec(spec, { kit, runDir }) {
         }
       }
     }
+    if (s.type === 'SourcesScene') {
+      for (const [j, it] of s.props.items.entries()) {
+        const e = evidence.get(it.evidence);
+        if (!e) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/props/items/${j}/evidence`, message: `unknown evidence: ${it.evidence}` });
+        else if (e.type !== 'web') errors.push({ code: 'source-not-web', path: `/scenes/${i}/props/items/${j}/evidence`, message: `SourcesScene lists web evidence; "${it.evidence}" is ${e.type}` });
+      }
+    }
     if (s.type === 'DataFlowScene') {
       const nodes = new Set(s.props.nodes.map((n) => n.id));
       for (const [j, e] of (s.props.edges ?? []).entries()) {

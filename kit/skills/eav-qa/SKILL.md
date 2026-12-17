@@ -11,7 +11,7 @@ description: Checks an everything-as-video video before delivery (file, frames, 
    - `codec`, `pixel-format`, `dimensions`, `duration`, `decode`: the file is correct.
    - `frames-not-blank`: no scene came out empty.
    - `secrets`: no token, password or key pattern in the spec, the composition, the captions or the log.
-   - `direction`: the rules from the guides (each problem cites a rule and a guide).
+   - `direction`: the rules from the guides (each problem cites a rule and a guide). Adapter rules compare the scenes with what the run recorded: `log-provenance` (log lines), `terminal-provenance` (session output), `chart-data-source` (table values), `cited-sources` (sources shown). Fix the scene, never the recorded file.
    - `voice-language`: the voice that spoke matches the video language (catalog in `.eav/voice/catalog.json`). If it fails, change `voice.voice` to a voice for the `meta.language` language and render again.
    - `audio`, `audio-level`, `audio-sync`: the narration exists, has volume and ends together with the video.
 4. If something fails, fix `video.spec.json` (not the generated composition) and render again.

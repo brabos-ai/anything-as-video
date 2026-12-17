@@ -11,8 +11,8 @@ import { extractFrame, probeMedia } from './media.mjs';
 
 // On-screen labels per video language. The 'pt-BR' entry is rendered into pt-BR videos, so it stays Portuguese.
 const STRINGS = {
-  'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio' },
-  'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio' },
+  'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio', accessed: 'acesso em' },
+  'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio', accessed: 'accessed' },
 };
 
 const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', cs: 'csharp', php: 'php', sh: 'bash', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', css: 'css', html: 'html', c: 'c', h: 'c', cpp: 'cpp', swift: 'swift' };
@@ -198,6 +198,8 @@ export async function compose({ spec, runDir, kit, engine }) {
       area,
       theme,
       strings,
+      language: spec.meta.language,
+      evidence: (id) => evidence.get(id) ?? null,
       assetSrc: (id) => assetSrc.get(id),
       code: scene.type === 'CodeDiffScene' ? await codeTokens(engine, scene, theme) : null,
       start: Math.round(t * 1000) / 1000,

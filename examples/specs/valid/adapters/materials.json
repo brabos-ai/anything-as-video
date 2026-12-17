@@ -1,0 +1,20 @@
+[
+  {
+    "id": "log1",
+    "kind": "log",
+    "path": "inputs/log/log1/checkout.log",
+    "note": "events in inputs/log/log1/events.json (adapter log)"
+  },
+  {
+    "id": "doc1",
+    "kind": "spreadsheet",
+    "path": "inputs/doc/doc1/tables.json",
+    "note": "tables of orders-by-month.csv (adapter doc)"
+  },
+  {
+    "id": "terminal",
+    "kind": "terminal",
+    "path": "inputs/terminal/session.json",
+    "note": "recorded terminal session (adapter terminal)"
+  }
+]

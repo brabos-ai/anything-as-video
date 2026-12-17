@@ -20,7 +20,10 @@
     "demo": { "min": 30, "max": 90 },
     "infographic": { "min": 30, "max": 60 },
     "clip-breakdown": { "min": 60, "max": 120 },
-    "mechanism": { "min": 60, "max": 180 }
+    "mechanism": { "min": 60, "max": 180 },
+    "doc-summary": { "min": 45, "max": 120 },
+    "site-tour": { "min": 30, "max": 90 },
+    "cli-demo": { "min": 30, "max": 90 }
   },
   "rules": [
     { "id": "transition-vocabulary", "guide": "transitions.md", "level": "error", "summary": "transitionIn only accepts values from the vocabulary" },
@@ -46,6 +49,13 @@
     { "id": "quote-length", "guide": "pacing.md", "level": "warning", "summary": "short quoted clip (up to 20 s); the video explains, it does not replay", "max": 20 },
     { "id": "simulated-marked", "guide": "anti-patterns.md", "level": "error", "summary": "a simulation appears marked and never serves as proof" },
     { "id": "contrast-aa", "guide": "text-and-captions.md", "level": "error", "summary": "minimum WCAG AA contrast (4.5:1) between text and background", "min": 4.5 },
+    { "id": "log-events", "guide": "text-and-captions.md", "level": "warning", "summary": "LogTimelineScene: up to 6 events on screen; the rest stays in the analysis", "max": 6 },
+    { "id": "log-provenance", "guide": "sources.md", "level": "error", "summary": "each LogTimelineScene event points to a line of the source log that says what the event says" },
+    { "id": "terminal-provenance", "guide": "sources.md", "level": "error", "summary": "TerminalScene only shows lines from a recorded session (eav plan --terminal); anything else is marked as a simulation" },
+    { "id": "chart-items", "guide": "text-and-captions.md", "level": "warning", "summary": "ChartScene: up to 8 bars or points", "max": 8 },
+    { "id": "chart-data-source", "guide": "sources.md", "level": "error", "summary": "ChartScene values match the data table they came from (props.source), within rounding", "tolerance": 0.005 },
+    { "id": "web-evidence", "guide": "sources.md", "level": "warning", "summary": "web evidence has an https url and the day it was read (ref.accessed)" },
+    { "id": "cited-sources", "guide": "sources.md", "level": "warning", "summary": "a video that rests on web evidence shows its sources in a SourcesScene (error for a researched topic)" },
     { "id": "draft-reviewed", "guide": "anti-patterns.md", "level": "warning", "summary": "a draft spec (meta.draft) needs the agent's review before publishing" }
   ]
 }

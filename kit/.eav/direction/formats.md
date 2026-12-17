@@ -13,14 +13,21 @@ The content decides the format, not the input type. `eav-plan` starts here, pick
 | `infographic` | Data or numbers | One main idea, 3 to 5 supporting numbers, staggered reveal | 30 to 60 s |
 | `clip-breakdown` | Received video or reel | Quoted clip, pause, explanation of the mechanics, next clip | 60 to 120 s |
 | `mechanism` | Algorithm or math | Initial state, one step at a time, highlighted invariant | 60 to 180 s |
+| `doc-summary` | Document, report or slides | What the document is, its sections, the points that matter, what to do with it | 45 to 120 s |
+| `site-tour` | Website or page | Real screenshots, one section at a time, highlight on what the page offers | 30 to 90 s |
+| `cli-demo` | Command line session | Each command with its real output, the result that matters, the exit code | 30 to 90 s |
 
 ## Suggested scenes per format
 
 - `pr-before-after`: `TitleScene`, `BeforeAfterScene`, `CodeDiffScene` (one per excerpt that matters), `DataFlowScene` when the flow changed, `ResultScene`.
 - `walkthrough`: `TitleScene`, `DiagramScene` or `DataFlowScene` with the map, `CodeDiffScene` with only `ctx` lines and highlight steps, `ResultScene`.
 - `diagram-build-up`: `TitleScene`, `DataFlowScene` (up to 6 blocks) or `DiagramScene` with a Mermaid SVG, `ResultScene`.
-- `timeline`: `TitleScene`, `BulletScene` with the events in order (one per item), `CodeDiffScene` with the fix, `ResultScene`.
-- `explainer`: `TitleScene`, `BulletScene` with the intuition, `DataFlowScene` with the mechanism, `ResultScene` with the summary.
+- `timeline`: `TitleScene`, `LogTimelineScene` with the key events of the log (adapter `log`, up to 6, the error highlighted) or `BulletScene` with the events in order when there is no log, `CodeDiffScene` with the fix, `ResultScene`.
+- `explainer`: `TitleScene`, `BulletScene` with the intuition, `DataFlowScene` with the mechanism, `SourcesScene` with the sources the facts rest on, `ResultScene` with the summary. A researched topic (adapter `topic`) records each source with `eav source add` before the script is final.
+- `infographic`: `TitleScene`, `ChartScene` with the values of one table (`props.source` points to it, up to 8 bars or points), `BulletScene` with 3 to 5 supporting numbers, `ResultScene`.
+- `doc-summary`: `TitleScene`, `BulletScene` with the sections, `BulletScene` or `ChartScene` with the points that matter, `ResultScene`. The text and tables come from adapter `doc`.
+- `site-tour`: `TitleScene`, `UIDemoScene` with each screenshot from adapter `site` (highlight on the heading being described), `ResultScene`.
+- `cli-demo`: `TitleScene`, `TerminalScene` per command with the lines recorded by `eav plan --terminal`, or `MediaClipScene` with a VHS recording (`--tape`), `ResultScene`.
 - `demo`: `TitleScene`, `UIDemoScene` with the screenshot of the initial screen, `UIDemoScene` with the recording of the flow (highlight on each quoted click, zoom on a small result), `ResultScene`. The screens come from `eav capture` (skill `eav-capture`). With no frontend or no environment to run it, use `explainer` with scenes marked `simulated` and say so in `meta.recipeReason`.
 - `clip-breakdown`: `TitleScene`, then pairs of `MediaClipScene` (the quoted clip, with original sound and no narration) and a narrated explanation scene (`BulletScene`, `DataFlowScene` or `BeforeAfterScene`) that explains the mechanics of that clip, `ResultScene` with the summary. Quote 2 to 4 clips of 4 to 15 s. The media comes from `eav ingest` (skill `eav-ingest-media`).
 - The `mechanism` format depends on the mechanism animation planned for later phases. Until then, use the closest format and record that in `meta.recipeReason`.

@@ -10,6 +10,8 @@ import { offlineWrapper } from '../lib/isolate.mjs';
 import { renderRun } from '../lib/pipeline.mjs';
 import { voiceStatus } from '../lib/voice.mjs';
 import { transcribeStatus } from '../lib/transcribe.mjs';
+import { docsStatus } from '../lib/docs.mjs';
+import { vhsStatus } from '../adapters/terminal.mjs';
 
 export const summary = 'Checks the environment (Node, FFmpeg, Chromium, fonts, installation, .gitignore); --offline does a test render without network';
 export const usage = 'eav doctor [--offline] [--project] [--json]';
@@ -80,6 +82,10 @@ export async function run(v) {
   add('voice', vs.ready, vs.ready ? `voice ready: ${vs.detail}` : `Kokoro voice not installed (${vs.detail}); specs with voice fail at render`, 'eav setup --voice', false);
   const ts = transcribeStatus({ project: v.project, global: v.global });
   add('transcribe', ts.ready, ts.ready ? `local transcription ready: ${ts.detail} (eav ingest)` : `local transcription not installed (${ts.detail}); eav ingest works with --transcript or without transcription`, 'eav setup --transcribe', false);
+  const ds = docsStatus({ project: v.project, global: v.global });
+  add('docs', ds.ready, ds.ready ? `document conversion ready: ${ds.detail} (eav plan with PDF, Word, PowerPoint, Excel)` : 'document conversion not installed; eav plan still reads CSV/TSV and copies other documents as they are', 'eav setup --docs', false);
+  const vh = vhsStatus();
+  add('vhs', vh.ready, vh.ready ? `VHS found: ${vh.detail} (eav plan --tape)` : `VHS not found (${vh.detail}); eav plan --terminal works without it`, 'install VHS from github.com/charmbracelet/vhs (optional)', false);
   const ytdlp = which('yt-dlp');
   add('yt-dlp', true, ytdlp ? `yt-dlp at ${ytdlp} (optional: eav ingest <url> --rights-confirmed)` : 'yt-dlp is not on PATH (optional: only for eav ingest with a URL; a local file does not need it)', null, false);
   const isolation = offlineWrapper();

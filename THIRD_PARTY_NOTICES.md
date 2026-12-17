@@ -48,6 +48,52 @@ The misaki tables in `kokoro_tts.py` are under the Apache License 2.0 (Copyright
 | onnxruntime (library inside the platform package) | the one bundled with sherpa-onnx 2.0.4 | MIT | running the ONNX model |
 | Whisper small (openai/whisper), int8 in ONNX | k2-fsa/sherpa-onnx asr-models release, sha256 pinned | MIT | speech recognition model; `base` as a smaller option |
 
+## Documents and spreadsheets (optional, `eav setup --docs`)
+
+Installed in their own Python virtual environment from `kit/.eav/docs/requirements.lock.txt` (versions and hashes pinned). eav calls them as a program (`kit/.eav/docs/convert.py`) and does not distribute them. Licenses read from each package's metadata on 2026-12-17.
+
+| Package | Version | License | Use |
+|---|---|---|---|
+| markitdown (microsoft/markitdown) | 0.1.10 | MIT | PDF, Word, PowerPoint and Excel to Markdown |
+| pdfminer.six | 20260107 | MIT | PDF text |
+| pdfplumber | 0.11.11 | MIT | PDF tables |
+| pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0 (bundles PDFium) | PDF rendering used by pdfplumber |
+| mammoth | 1.13.1 | BSD-2-Clause | Word to HTML |
+| cobble | 0.1.4 | BSD-2-Clause | dependency of mammoth |
+| python-pptx | 1.0.2 | MIT | PowerPoint |
+| openpyxl | 3.1.5 | MIT | Excel (.xlsx) |
+| et-xmlfile | 2.0.0 | MIT | dependency of openpyxl |
+| xlsxwriter | 3.3.6 | BSD-2-Clause | dependency of python-pptx |
+| pandas | 3.1.2 | BSD-3-Clause | tables from spreadsheets |
+| numpy | 2.5.5 | BSD-3-Clause and others (0BSD, MIT, Zlib, CC0-1.0) | dependency of pandas |
+| python-dateutil | 4.0.0 | BSD-3-Clause | dependency of pandas |
+| tzdata | 2026.6 | Apache-2.0 | dependency of pandas |
+| magika | 1.0.3 | Apache-2.0 | file type detection |
+| onnxruntime | 1.32.0 | MIT | dependency of magika |
+| flatbuffers | 26.12.11 | Apache-2.0 | dependency of onnxruntime |
+| protobuf | 7.37.0 | BSD-3-Clause | dependency of onnxruntime |
+| packaging | 26.4 | Apache-2.0 or BSD-2-Clause | dependency of onnxruntime |
+| beautifulsoup4 | 4.15.0 | MIT | HTML to Markdown |
+| soupsieve | 4.1.5 | MIT | dependency of beautifulsoup4 |
+| markdownify | 1.2.4 | MIT | HTML to Markdown |
+| lxml | 6.2.1 | BSD-3-Clause | XML |
+| defusedxml | 0.7.1 | PSF-2.0 | safe XML parsing |
+| charset-normalizer | 3.5.3 | MIT | text encoding detection |
+| requests | 2.34.2 | Apache-2.0 | dependency of markitdown (eav converts local files only) |
+| urllib3 | 2.8.1 | MIT | dependency of requests |
+| idna | 3.22 | BSD-3-Clause | dependency of requests |
+| certifi | 2026.11.20 | MPL-2.0 | dependency of requests |
+| cryptography | 51.0.1 | Apache-2.0 or BSD-3-Clause | dependency of pdfminer.six |
+| cffi | 2.1.1 | MIT-0 | dependency of cryptography |
+| pycparser | 3.12 | BSD-3-Clause | dependency of cffi |
+| pillow | 13.0.0 | MIT-CMU | images in documents |
+| click | 8.5.1 | BSD-3-Clause | dependency of magika |
+| typing-extensions | 4.16.0 | PSF-2.0 | dependency of several packages |
+
+## Terminal recording (optional, user-installed)
+
+`eav plan --tape` calls the [VHS](https://github.com/charmbracelet/vhs) the user installed themselves (MIT, tested with 2.0.1), which needs [ttyd](https://github.com/tsl0922/ttyd) (MIT) and FFmpeg. eav does not install or distribute them and never runs `vhs publish`.
+
 ## Video download by link (optional)
 
 `eav ingest <url> --rights-confirmed` calls the `yt-dlp` the user installed themselves (Unlicense). eav does not install or distribute yt-dlp and only downloads after the user confirms they may use the content.

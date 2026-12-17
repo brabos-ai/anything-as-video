@@ -17,7 +17,11 @@ One line per scene: what question the scene answers, what appears, which claim f
 
 Schema: `schemas/video.spec.schema.json`. The points that fail most often:
 
-- **Available scenes:** `TitleScene`, `BulletScene`, `CodeDiffScene`, `DiagramScene`, `DataFlowScene`, `BeforeAfterScene`, `ResultScene`, `UIDemoScene`, `MediaClipScene`. See the props in the schema and the example in `examples/specs/valid/tour` in the repository.
+- **Available scenes:** `TitleScene`, `BulletScene`, `CodeDiffScene`, `DiagramScene`, `DataFlowScene`, `BeforeAfterScene`, `ResultScene`, `UIDemoScene`, `MediaClipScene`, `LogTimelineScene`, `ChartScene`, `TerminalScene`, `SourcesScene`. See the props in the schema and the examples in `examples/specs/valid/tour` and `examples/specs/valid/adapters` in the repository.
+- **Log:** `LogTimelineScene` has `props.source` (the masked log in `inputs/log/`) and up to 6 events, each with the `line` it came from and `highlight` on the one that matters (rule `log-provenance`).
+- **Numbers:** `ChartScene` takes its values from a table: `props.source` is `{path, table, labelColumn, valueColumn}` pointing to `tables.json`; up to 8 items; `kind` is `bar` or `line` (rule `chart-data-source`).
+- **Terminal:** `TerminalScene` has `props.source` (`inputs/terminal/session.json`) and replays its lines (`cmd`, `out`, `err`, `skip`); anything else needs `"simulated": true` (rule `terminal-provenance`).
+- **Sources:** a video that rests on `web` evidence ends with a `SourcesScene` before the closing, listing each source (`eav source add` adds it for a topic) (rule `cited-sources`).
 - **Screens of a system:** `UIDemoScene` shows a screenshot or recording from `eav capture` (skill `eav-capture`), with `highlights` (`click` or `box`) and `zoom` on boxes in media pixels. A screen that did not come from a capture only goes in with `"simulated": true` (rule `capture-provenance`).
 - **User media:** `MediaClipScene` quotes a segment of video, audio or image that came from `eav ingest` (skill `eav-ingest-media`), with `mediaStart`/`mediaEnd` in seconds of the original media. A segment with its original sound has no `narration`: the explanation comes in the next scene (rule `clip-audio-narration`).
 - **Proof:** every scene except `TitleScene` has `evidenceIds` that exist in `evidence` (copy the claims from `analysis.json`).

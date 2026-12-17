@@ -34,7 +34,7 @@ export function voiceDir(opts = {}) {
   return path.join(inst ? inst.layout.root : globalRoot(), 'cache', 'voice');
 }
 
-function venvPython(dir) {
+export function venvPython(dir) {
   return process.platform === 'win32' ? path.join(dir, 'venv', 'Scripts', 'python.exe') : path.join(dir, 'venv', 'bin', 'python');
 }
 
@@ -58,7 +58,7 @@ export function voiceStatus(opts = {}) {
   };
 }
 
-function findPython(lock) {
+export function findPython(lock) {
   const ok = (bin) => {
     const r = run(bin, ['-c', 'import sys;print("%d.%d"%sys.version_info[:2])']);
     if (r.status !== 0) return null;

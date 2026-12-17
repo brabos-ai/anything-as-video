@@ -6,6 +6,8 @@
     { "match": "eav", "say": "é a vê" },
     { "match": "CI", "say": "cê i" },
     { "match": "CLI", "say": "cê éle i" },
+    { "match": "logs", "say": "lógues", "ignoreCase": true },
+    { "match": "log", "say": "lógue", "ignoreCase": true },
     { "match": "QA", "say": "quê a" },
     { "match": "reel", "say": "ríu", "ignoreCase": true },
     { "match": "reels", "say": "ríus", "ignoreCase": true },

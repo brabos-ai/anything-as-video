@@ -10,7 +10,8 @@
       "engine",
       "chrome",
       "voice",
-      "transcribe"
+      "transcribe",
+      "docs"
     ]
   },
   "items": {
@@ -64,6 +65,15 @@
       "kind": "transcribe-lock",
       "path": "transcribe/transcribe.lock.json",
       "note": "eav setup --transcribe (or --profile full): sherpa-onnx-node 2.0.4 (Apache-2.0, npm, with MIT onnxruntime) through the kit's package-lock and the Whisper small int8 model in ONNX (sherpa-onnx asr-models release on GitHub, pinned sha256). Planning session only (eav ingest)."
+    },
+    "docs": {
+      "kind": "docs-lock",
+      "path": "docs/docs.lock.json",
+      "note": "eav setup --docs (or --profile full): Python 3.12/3.13 and MarkItDown 0.1.10 (MIT) with its pdf, docx, pptx and xlsx extras, every package with pinned hashes. Used by eav plan to turn documents and spreadsheets into text and data tables."
+    },
+    "vhs": {
+      "kind": "user-tool",
+      "note": "optional, not installed by eav: eav plan --tape calls the VHS (MIT, charmbracelet/vhs, tested with v2.0.1) the user installed, which needs ttyd and ffmpeg. eav never calls vhs publish."
     }
   },
   "later": {
