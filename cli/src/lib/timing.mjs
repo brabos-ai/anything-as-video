@@ -1,0 +1,81 @@
+/** Instantes (relativos à cena, em segundos) em que cada parte aparece. Usado pelo compose e pelo lint de ritmo. */
+
+const r2 = (x) => Math.round(x * 100) / 100;
+
+export function bulletTimes(scene) {
+  const items = scene.props.bullets;
+  const span = Math.max(0.8, Math.min(2.2, (scene.duration - 1.6) / Math.max(1, items.length)));
+  return items.map((b, i) => (typeof b === 'object' && b.at !== undefined ? b.at : r2(0.5 + i * span)));
+}
+
+export function nodeTimes(scene) {
+  const nodes = scene.props.nodes;
+  const span = Math.max(0.6, Math.min(2.4, (scene.duration - 1.6) / Math.max(1, nodes.length)));
+  return nodes.map((n, i) => (n.at !== undefined ? n.at : r2(0.4 + i * span)));
+}
+
+export function pointTimes(scene, points) {
+  const span = Math.max(0.5, Math.min(1.4, (scene.duration - 2) / Math.max(1, points.length)));
+  return points.map((_, i) => r2(0.7 + i * span));
+}
+
+export function afterTime(scene) {
+  return scene.props.afterAt ?? r2(scene.duration * 0.45);
+}
+
+export function changeTimes(scene) {
+  const p = scene.props;
+  const t = [0];
+  switch (scene.type) {
+    case 'TitleScene':
+      t.push(0.6);
+      break;
+    case 'BulletScene':
+      t.push(...bulletTimes(scene));
+      break;
+    case 'CodeDiffScene':
+      t.push(...(p.steps ?? []).map((s) => s.at));
+      break;
+    case 'DataFlowScene':
+      t.push(...nodeTimes(scene));
+      break;
+    case 'BeforeAfterScene':
+      t.push(afterTime(scene));
+      break;
+    case 'ResultScene':
+      t.push(...pointTimes(scene, p.points ?? []));
+      break;
+    case 'DiagramScene':
+      if (p.effect === 'zoom-in') t.push(r2(scene.duration * 0.45));
+      break;
+  }
+  return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);
+}
+
+/**
+ * Quebra a narração em legendas: frase por frase, no máximo ~12 palavras por bloco,
+ * com o tempo da cena dividido pelo número de palavras.
+ */
+export function captionCues(scene, { maxWords = 12 } = {}) {
+  const text = (scene.narration ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return [];
+  const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g) ?? [text];
+  const chunks = [];
+  for (const s of sentences) {
+    const words = s.trim().split(' ').filter(Boolean);
+    if (!words.length) continue;
+    const parts = Math.ceil(words.length / maxWords);
+    const per = Math.ceil(words.length / parts);
+    for (let i = 0; i < words.length; i += per) chunks.push(words.slice(i, i + per).join(' '));
+  }
+  const total = chunks.reduce((n, c) => n + c.split(' ').length, 0);
+  const start = 0.2;
+  const usable = Math.max(0.5, scene.duration - start - 0.3);
+  let t = start;
+  return chunks.map((c) => {
+    const d = (c.split(' ').length / total) * usable;
+    const cue = { start: r2(t), end: r2(t + d), text: c };
+    t += d;
+    return cue;
+  });
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "description": "Regras medíveis dos guias de direção. Cada regra aponta para o guia de origem. Valores iniciais, ajustáveis em config.local.json (direction.overrides) ou por tema.",
+  "transitions": {
+    "vocabulary": ["cut", "fade", "push-left", "push-right", "zoom-in"],
+    "fadeAllowed": "first-last-chapter"
+  },
+  "effects": {
+    "codeReveal": ["none", "lines"],
+    "diagram": ["none", "fade", "zoom-in"]
+  },
+  "recipes": {
+    "pr-antes-depois": { "min": 60, "max": 120 },
+    "walkthrough": { "min": 60, "max": 180 },
+    "diagrama-que-se-monta": { "min": 45, "max": 120 },
+    "linha-do-tempo": { "min": 45, "max": 90 },
+    "explainer": { "min": 60, "max": 180 },
+    "demonstracao": { "min": 30, "max": 90 },
+    "infografico": { "min": 30, "max": 60 },
+    "decupagem": { "min": 60, "max": 120 },
+    "mecanismo": { "min": 60, "max": 180 }
+  },
+  "rules": [
+    { "id": "transition-vocabulary", "guide": "transitions.md", "level": "error", "summary": "transitionIn só aceita valores do vocabulário" },
+    { "id": "fade-placement", "guide": "transitions.md", "level": "warning", "summary": "fade só na abertura, no fechamento e em início de capítulo" },
+    { "id": "no-cut-mid-code", "guide": "transitions.md", "level": "error", "summary": "a cena de código não termina enquanto um destaque ainda está sendo explicado", "minTailSeconds": 1.5 },
+    { "id": "step-inside-scene", "guide": "effects.md", "level": "error", "summary": "todo passo de destaque acontece dentro da duração da cena" },
+    { "id": "effect-vocabulary", "guide": "effects.md", "level": "error", "summary": "efeitos só do vocabulário dos guias" },
+    { "id": "code-lines-visible", "guide": "text-and-captions.md", "level": "error", "summary": "no máximo 15 linhas de código visíveis", "max": 15 },
+    { "id": "code-line-length", "guide": "text-and-captions.md", "level": "warning", "summary": "linha de código com até 80 caracteres (60 em vertical)", "max": 80, "maxVertical": 60 },
+    { "id": "support-lines", "guide": "text-and-captions.md", "level": "error", "summary": "texto de apoio por cena: até 4 itens", "max": 4 },
+    { "id": "words-per-line", "guide": "text-and-captions.md", "level": "warning", "summary": "cerca de 7 palavras por linha de apoio (erro acima de 12)", "target": 7, "max": 12 },
+    { "id": "title-length", "guide": "text-and-captions.md", "level": "warning", "summary": "título com até 8 palavras", "max": 8 },
+    { "id": "scene-duration", "guide": "pacing.md", "level": "error", "summary": "cena entre 2 e 30 segundos", "min": 2, "max": 30 },
+    { "id": "change-interval", "guide": "pacing.md", "level": "warning", "summary": "algo muda na tela a cada 3 a 6 segundos", "max": 6 },
+    { "id": "narration-fits", "guide": "pacing.md", "level": "warning", "summary": "a narração cabe na cena, com meio segundo de respiro", "wordsPerSecond": { "pt-BR": 2.6, "en-US": 2.7 }, "breathSeconds": 0.5 },
+    { "id": "total-duration", "guide": "formats.md", "level": "warning", "summary": "duração total dentro da faixa do formato" },
+    { "id": "recipe-known", "guide": "formats.md", "level": "warning", "summary": "meta.recipe é um formato de formats.md" },
+    { "id": "one-idea-per-scene", "guide": "anti-patterns.md", "level": "warning", "summary": "narração com mais de uma ideia (\"e também\") vira outra cena" },
+    { "id": "evidence-required", "guide": "anti-patterns.md", "level": "error", "summary": "toda cena factual aponta para evidência" },
+    { "id": "simulated-marked", "guide": "anti-patterns.md", "level": "error", "summary": "simulação aparece marcada e nunca serve de prova" },
+    { "id": "contrast-aa", "guide": "text-and-captions.md", "level": "error", "summary": "contraste mínimo WCAG AA (4.5:1) entre texto e fundo", "min": 4.5 },
+    { "id": "draft-reviewed", "guide": "anti-patterns.md", "level": "warning", "summary": "spec rascunho (meta.draft) precisa de revisão do agente antes de publicar" }
+  ]
+}

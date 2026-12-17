@@ -1,0 +1,129 @@
+import path from 'node:path';
+import { EavError, readJson, run, runLogged, writeJson } from './util.mjs';
+import { kitDir } from './paths.mjs';
+import { loadSpec, validateSpec } from './spec.mjs';
+import { lintDirection } from './direction.mjs';
+import { loadTheme } from './theme.mjs';
+import { compose } from './compose.mjs';
+import { hyperframesEnv, requireEngine } from './engine.mjs';
+import { offlineWrapper } from './isolate.mjs';
+import { qaVideo } from './qa.mjs';
+
+/** Carrega e valida um spec (schema + sentido + direção). */
+export function check(target, opts = {}) {
+  const kit = opts.kit ?? kitDir(opts);
+  const { spec, specFile, runDir } = loadSpec(target);
+  const validation = validateSpec(spec, { kit, runDir });
+  let direction = null;
+  if (validation.ok) {
+    let theme = null;
+    try {
+      theme = loadTheme(kit, spec.theme ?? 'default');
+    } catch (err) {
+      validation.errors.push({ code: 'theme', path: '/theme', message: err.message });
+      validation.ok = false;
+    }
+    direction = lintDirection(spec, { kit, theme });
+  }
+  return { kit, spec, specFile, runDir, validation, direction };
+}
+
+export function writeResult(runDir, result) {
+  writeJson(path.join(runDir, 'result.json'), result);
+  return result;
+}
+
+export async function composeRun(target, opts = {}) {
+  const c = check(target, opts);
+  if (!c.validation.ok) return { ...c, composed: null };
+  const engine = requireEngine(opts);
+  const composed = await compose({ spec: c.spec, runDir: c.runDir, kit: c.kit, engine });
+  return { ...c, engine, composed };
+}
+
+/** valida → compõe → renderiza (HyperFrames) → QA. Escreve result.json. */
+export async function renderRun(target, opts = {}) {
+  const started = Date.now();
+  const c = check(target, opts);
+  const runDir = c.runDir;
+  const base = { run: runDir, video: null, qaReport: null };
+  if (!c.validation.ok) {
+    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'spec inválido', errors: c.validation.errors, next: 'Corrija o video.spec.json e rode eav render de novo.' });
+  }
+  if (!c.direction.ok && !opts.force) {
+    return writeResult(runDir, {
+      ...base,
+      status: 'failed',
+      step: 'plan',
+      message: 'o spec quebra regras de direção',
+      errors: c.direction.errors,
+      warnings: c.direction.warnings,
+      next: 'Corrija o spec seguindo o guia citado em cada erro (ou use --force para renderizar mesmo assim).',
+    });
+  }
+  if (c.spec.meta.draft && opts.requireReviewed) {
+    return writeResult(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec ainda é rascunho (meta.draft)', next: 'Revise roteiro e narração e remova meta.draft.' });
+  }
+  const engine = requireEngine(opts);
+  const composed = await compose({ spec: c.spec, runDir, kit: c.kit, engine });
+  const out = path.resolve(opts.output ?? path.join(runDir, 'video.mp4'));
+  const logFile = path.join(runDir, 'logs', 'render.log');
+  writeJson(path.join(runDir, 'logs', '.keep.json'), {});
+  const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', out, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
+  if (opts.workers) args.push('-w', String(opts.workers));
+  let cmd = process.execPath;
+  let cmdArgs = args;
+  let env = hyperframesEnv(engine, { HYPERFRAMES_RENDER_LOCK: 'off' });
+  let isolated = false;
+  if (opts.offline) {
+    const wrap = offlineWrapper();
+    if (!wrap) {
+      return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: 'não consegui isolar a rede neste sistema (precisa de Linux com unshare e python3)', next: 'Rode sem --offline ou num Linux com namespaces de usuário.' });
+    }
+    const w = wrap(cmd, cmdArgs);
+    cmd = w.cmd;
+    cmdArgs = w.args;
+    env = { ...env, ...w.env };
+    isolated = true;
+  }
+  const r = await runLogged(cmd, cmdArgs, { logFile, env, cwd: runDir });
+  if (r.status !== 0) {
+    return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: `HyperFrames falhou (código ${r.status})`, errors: [r.tail.slice(-1500)], next: `Veja ${path.relative(runDir, logFile)}.` });
+  }
+  const report = qaVideo({ spec: c.spec, runDir, video: out, direction: c.direction });
+  const seconds = Math.round((Date.now() - started) / 100) / 10;
+  const result = {
+    ...base,
+    status: report.status === 'passed' ? 'done' : 'failed',
+    step: 'qa',
+    video: out,
+    qaReport: path.join(runDir, 'qa', 'qa-report.json'),
+    contactSheet: report.contactSheet ? path.join(runDir, report.contactSheet) : null,
+    captions: path.join(runDir, 'captions.srt'),
+    durationSeconds: composed.duration,
+    renderSeconds: seconds,
+    networkIsolated: isolated,
+    warnings: c.direction.warnings,
+    errors: report.checks.filter((x) => !x.ok && x.level === 'error').map((x) => `${x.id}: ${x.detail}`),
+    message: report.status === 'passed' ? 'vídeo renderizado e conferido' : 'o vídeo saiu, mas o QA reprovou',
+    next: report.status === 'passed' ? 'Abra o vídeo e a folha de contato para conferir.' : 'Veja qa/qa-report.json.',
+  };
+  writeRunManifest(runDir, c, engine, result);
+  return writeResult(runDir, result);
+}
+
+function writeRunManifest(runDir, c, engine, result) {
+  const prev = readJson(path.join(runDir, 'manifest.json')) ?? {};
+  const ff = run('ffmpeg', ['-version']).stdout.split('\n')[0] ?? null;
+  writeJson(path.join(runDir, 'manifest.json'), {
+    ...prev,
+    run: path.basename(runDir),
+    title: c.spec.meta.title,
+    renderedAt: new Date().toISOString(),
+    tools: { eav: (readJson(path.join(c.kit, 'manifest.json')) ?? {}).version ?? null, hyperframes: engine.hyperframes.version, shiki: engine.shiki.version, ffmpeg: ff, node: process.version },
+    networkIsolated: result.networkIsolated,
+    outputs: { video: path.relative(runDir, result.video), qa: 'qa/qa-report.json', contactSheet: result.contactSheet ? path.relative(runDir, result.contactSheet) : null, captions: 'captions.srt' },
+  });
+}
+
+export { EavError };

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "description": "Dependências pesadas baixadas pelo eav setup. Pacotes npm têm versão e integridade fixadas em engine/package-lock.json; o setup recusa um lock diferente do sha256 abaixo.",
+  "profiles": {
+    "minimal": ["engine", "chrome"],
+    "full": ["engine", "chrome"]
+  },
+  "items": {
+    "engine": {
+      "kind": "npm-lock",
+      "path": "engine/package-lock.json",
+      "sha256": "331f37552a5090368ce1480c5fa7037cb398d1d9d8147b6ac076ded908f60c16",
+      "packages": {
+        "hyperframes": { "version": "0.10.46", "license": "Apache-2.0" },
+        "shiki": { "version": "4.6.1", "license": "MIT" },
+        "@mermaid-js/mermaid-cli": { "version": "12.2.0", "license": "MIT", "note": "só na sessão de planejamento (eav diagram); o Chromium do puppeteer não é baixado" },
+        "@fontsource/inter": { "version": "5.3.2", "license": "OFL-1.1" },
+        "@fontsource/jetbrains-mono": { "version": "5.3.1", "license": "OFL-1.1" }
+      }
+    },
+    "chrome": {
+      "kind": "hyperframes-browser",
+      "version": "158.0.8127.107",
+      "product": "chrome-headless-shell",
+      "source": "Chrome for Testing (Google), baixado por hyperframes browser ensure",
+      "license": "BSD-3-Clause e outras (Chromium)",
+      "cacheDir": "cache/hyperframes"
+    }
+  },
+  "later": {
+    "kokoro": { "phase": 5, "note": "kokoro-onnx + modelo v1.0, pt-BR e en-US" },
+    "whisper": { "phase": 4, "note": "faster-whisper, whisper.cpp ou sherpa-onnx, com URL alternativa fora do Hugging Face" }
+  }
+}

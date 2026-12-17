@@ -1,0 +1,4 @@
+{
+  "rule": "no-cut-mid-code",
+  "guide": "direction/transitions.md"
+}

@@ -1,0 +1,36 @@
+{
+  "name": "everything-as-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Skills e ferramentas para uma LLM explicar qualquer coisa e entregar um vídeo MP4 renderizado localmente.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "eav": "cli/bin/eav.mjs"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "eav": "node cli/bin/eav.mjs",
+    "build": "node scripts/build.mjs",
+    "pack:release": "node scripts/pack-release.mjs",
+    "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
+    "test:installer": "node --test test/install.test.mjs",
+    "test:render": "node --test test/render.e2e.test.mjs",
+    "demo": "node scripts/make-demo.mjs",
+    "test:fast": "EAV_SKIP_E2E=1 node --test --test-concurrency=1 \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "esbuild": "0.28.2",
+    "hyperframes": "0.10.46",
+    "shiki": "4.6.1"
+  }
+}

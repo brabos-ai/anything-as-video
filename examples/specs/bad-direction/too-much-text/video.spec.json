@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Tour das cenas do everything-as-video",
+    "language": "pt-BR",
+    "recipe": "demonstracao",
+    "recipeReason": "Exemplo que usa cada tipo de cena uma vez.",
+    "sources": [
+      {
+        "kind": "exemplo",
+        "ref": "examples/specs/valid/tour",
+        "note": "spec escrito à mão para testes"
+      }
+    ]
+  },
+  "format": {
+    "preset": "landscape",
+    "fps": 30
+  },
+  "theme": "default",
+  "voice": null,
+  "assets": [
+    {
+      "id": "pipeline",
+      "path": "assets/pipeline.svg",
+      "provenance": "generated",
+      "note": "diagrama de exemplo desenhado à mão"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-schema",
+      "type": "code",
+      "claim": "O spec tem schemaVersion, meta, format, assets, evidence e scenes.",
+      "ref": {
+        "path": "kit/.eav/schemas/video.spec.schema.json"
+      }
+    },
+    {
+      "id": "ev-code",
+      "type": "code",
+      "claim": "O exemplo valida o e-mail antes de criar a conta.",
+      "ref": {
+        "path": "src/signup.js",
+        "lines": "3-9",
+        "label": "src/signup.js:3-9"
+      }
+    },
+    {
+      "id": "ev-flow",
+      "type": "inference",
+      "claim": "O fluxo vai da entrada ao vídeo passando pelo spec.",
+      "ref": {
+        "material": "pipeline"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "abertura",
+      "type": "TitleScene",
+      "duration": 6,
+      "transitionIn": "fade",
+      "narration": "Este vídeo mostra cada tipo de cena que o eav sabe montar.",
+      "props": {
+        "kicker": "everything-as-video",
+        "title": "Tour das cenas",
+        "subtitle": "Um exemplo de cada, gerado a partir de um JSON"
+      }
+    },
+    {
+      "id": "lista",
+      "type": "BulletScene",
+      "duration": 7,
+      "narration": "O spec descreve o vídeo inteiro. Ele traz as cenas, as provas e os arquivos locais.",
+      "evidenceIds": [
+        "ev-schema"
+      ],
+      "props": {
+        "title": "O que o spec guarda",
+        "bullets": [
+          "Primeiro ponto curto",
+          "Segundo ponto curto",
+          "Terceiro ponto curto",
+          "Quarto ponto curto",
+          "Quinto ponto que já passa do limite",
+          "Sexto ponto"
+        ]
+      }
+    },
+    {
+      "id": "codigo",
+      "type": "CodeDiffScene",
+      "duration": 10,
+      "narration": "No código, os passos de destaque apontam as linhas citadas. Primeiro a validação, depois a normalização do e-mail.",
+      "evidenceIds": [
+        "ev-code"
+      ],
+      "props": {
+        "title": "Diff com destaque",
+        "file": "src/signup.js",
+        "startLine": 3,
+        "lines": [
+          {
+            "type": "ctx",
+            "text": "export async function signup(input, db) {"
+          },
+          {
+            "type": "del",
+            "text": "  const email = input.email;"
+          },
+          {
+            "type": "add",
+            "text": "  if (!isValidEmail(input.email)) {"
+          },
+          {
+            "type": "add",
+            "text": "    throw new HttpError(422, 'invalid email');"
+          },
+          {
+            "type": "add",
+            "text": "  }"
+          },
+          {
+            "type": "add",
+            "text": "  const email = input.email.trim().toLowerCase();"
+          },
+          {
+            "type": "ctx",
+            "text": "  return db.users.insert({ email });"
+          },
+          {
+            "type": "ctx",
+            "text": "}"
+          }
+        ],
+        "steps": [
+          {
+            "at": 1.5,
+            "lines": [
+              3,
+              4,
+              5
+            ],
+            "note": "Recusa e-mail inválido com 422"
+          },
+          {
+            "at": 5,
+            "lines": [
+              6
+            ],
+            "note": "Normaliza antes de salvar"
+          }
+        ]
+      }
+    },
+    {
+      "id": "diagrama",
+      "type": "DiagramScene",
+      "duration": 6,
+      "narration": "Um diagrama vira asset local e entra com um efeito simples.",
+      "evidenceIds": [
+        "ev-flow"
+      ],
+      "props": {
+        "title": "Diagrama como asset",
+        "asset": "pipeline",
+        "effect": "zoom-in",
+        "caption": "SVG gerado na sessão de planejamento"
+      }
+    },
+    {
+      "id": "fluxo",
+      "type": "DataFlowScene",
+      "duration": 7,
+      "transitionIn": "push-left",
+      "narration": "O fluxo de dados aparece nó por nó, no ritmo da fala.",
+      "evidenceIds": [
+        "ev-flow"
+      ],
+      "props": {
+        "title": "Do pedido ao MP4",
+        "nodes": [
+          {
+            "id": "in",
+            "label": "Entrada",
+            "sub": "PR, log, ideia"
+          },
+          {
+            "id": "plan",
+            "label": "Plano",
+            "sub": "analysis.json",
+            "tone": "accent"
+          },
+          {
+            "id": "spec",
+            "label": "Spec",
+            "sub": "video.spec.json",
+            "tone": "accent"
+          },
+          {
+            "id": "mp4",
+            "label": "Vídeo",
+            "sub": "video.mp4",
+            "tone": "good"
+          }
+        ],
+        "edges": [
+          {
+            "from": "in",
+            "to": "plan",
+            "label": "analisa"
+          },
+          {
+            "from": "plan",
+            "to": "spec",
+            "label": "roteiro"
+          },
+          {
+            "from": "spec",
+            "to": "mp4",
+            "label": "render"
+          }
+        ]
+      }
+    },
+    {
+      "id": "antes-depois",
+      "type": "BeforeAfterScene",
+      "duration": 7,
+      "narration": "Antes, o vídeo era montado à mão. Depois, sai de um JSON revisável.",
+      "evidenceIds": [
+        "ev-schema"
+      ],
+      "props": {
+        "title": "Antes e depois",
+        "before": {
+          "label": "Antes",
+          "points": [
+            "Edição manual",
+            "Sem prova das afirmações"
+          ]
+        },
+        "after": {
+          "label": "Depois",
+          "points": [
+            "Spec versionável",
+            "Cada cena com evidência"
+          ]
+        },
+        "afterAt": 3
+      }
+    },
+    {
+      "id": "fim",
+      "type": "ResultScene",
+      "duration": 6,
+      "transitionIn": "fade",
+      "narration": "Resultado: um MP4 conferido, com legendas e folha de contato.",
+      "evidenceIds": [
+        "ev-schema"
+      ],
+      "props": {
+        "title": "Resultado",
+        "points": [
+          "MP4 H.264 conferido",
+          "Legendas em SRT",
+          "Folha de contato"
+        ],
+        "footer": "eav render <pasta-do-run>"
+      }
+    }
+  ]
+}

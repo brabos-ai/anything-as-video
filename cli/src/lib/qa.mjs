@@ -1,0 +1,114 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { exists, run, writeJson } from './util.mjs';
+import { PRESETS, totalDuration } from './spec.mjs';
+import { findSecrets } from './secrets.mjs';
+
+export function probe(file) {
+  const r = run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
+  if (r.missing) return { error: 'ffprobe não encontrado' };
+  if (r.status !== 0) return { error: r.stderr.trim() || 'ffprobe falhou' };
+  return JSON.parse(r.stdout);
+}
+
+export function decodeCheck(file) {
+  const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-f', 'null', '-']);
+  return { ok: r.status === 0 && !r.stderr.trim(), errors: r.stderr.trim().split('\n').filter(Boolean).slice(0, 10) };
+}
+
+function frameStats(png) {
+  const r = run('ffmpeg', ['-v', 'info', '-nostdin', '-i', png, '-vf', 'signalstats,metadata=print', '-f', 'null', '-']);
+  const get = (k) => Number((r.stderr.match(new RegExp(`lavfi\\.signalstats\\.${k}=([\\d.]+)`)) ?? [])[1]);
+  return { ymin: get('YMIN'), ymax: get('YMAX'), yavg: get('YAVG') };
+}
+
+/** Extrai um quadro do meio de cada cena e monta a folha de contato. */
+export function framesAndSheet(video, spec, runDir) {
+  const dir = path.join(runDir, 'qa', 'frames');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const frames = [];
+  let t = 0;
+  spec.scenes.forEach((s, i) => {
+    // Perto do fim da cena, quando tudo já entrou
+    const at = t + Math.max(0.5, s.duration * 0.8);
+    const file = path.join(dir, `scene-${String(i + 1).padStart(2, '0')}.png`);
+    const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', file]);
+    const st = r.status === 0 && exists(file) ? frameStats(file) : null;
+    frames.push({ scene: s.id, at: Math.round(at * 100) / 100, file: path.relative(runDir, file), ...(st ?? {}), blank: !st || st.ymax - st.ymin < 12 });
+    t += s.duration;
+  });
+  const n = frames.length;
+  const cols = Math.min(4, n);
+  const rows = Math.ceil(n / cols);
+  const sheet = path.join(runDir, 'qa', 'contact-sheet.png');
+  const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-start_number', '1', '-i', path.join(dir, 'scene-%02d.png'), '-vf', `tile=${cols}x${rows}:padding=8:margin=8:color=0x05070f`, '-frames:v', '1', sheet]);
+  return { frames, sheet: r.status === 0 && exists(sheet) ? path.relative(runDir, sheet) : null, sheetError: r.status === 0 ? null : r.stderr.trim() };
+}
+
+/** Procura segredo em tudo que vira tela, legenda ou log. */
+export function scanSecrets(runDir) {
+  const files = ['video.spec.json', 'composition/index.html', 'captions.srt', 'logs/render.log', 'analysis.json', 'plan.md'];
+  const hits = [];
+  for (const f of files) {
+    const p = path.join(runDir, f);
+    if (!exists(p)) continue;
+    for (const h of findSecrets(fs.readFileSync(p, 'utf8'))) hits.push({ file: f, ...h });
+  }
+  return hits;
+}
+
+/**
+ * QA completo do vídeo: arquivo, decodificação, quadros e segredos.
+ * O lint de direção entra junto (resultado já calculado pelo chamador).
+ */
+export function qaVideo({ spec, runDir, video, direction }) {
+  const checks = [];
+  const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
+  const expected = PRESETS[spec.format.preset];
+  const want = totalDuration(spec);
+  let info = null;
+  if (!exists(video)) add('file-exists', false, `não existe: ${video}`);
+  else {
+    add('file-exists', true, `${(fs.statSync(video).size / 1e6).toFixed(2)} MB`);
+    info = probe(video);
+    if (info.error) add('ffprobe', false, info.error);
+    else {
+      const v = info.streams.find((s) => s.codec_type === 'video');
+      const a = info.streams.find((s) => s.codec_type === 'audio');
+      const dur = Number(info.format.duration);
+      add('codec', v?.codec_name === 'h264', `vídeo ${v?.codec_name ?? 'ausente'} (esperado h264)`);
+      add('pixel-format', v?.pix_fmt === 'yuv420p', `${v?.pix_fmt} (esperado yuv420p)`);
+      add('dimensions', v?.width === expected.width && v?.height === expected.height, `${v?.width}x${v?.height} (esperado ${expected.width}x${expected.height})`);
+      add('duration', Math.abs(dur - want) <= 0.5, `${dur.toFixed(2)}s (spec ${want}s)`);
+      if (a) add('audio', a.codec_name === 'aac', `áudio ${a.codec_name}`);
+      else add('audio', true, spec.voice ? 'sem áudio: a voz entra na fase 5' : 'sem áudio (spec sem voz)', 'info');
+      const dec = decodeCheck(video);
+      add('decode', dec.ok, dec.ok ? 'decodifica do início ao fim sem erro' : dec.errors.join(' | '));
+    }
+  }
+  let frames = null;
+  if (info && !info.error) {
+    frames = framesAndSheet(video, spec, runDir);
+    const blank = frames.frames.filter((f) => f.blank);
+    add('frames-not-blank', blank.length === 0, blank.length ? `quadro vazio nas cenas: ${blank.map((f) => f.scene).join(', ')}` : `${frames.frames.length} quadros conferidos`);
+    add('contact-sheet', Boolean(frames.sheet), frames.sheet ?? frames.sheetError, 'warning');
+  }
+  const secrets = scanSecrets(runDir);
+  add('secrets', secrets.length === 0, secrets.length ? `possível segredo em: ${[...new Set(secrets.map((s) => `${s.file} (${s.pattern})`))].join(', ')}` : 'nenhum padrão de segredo');
+  if (direction) add('direction', direction.ok, direction.ok ? `${direction.warnings.length} avisos de direção` : `${direction.errors.length} erros de direção`);
+  const ok = checks.every((c) => c.ok || c.level !== 'error');
+  const report = {
+    status: ok ? 'passed' : 'failed',
+    video: exists(video) ? path.relative(runDir, video) : null,
+    checks,
+    direction: direction ?? null,
+    frames: frames?.frames ?? [],
+    contactSheet: frames?.sheet ?? null,
+    secrets,
+    probe: info && !info.error ? { duration: Number(info.format.duration), size: Number(info.format.size), streams: info.streams.map((s) => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height, pix_fmt: s.pix_fmt, fps: s.avg_frame_rate })) } : null,
+    at: new Date().toISOString(),
+  };
+  writeJson(path.join(runDir, 'qa', 'qa-report.json'), report);
+  return report;
+}

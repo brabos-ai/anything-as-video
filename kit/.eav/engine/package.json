@@ -1,0 +1,13 @@
+{
+  "name": "eav-engine",
+  "private": true,
+  "description": "Dependências de render do everything-as-video. Instaladas pelo eav setup com npm ci (versões fixadas no package-lock.json).",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "hyperframes": "0.10.46",
+    "shiki": "4.6.1"
+  }
+}
