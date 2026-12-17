@@ -4,6 +4,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { EavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
+import { checkVoice } from './voice.mjs';
 
 export const PRESETS = {
   landscape: { width: 1920, height: 1080 },
@@ -155,13 +156,9 @@ export function validateSpec(spec, { kit, runDir }) {
       }
     }
   }
-  if (spec.voice?.voice) {
-    const prefix = spec.voice.voice.split('_')[0];
-    const voiceLang = prefix.startsWith('p') ? 'pt-BR' : prefix.startsWith('a') || prefix.startsWith('b') ? 'en-US' : null;
-    if (voiceLang !== spec.meta.language) {
-      errors.push({ code: 'voice-language', path: '/voice/voice', message: `a voz ${spec.voice.voice} não é de ${spec.meta.language} (pt-BR usa pf_/pm_, en-US usa af_/am_)` });
-    }
-  }
+  const voice = checkVoice(spec, kit);
+  errors.push(...voice.errors);
+  warnings.push(...voice.warnings);
   return { ok: errors.length === 0, errors, warnings };
 }
 

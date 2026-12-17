@@ -41,12 +41,17 @@
         "hosts": ["huggingface.co", "*.hf.co"]
       }
     ],
+    "voicesNote": "As vozes que o setup confere no arquivo de vozes. Qual usar em cada idioma está em voice/catalog.json.",
     "voices": {
-      "pf_dora": { "language": "pt-BR" },
       "pm_alex": { "language": "pt-BR" },
+      "pf_dora": { "language": "pt-BR" },
       "pm_santa": { "language": "pt-BR" },
       "af_heart": { "language": "en-US" },
-      "am_michael": { "language": "en-US" }
+      "am_michael": { "language": "en-US" },
+      "am_fenrir": { "language": "en-US" },
+      "af_bella": { "language": "en-US" },
+      "am_puck": { "language": "en-US" },
+      "am_santa": { "language": "en-US" }
     }
   },
   "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co (alternativa)", "*.hf.co (alternativa)"]

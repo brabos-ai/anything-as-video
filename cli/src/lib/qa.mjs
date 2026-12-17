@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, run, writeJson } from './util.mjs';
+import { exists, readJson, run, writeJson } from './util.mjs';
 import { PRESETS, totalDuration } from './spec.mjs';
 import { findSecrets } from './secrets.mjs';
+import { defaultVoice, voiceInfo } from './voice.mjs';
 
 export function probe(file) {
   const r = run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
@@ -76,10 +77,25 @@ export function scanSecrets(runDir) {
 }
 
 /**
+ * A voz que falou o vídeo é do idioma do vídeo? Lê a voz do render (ou de audio/timeline.json
+ * num "eav qa" depois) e compara com meta.language pelo catálogo do kit.
+ */
+function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
+  const timeline = voice ? null : readJson(path.join(runDir, 'audio', 'timeline.json'));
+  const id = voice?.voice ?? timeline?.voice ?? spec.voice.voice ?? defaultVoice(kit, spec.meta.language);
+  const info = voiceInfo(kit, id);
+  if (!info) return add('voice-language', false, `a voz ${id} não está no catálogo de vozes; não dá para saber se fala ${spec.meta.language}`);
+  add('voice-language', info.language === spec.meta.language, info.language === spec.meta.language ? `voz ${id} (${info.gender}) é de ${info.language}, como o vídeo` : `a voz ${id} é de ${info.language} e o vídeo é ${spec.meta.language}: a fala sai com sotaque errado`);
+  if (info.use === 'evitar') add('voice-choice', false, `a voz ${id} é para evitar: ${info.why}`, 'warning');
+  const g2p = voice?.g2p ?? timeline?.g2p;
+  if (g2p && g2p !== info.g2p) add('voice-g2p', false, `fonemas feitos com "${g2p}"; o catálogo pede "${info.g2p}"`, 'warning');
+}
+
+/**
  * QA completo do vídeo: arquivo, decodificação, quadros e segredos.
  * O lint de direção entra junto (resultado já calculado pelo chamador).
  */
-export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [] }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
   const expected = PRESETS[spec.format.preset];
@@ -108,6 +124,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
         if (voice?.stub) add('voice-engine', false, 'narração feita com a voz de teste (EAV_VOICE_STUB), não use este vídeo', 'warning');
       } else if (a) add('audio', a.codec_name === 'aac', `áudio ${a.codec_name}`);
       else add('audio', true, spec.voice ? 'sem áudio: render pedido sem voz (--no-voice)' : 'sem áudio (spec sem voz)', 'info');
+      if (spec.voice && a && kit) voiceLanguageCheck({ spec, runDir, voice, kit, add });
       const dec = decodeCheck(video);
       add('decode', dec.ok, dec.ok ? 'decodifica do início ao fim sem erro' : dec.errors.join(' | '));
     }

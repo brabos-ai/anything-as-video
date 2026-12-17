@@ -28,7 +28,8 @@ Schema: `schemas/video.spec.schema.json`. Pontos que mais reprovam:
 - **Diagramas:** escreva Mermaid num `.mmd` e gere o SVG com `eav diagram arquivo.mmd --run <run> --id nome`; adicione o asset que o comando imprime.
 - **Assets:** caminho relativo ao run, sem URL; `provenance` sempre preenchida; simulação com `"simulated": true`.
 - **Idioma:** `meta.language` é `pt-BR` ou `en-US`.
-- **Voz:** para vídeo narrado, use `"voice": {"engine": "kokoro", "voice": "pf_dora"}` (pt-BR: `pf_dora`, `pm_alex`, `pm_santa`; en-US: `af_heart`, `am_michael`). A `narration` de cada cena vira fala e legenda, e a cena cresce se a fala for mais longa. Precisa de `eav setup --voice` uma vez.
+- **Voz:** para vídeo narrado, escolha a voz pelo idioma do vídeo em `.eav/voice/catalog.json` (regras em `.eav/voice/VOZES.md`): pt-BR usa `pm_alex` (padrão) ou `pf_dora` (feminina); en-US usa `af_heart` (padrão) ou `am_michael` (masculina). Nunca uma voz de outro idioma, nem `pm_santa`/`am_santa`. Exemplo: `"voice": {"engine": "kokoro", "voice": "pm_alex"}`. A `narration` de cada cena vira fala e legenda, e a cena cresce se a fala for mais longa. Precisa de `eav setup --voice` uma vez.
+- **Pronúncia:** em pt-BR, todo termo em inglês, marca ou sigla da narração precisa soar como um brasileiro fala. O kit já cobre os termos comuns (`.eav/voice/lexicon.json`); para os outros, acrescente em `voice.lexicon` a grafia brasileira com a sílaba forte acentuada (`{"match": "Kubernetes", "say": "cubernétis", "ignoreCase": true}`). O `eav spec validate` lista em `voice-foreign-word` o que ainda falta. A legenda continua com a grafia original.
 
 ## 4. Confira antes do render
 

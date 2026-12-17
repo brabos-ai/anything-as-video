@@ -40,6 +40,7 @@ Depois de instalar:
 ```sh
 eav setup     # baixa e fixa as dependências de render (uma vez, com rede)
 eav setup --voice   # opcional: narração com Kokoro (Python 3.12 ou 3.13, baixa o modelo do release do kokoro-onnx no GitHub; Hugging Face como alternativa)
+                    # vozes por idioma e pronúncia: kit/.eav/voice/VOZES.md
 eav setup --transcribe  # opcional: transcrição local de vídeo e áudio (sherpa-onnx + Whisper small, baixado do GitHub)
 eav doctor    # confere Node, FFmpeg, Chromium, fontes, instalação e .gitignore
 ```

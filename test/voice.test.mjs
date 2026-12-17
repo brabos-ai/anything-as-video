@@ -112,16 +112,17 @@ test('render com voz: MP4 com AAC, legendas na fala e QA aprovado', { skip, time
   const qa = JSON.parse(fs.readFileSync(res.qaReport, 'utf8'));
   assert.equal(qa.status, 'passed');
   assert.ok(qa.checks.find((c) => c.id === 'voice-engine' && !c.ok), 'QA avisa que a voz é de teste');
+  assert.ok(qa.checks.find((c) => c.id === 'voice-language' && c.ok), 'QA confere que a voz é do idioma do vídeo');
   const srt = fs.readFileSync(path.join(run, 'captions.srt'), 'utf8');
   const tl = JSON.parse(fs.readFileSync(path.join(run, 'audio', 'timeline.json'), 'utf8'));
   assert.match(srt, new RegExp(`00:00:00,${String(Math.round(tl.scenes[0].cues[0].start * 1000)).padStart(3, '0')} -->`));
 });
 
-test('léxico: siglas que o espeak lê como algarismo romano viram letras, só no áudio', () => {
+test('léxico: siglas que o espeak lê errado viram letras, só no áudio', () => {
   const lex = loadLexicon(KIT, 'pt-br');
   assert.equal(spokenText('O CI verde e o QA confere o JSON.', lex), 'O cê i verde e o quê a confere o djêison.');
   assert.equal(spokenText('Um comando, o eav, e a CLI.', lex), 'Um comando, o é a vê, e a cê éle i.');
-  assert.equal(spokenText('Este PR tira o everything-as-video do papel.', lex), 'Este PR tira o évritin éz vídeo do papel.');
+  assert.equal(spokenText('Este PR tira o everything-as-video do papel.', lex), 'Este pê érre tira o évritin éz vídeo do papel.');
   // palavra inteira: nada muda dentro de outra palavra
   assert.equal(spokenText('CIDADE, eavx, x-eav e CLI-tool.', lex), 'CIDADE, eavx, x-eav e CLI-tool.');
   assert.deepEqual(loadLexicon(KIT, 'xx-yy'), []);

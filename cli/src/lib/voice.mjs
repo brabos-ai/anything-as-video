@@ -233,18 +233,95 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   return { dir, steps, state };
 }
 
-/** Léxico de pronúncia do kit (voice/lexicon.json) para um idioma: lista de [regex, fala]. */
-export function loadLexicon(kit, lang) {
+/** Catálogo de vozes por idioma do vídeo (voice/catalog.json). */
+export function voiceCatalog(kit) {
+  const cat = readJson(path.join(kit, 'voice', 'catalog.json'));
+  if (!cat) throw new EavError('voice/catalog.json não está no kit.', { hint: 'Rode "eav validate --repair".' });
+  return cat;
+}
+
+/** Idioma do vídeo (pt-BR, en-US) e uso de uma voz segundo o catálogo, ou null se a voz não está nele. */
+export function voiceInfo(kit, voiceId) {
+  for (const [language, entry] of Object.entries(voiceCatalog(kit).languages)) {
+    const v = entry.voices.find((x) => x.id === voiceId);
+    if (v) return { ...v, language, kokoroLang: entry.kokoroLang, g2p: entry.g2p ?? 'misaki', lexicon: entry.lexicon };
+  }
+  return null;
+}
+
+/** Voz padrão do idioma do vídeo. */
+export function defaultVoice(kit, language) {
+  return voiceCatalog(kit).languages[language]?.default ?? null;
+}
+
+/**
+ * Confere a voz do spec contra o idioma do vídeo: voz de outro idioma é erro, voz de
+ * personagem é aviso, e palavras estrangeiras sem pronúncia no léxico viram aviso.
+ */
+export function checkVoice(spec, kit) {
+  const errors = [];
+  const warnings = [];
+  if (!spec.voice) return { errors, warnings };
+  const language = spec.meta.language;
+  const entry = voiceCatalog(kit).languages[language];
+  if (!entry) {
+    errors.push({ code: 'voice-language', path: '/meta/language', message: `o catálogo de vozes não tem ${language}` });
+    return { errors, warnings };
+  }
+  const id = spec.voice.voice ?? entry.default;
+  const info = voiceInfo(kit, id);
+  const options = entry.voices.filter((v) => v.use !== 'evitar').map((v) => v.id).join(', ');
+  if (!info) errors.push({ code: 'voice-unknown', path: '/voice/voice', message: `a voz ${id} não está no catálogo (voice/catalog.json); para ${language} use ${options}` });
+  else if (info.language !== language) errors.push({ code: 'voice-language', path: '/voice/voice', message: `a voz ${id} é de ${info.language} e o vídeo é ${language}; use ${options}` });
+  else if (info.use === 'evitar') warnings.push({ code: 'voice-avoid', path: '/voice/voice', message: `a voz ${id} é para evitar (${info.why}); prefira ${entry.default}` });
+  const lexicon = loadLexicon(kit, entry.lexicon, spec.voice.lexicon ?? []);
+  if (entry.lexicon === 'pt-br') {
+    for (const [i, s] of spec.scenes.entries()) {
+      const words = foreignWords(s.narration ?? '', lexicon);
+      if (words.length) warnings.push({ code: 'voice-foreign-word', path: `/scenes/${i}/narration`, message: `a voz em pt-BR pode ler errado: ${words.join(', ')}. Escreva como um brasileiro fala em voice.lexicon (ex.: {"match": "${words[0]}", "say": "..."})` });
+    }
+  }
+  return { errors, warnings };
+}
+
+/**
+ * Léxico de pronúncia para um idioma do Kokoro (pt-br, en-us): o do kit (voice/lexicon.json)
+ * mais as entradas do vídeo (voice.lexicon do spec), que valem por cima das do kit.
+ * Devolve [regex, fala], das expressões mais longas para as mais curtas.
+ */
+export function loadLexicon(kit, lang, extra = []) {
   const lex = readJson(path.join(kit, 'voice', 'lexicon.json'));
-  return (lex?.[lang] ?? []).map((e) => {
-    const word = e.match.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return [new RegExp(`(?<![\\p{L}\\p{N}_-])${word}(?![\\p{L}\\p{N}_-])`, e.ignoreCase ? 'giu' : 'gu'), e.say];
-  });
+  const byMatch = new Map();
+  for (const e of [...(lex?.[lang] ?? []), ...extra]) byMatch.set(e.match.toLowerCase(), e);
+  return [...byMatch.values()]
+    .sort((a, b) => b.match.length - a.match.length)
+    .map((e) => {
+      const word = e.match.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return [new RegExp(`(?<![\\p{L}\\p{N}_-])${word}(?![\\p{L}\\p{N}_-])`, e.ignoreCase ? 'giu' : 'gu'), e.say];
+    });
 }
 
 /** Texto que vai para a voz: o da legenda com as trocas do léxico aplicadas. */
 export function spokenText(text, lexicon) {
   return lexicon.reduce((t, [re, say]) => t.replace(re, say), text);
+}
+
+/**
+ * Palavras com cara de inglês (ou sigla) numa narração em pt-BR que o léxico não cobre.
+ * Heurística: letras k, w ou y; grupos como th, sh, ck, oo, ee; ou final em consoante que
+ * palavra portuguesa não tem; ou sigla em maiúsculas. Só gera aviso.
+ */
+export function foreignWords(text, lexicon) {
+  const rest = lexicon.reduce((t, [re]) => t.replace(re, ' '), text);
+  const found = new Set();
+  for (const w of rest.match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []) {
+    if (/\d/.test(w)) continue;
+    const lower = w.toLowerCase();
+    const acronym = /^[A-Z]{2,}s?$/.test(w);
+    const english = /[kwy]|th|sh|ck|oo|ee|ght|[^aeiouáéíóúâêôãõàçlmnrsxz\-']$/u.test(lower);
+    if (acronym || english) found.add(w);
+  }
+  return [...found];
 }
 
 export function voiceLanguage(voice) {
@@ -313,21 +390,26 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   if (!status.ready) {
     throw new EavError(`a voz não está instalada (${status.detail}).`, { code: 'voice-missing', hint: 'Rode "eav setup --voice" uma vez, com rede.' });
   }
-  const voice = spec.voice.voice ?? (spec.meta.language === 'pt-BR' ? 'pf_dora' : 'af_heart');
-  const lang = voiceLanguage(voice);
-  if (!lang) throw new EavError(`voz desconhecida: ${voice}`);
-  if (!status.stub && !status.state.voices.includes(voice)) throw new EavError(`a voz ${voice} não foi baixada (tenho ${status.state.voices.join(', ')}).`);
+  const voice = spec.voice.voice ?? defaultVoice(kit, spec.meta.language);
+  const info = voiceInfo(kit, voice);
+  if (!info) throw new EavError(`a voz ${voice} não está no catálogo de vozes (voice/catalog.json).`);
+  if (info.language !== spec.meta.language) {
+    throw new EavError(`a voz ${voice} é de ${info.language} e o vídeo é ${spec.meta.language}.`, { code: 'voice-language', hint: `Use ${defaultVoice(kit, spec.meta.language)} ou outra voz de ${spec.meta.language} do catálogo.` });
+  }
+  const lang = info.kokoroLang;
+  const g2p = info.g2p;
+  if (!status.stub && !status.state.voices.includes(voice)) throw new EavError(`a voz ${voice} não foi baixada (tenho ${status.state.voices.join(', ')}).`, { hint: 'Rode "eav setup --voice" de novo para baixar as vozes do catálogo.' });
   const speed = spec.voice.speed ?? 1;
   const audioDir = path.join(runDir, 'audio');
   fs.mkdirSync(audioDir, { recursive: true });
   const engineId = status.stub ? 'stub' : `${status.state.model.repo}@${status.state.model.revision}`;
-  const lexicon = loadLexicon(kit, lang);
+  const lexicon = loadLexicon(kit, info.lexicon, spec.voice.lexicon ?? []);
   const plan = [];
   const todo = [];
   for (const scene of spec.scenes) {
     const parts = narrationSentences(scene.narration).map((sentence, i) => {
       const say = spokenText(sentence.text, lexicon);
-      const key = sha256Text(JSON.stringify([engineId, voice, speed, say])).slice(0, 16);
+      const key = sha256Text(JSON.stringify([engineId, g2p, voice, speed, say])).slice(0, 16);
       const out = path.join(audioDir, `${scene.id}-${i + 1}-${key}.wav`);
       if (!exists(out)) todo.push({ id: `${scene.id}-${i + 1}`, text: say, out });
       return { ...sentence, out };
@@ -338,7 +420,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     if (status.stub) stubSynth(todo);
     else {
       const job = path.join(audioDir, 'job.json');
-      writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, items: todo });
+      writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, g2p, items: todo });
       let cmd = status.python;
       let args = ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'synth', job];
       let env = { ...process.env, PYTHONNOUSERSITE: '1', HF_HUB_OFFLINE: '1' };
@@ -391,8 +473,8 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     clock += s.duration;
   }
   const fitted = { ...spec, scenes };
-  writeJson(path.join(audioDir, 'timeline.json'), { engine: engineId, voice, lang, speed, scenes: timeline });
-  return { spec: fitted, timeline, voice, engine: engineId, stub: Boolean(status.stub) };
+  writeJson(path.join(audioDir, 'timeline.json'), { engine: engineId, voice, language: info.language, lang, g2p, speed, scenes: timeline });
+  return { spec: fitted, timeline, voice, language: info.language, use: info.use, g2p, engine: engineId, stub: Boolean(status.stub) };
 }
 
 /** Junta as falas numa trilha só, com cada bloco no seu instante. */
