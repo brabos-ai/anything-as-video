@@ -12,3 +12,11 @@ As regras destes guias foram escritas por nós, com nossas palavras, a partir do
 | Etapas com aprovação e QC com números | Anything2Explainer | PolyForm Noncommercial (nada copiado) |
 
 Antes de copiar qualquer trecho de uma referência, confira de novo a licença na versão fixada e registre autoria aqui e em `THIRD_PARTY_NOTICES.md`.
+
+## Mídia do usuário: origem e direitos
+
+Todo vídeo, imagem ou áudio que o usuário dá como insumo entra no spec com `source`: de onde veio (`file` ou `url`), o sha256 do arquivo recebido, quando e com que ferramenta. Link só é baixado com `eav ingest --rights-confirmed`, depois de o usuário dizer que pode usar aquele conteúdo, e pelo `yt-dlp` que ele mesmo instalou; a URL fica guardada sem parâmetros de rastreio. O vídeo final cita só trechos curtos, com a marca de tempo da origem na tela.
+
+| id | Nível | O que o `eav qa` mede |
+|---|---|---|
+| `media-provenance` | erro | mídia `user` ou `downloaded` sem `source.sha256`; `downloaded` sem URL ou sem direitos confirmados; mídia `generated` citada numa `MediaClipScene` |

@@ -133,7 +133,8 @@ test('eav ingest: vídeo local vira asset com origem, transcrição, planos e fo
   assert.equal(m.shots.length, 2, JSON.stringify(m.shots));
   assert.ok(Math.abs(m.shots[1].start - 4) < 0.2);
   assert.ok(fs.existsSync(path.join(run, m.contactSheet)));
-  assert.equal(m.keyframes.length, 2);
+  assert.ok(m.keyframes.length >= 2 && m.keyframes.length <= 8, JSON.stringify(m.keyframes));
+  assert.ok(m.keyframes.some((k) => k.start === 0) && m.keyframes.some((k) => k.start > 3), 'um quadro de cada plano');
   assert.equal(m.transcript.engine, 'stub');
   assert.ok(fs.existsSync(path.join(run, m.transcript.srt)));
   const probe = JSON.parse(sh('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,pix_fmt', '-of', 'json', path.join(run, m.asset.path)]).stdout);

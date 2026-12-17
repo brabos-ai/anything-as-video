@@ -172,16 +172,25 @@ function srt(segments) {
   return segments.map((s, i) => `${i + 1}\n${t(s.start)} --> ${t(s.end)}\n${s.text}\n`).join('\n');
 }
 
-/** Quadros-chave (meio de cada plano) e a folha de contato com todos eles. */
+/** Quadros-chave (meio de cada plano, mais quadros espaçados quando há poucos planos) e a folha de contato. */
 function keyframes(video, shots, dir, runDir) {
   const frames = [];
   const fdir = path.join(dir, 'quadros');
   fs.rmSync(fdir, { recursive: true, force: true });
+  const rel = (f) => path.relative(runDir, f).split(path.sep).join('/');
   const step = Math.max(1, Math.ceil(shots.length / MAX_SHOTS));
-  shots.filter((_, i) => i % step === 0).forEach((sh, k) => {
-    const at = r2(sh.start + (sh.end - sh.start) / 2);
+  const times = shots.filter((_, i) => i % step === 0).map((sh) => r2(sh.start + (sh.end - sh.start) / 2));
+  // vídeo com poucos cortes (um plano só, por exemplo) ainda precisa de uma folha que mostre o vídeo inteiro
+  const duration = shots.length ? shots[shots.length - 1].end : 0;
+  const want = Math.min(8, Math.max(1, Math.floor(duration / 2)));
+  for (let i = 1; times.length < want && i <= want; i++) {
+    const t = r2((duration * i) / (want + 1));
+    if (times.every((x) => Math.abs(x - t) >= 1)) times.push(t);
+  }
+  times.sort((a, b) => a - b).forEach((at, k) => {
+    const sh = shots.find((x) => at >= x.start && at < x.end) ?? shots[shots.length - 1];
     const out = path.join(fdir, `quadro-${String(k + 1).padStart(2, '0')}.jpg`);
-    if (extractFrame(video, at, out)) frames.push({ at, start: sh.start, end: sh.end, path: path.relative(runDir, out) });
+    if (extractFrame(video, at, out)) frames.push({ at, start: sh.start, end: sh.end, path: rel(out) });
   });
   let sheet = null;
   if (frames.length) {
@@ -191,7 +200,7 @@ function keyframes(video, shots, dir, runDir) {
     const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-framerate', '1', '-i', path.join(fdir, 'quadro-%02d.jpg'),
       '-vf', `scale=360:360:force_original_aspect_ratio=decrease,pad=360:360:(ow-iw)/2:(oh-ih)/2:color=0x0b1020,tile=${cols}x${rows}:padding=8:margin=8:color=0x0b1020`,
       '-frames:v', '1', '-q:v', '3', out]);
-    if (r.status === 0 && exists(out)) sheet = path.relative(runDir, out);
+    if (r.status === 0 && exists(out)) sheet = rel(out);
   }
   return { frames, sheet };
 }
@@ -252,7 +261,7 @@ export function ingestMedia({ input, runDir, kit, name, language = 'pt-BR', tran
   if (fromUrl) fs.rmSync(path.join(ingestDir, 'download'), { recursive: true, force: true });
   const info = probeMedia(assetFile);
   const assetId = `media-${base}`;
-  const rel = (f) => path.relative(runDir, f);
+  const rel = (f) => path.relative(runDir, f).split(path.sep).join("/");
   const ingestedAt = new Date().toISOString();
 
   // Transcrição: arquivo dado pelo usuário, ou local com sherpa-onnx, ou nenhuma.

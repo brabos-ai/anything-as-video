@@ -17,8 +17,9 @@ Uma linha por cena: o que a cena responde, o que aparece, qual afirmação de `a
 
 Schema: `schemas/video.spec.schema.json`. Pontos que mais reprovam:
 
-- **Cenas disponíveis:** `TitleScene`, `BulletScene`, `CodeDiffScene`, `DiagramScene`, `DataFlowScene`, `BeforeAfterScene`, `ResultScene`, `UIDemoScene`. Veja as props no schema e o exemplo em `examples/specs/valid/tour` do repositório.
+- **Cenas disponíveis:** `TitleScene`, `BulletScene`, `CodeDiffScene`, `DiagramScene`, `DataFlowScene`, `BeforeAfterScene`, `ResultScene`, `UIDemoScene`, `MediaClipScene`. Veja as props no schema e o exemplo em `examples/specs/valid/tour` do repositório.
 - **Telas de um sistema:** `UIDemoScene` mostra print ou gravação vindos do `eav capture` (skill `eav-capture`), com `highlights` (`click` ou `box`) e `zoom` em caixas de pixels da mídia. Tela que não veio de captura só entra com `"simulated": true` (regra `capture-provenance`).
+- **Mídia do usuário:** `MediaClipScene` cita um trecho de vídeo, áudio ou imagem que veio do `eav ingest` (skill `eav-ingest-media`), com `mediaStart`/`mediaEnd` em segundos da mídia original. Trecho com som original não tem `narration`: a explicação vem na cena seguinte (regra `clip-audio-narration`).
 - **Prova:** toda cena menos `TitleScene` tem `evidenceIds` que existem em `evidence` (copie as afirmações do `analysis.json`).
 - **Tempo:** cena entre 2 e 30 s; dura o tempo da fala (cerca de 2,6 palavras por segundo em pt-BR) mais 0,5 s; algo muda na tela a cada 3 a 6 s (itens, passos, nós).
 - **Texto:** até 4 itens de apoio com cerca de 7 palavras; título com até 8 palavras; a narração completa vira legenda, então a tela mostra só palavras-chave.

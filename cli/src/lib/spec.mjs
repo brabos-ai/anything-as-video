@@ -86,10 +86,21 @@ export function validateSpec(spec, { kit, runDir }) {
       if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `link simbólico aponta para fora do run: ${a.path}` });
     }
   }
+  // materiais registrados no run (eav plan, eav capture, eav ingest) também contam como fonte
+  let runMaterials = new Set();
+  try {
+    const mf = runDir ? path.join(runDir, 'materials.json') : null;
+    if (mf && exists(mf)) {
+      const list = JSON.parse(fs.readFileSync(mf, 'utf8'));
+      runMaterials = new Set((Array.isArray(list) ? list : list.materials ?? []).map((m) => m.id));
+    }
+  } catch {
+    runMaterials = new Set();
+  }
   for (const [i, e] of (spec.evidence ?? []).entries()) {
     if (e.type === 'web' && !e.ref.url) warnings.push({ code: 'evidence-web-url', path: `/evidence/${i}`, message: 'evidência web sem ref.url' });
-    if (e.ref.material && !assets.has(e.ref.material) && !(spec.meta.sources ?? []).some((s) => s.ref === e.ref.material)) {
-      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" não é asset nem fonte do spec` });
+    if (e.ref.material && !assets.has(e.ref.material) && !runMaterials.has(e.ref.material) && !(spec.meta.sources ?? []).some((s) => s.ref === e.ref.material)) {
+      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" não é asset, fonte do spec nem material do run` });
     }
   }
   for (const [i, s] of spec.scenes.entries()) {

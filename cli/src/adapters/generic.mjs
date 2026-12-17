@@ -47,13 +47,14 @@ export function collectGeneric(inputs, runDir) {
     if (exists(abs) && fs.statSync(abs).isFile()) {
       const size = fs.statSync(abs).size;
       const dest = path.join(runDir, 'inputs', `${n}-${path.basename(abs)}`);
+      const media = ['video', 'audio', 'image'].includes(kindOf(abs)) ? `; para citar no vídeo: eav ingest "${abs}" --run <run>` : '';
       if (size > budget) {
-        materials.push({ id: `m${n}`, kind: kindOf(abs), ref: abs, bytes: size, copied: false, note: 'grande demais para copiar; o agente lê no lugar' });
+        materials.push({ id: `m${n}`, kind: kindOf(abs), ref: abs, bytes: size, copied: false, note: `grande demais para copiar; o agente lê no lugar${media}` });
         continue;
       }
       budget -= size;
       const b = bring(abs, dest);
-      materials.push({ id: `m${n}`, kind: b.kind, path: path.relative(runDir, dest).split(path.sep).join('/'), source: abs, bytes: size, redactions: b.redactions });
+      materials.push({ id: `m${n}`, kind: b.kind, path: path.relative(runDir, dest).split(path.sep).join('/'), source: abs, bytes: size, redactions: b.redactions, ...(media ? { note: media.slice(2) } : {}) });
       continue;
     }
     if (exists(abs) && fs.statSync(abs).isDirectory()) {
