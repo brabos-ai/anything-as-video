@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "description": "Vozes por idioma do vídeo. A skill de plano escolhe a voz por meta.language: usa a 'default' do idioma, ou outra com use 'recomendada' ou 'alternativa' quando o vídeo pedir outro timbre. Nunca use uma voz de outro idioma: o validate dá erro e o QA reprova. 'evitar' são vozes de personagem. A medição está em voice/VOZES.md (17 frases em pt-BR e 8 em inglês, transcritas pelo Whisper small em 2026-12-17).",
+  "engine": "kokoro",
+  "languages": {
+    "pt-BR": {
+      "kokoroLang": "pt-br",
+      "lexicon": "pt-br",
+      "g2p": "misaki",
+      "default": "pm_alex",
+      "voices": [
+        { "id": "pm_alex", "gender": "masculina", "use": "recomendada", "why": "a voz pt-BR do Kokoro com menos traço de inglês na medição (Whisper deu 2,4% de chance de inglês, contra 3,2% da pf_dora) e a mais estável entre as frases" },
+        { "id": "pf_dora", "gender": "feminina", "use": "alternativa", "why": "única voz feminina pt-BR do Kokoro; soa menos brasileira que a pm_alex, use quando o vídeo pedir voz feminina" },
+        { "id": "pm_santa", "gender": "masculina", "use": "evitar", "why": "voz de personagem (Papai Noel), não serve para explicação" }
+      ],
+      "note": "As vozes pt do Kokoro saem quase iguais às de espanhol (pf_dora e ef_dora têm 96% de semelhança no vetor de voz), então o sotaque tem limite. Para pt-BR com sotaque nativo, veja a recomendação do Piper em voice/VOZES.md."
+    },
+    "en-US": {
+      "kokoroLang": "en-us",
+      "lexicon": "en-us",
+      "g2p": "misaki",
+      "default": "af_heart",
+      "voices": [
+        { "id": "af_heart", "gender": "feminina", "use": "recomendada", "why": "a voz principal do Kokoro em inglês americano; 99,9% de inglês no Whisper e 1,7% de erro na transcrição" },
+        { "id": "am_michael", "gender": "masculina", "use": "recomendada", "why": "a masculina mais limpa na medição: 99,9% de inglês e 0% de erro na transcrição" },
+        { "id": "am_fenrir", "gender": "masculina", "use": "alternativa", "why": "99,9% de inglês e 0% de erro; timbre mais grave" },
+        { "id": "af_bella", "gender": "feminina", "use": "alternativa", "why": "99,5% de inglês e 0,8% de erro; timbre mais animado" },
+        { "id": "am_puck", "gender": "masculina", "use": "alternativa", "why": "99,9% de inglês e 0,8% de erro" },
+        { "id": "am_santa", "gender": "masculina", "use": "evitar", "why": "voz de personagem (Papai Noel), não serve para explicação" }
+      ]
+    }
+  }
+}

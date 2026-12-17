@@ -132,7 +132,21 @@
             "null"
           ],
           "pattern": "^[a-z]{2}_[a-z0-9]+$",
-          "description": "voz do Kokoro: pf_dora, pm_alex ou pm_santa (pt-BR); af_heart ou am_michael (en-US)"
+          "description": "voz do Kokoro, do mesmo idioma de meta.language (veja voice/catalog.json no kit): pt-BR usa pm_alex (padrão) ou pf_dora; en-US usa af_heart (padrão), am_michael, am_fenrir, af_bella ou am_puck. null ou ausente = a voz padrão do idioma"
+        },
+        "lexicon": {
+          "type": "array",
+          "description": "pronúncias só deste vídeo, por cima de voice/lexicon.json do kit. Em pt-BR, escreva o termo estrangeiro como um brasileiro fala (ex.: Kubernetes -> cubernétis). Só muda o áudio; legenda e tela usam o texto original",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["match", "say"],
+            "properties": {
+              "match": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "say": { "type": "string", "minLength": 1, "maxLength": 160 },
+              "ignoreCase": { "type": "boolean" }
+            }
+          }
         },
         "speed": {
           "type": "number",

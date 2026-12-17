@@ -33,8 +33,12 @@ O `eav setup --voice` cria um ambiente Python isolado na máquina do usuário e 
 | espeakng-loader | 0.2.4 | MIT (traz o espeak-ng, GPL-3.0) | biblioteca do espeak-ng usada pelo phonemizer |
 | Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | release model-files-v1.1 do kokoro-onnx, sha256 fixado | Apache-2.0 | modelo e vozes em ONNX, baixados de github.com/thewh1teagle/kokoro-onnx; alternativa: onnx-community/Kokoro-82M-v1.0-ONNX no Hugging Face |
 
+| misaki (hexgrad/misaki) | branch main, lida em 2026-12-17 | Apache-2.0 | não é instalado: `kit/.eav/voice/kokoro_tts.py` reproduz as duas tabelas de troca de fonemas de `misaki/espeak.py` (EspeakG2P e EspeakFallback), para entregar ao Kokoro os fonemas no mesmo formato do treino |
+
 O phonemizer e o espeak-ng são GPL-3.0: o eav só os chama como programas instalados pelo próprio usuário, sem copiar nem distribuir código deles.
+
+As tabelas do misaki em `kokoro_tts.py` estão sob a Apache License 2.0 (Copyright hexgrad), com a origem anotada no próprio arquivo; texto da licença em https://www.apache.org/licenses/LICENSE-2.0.
 
 FFmpeg não é distribuído: o usuário instala pelo sistema.
 
-Não usamos Remotion (licença própria) nem GSAP (licença não OSI). As ideias de direção de vídeo e de onde vieram estão em `kit/.eav/direction/sources.md`. Nenhum trecho de outro projeto foi copiado nesta versão.
+Não usamos Remotion (licença própria) nem GSAP (licença não OSI). As ideias de direção de vídeo e de onde vieram estão em `kit/.eav/direction/sources.md`. Fora as tabelas do misaki citadas acima, nenhum trecho de outro projeto foi copiado nesta versão.

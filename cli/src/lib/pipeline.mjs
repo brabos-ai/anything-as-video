@@ -116,7 +116,7 @@ export async function renderRun(target, opts = {}) {
       return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'O vídeo sem áudio ficou em logs/video-sem-audio.mp4.' });
     }
   }
-  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice });
+  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, kit: c.kit });
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   const result = {
     ...base,

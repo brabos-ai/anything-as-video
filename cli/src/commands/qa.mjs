@@ -19,7 +19,7 @@ export async function run(v, pos) {
     };
   }
   const video = path.resolve(v.video ?? path.join(c.runDir, 'video.mp4'));
-  const report = qaVideo({ spec: c.spec, runDir: c.runDir, video, direction: c.direction });
+  const report = qaVideo({ spec: c.spec, runDir: c.runDir, video, direction: c.direction, kit: c.kit });
   const lines = [`QA ${report.status === 'passed' ? 'aprovado' : 'reprovado'}: ${video}`];
   for (const ch of report.checks) lines.push(`  ${ch.ok ? 'ok' : ch.level === 'error' ? 'FALHA' : 'aviso'} ${ch.id}: ${ch.detail}`);
   lines.push(...formatIssues(c));
