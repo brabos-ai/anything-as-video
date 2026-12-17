@@ -1,7 +1,7 @@
 {
   "name": "eav-engine",
   "private": true,
-  "description": "Dependências de render do everything-as-video. Instaladas pelo eav setup com npm ci (versões fixadas no package-lock.json).",
+  "description": "Render dependencies for everything-as-video. Installed by eav setup with npm ci (versions pinned in package-lock.json).",
   "license": "UNLICENSED",
   "dependencies": {
     "@fontsource/inter": "5.3.2",

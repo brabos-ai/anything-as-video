@@ -7,10 +7,10 @@ import { eav, json, tmpDir, walkFiles } from './helpers/run.mjs';
 
 function noTokenIn(dir) {
   const leaks = walkFiles(dir).filter((f) => fs.readFileSync(f).includes(FAKE_TOKEN));
-  assert.deepEqual(leaks.map((f) => path.relative(dir, f)), [], 'o token plantado vazou');
+  assert.deepEqual(leaks.map((f) => path.relative(dir, f)), [], 'the planted token leaked');
 }
 
-test('eav plan --pr coleta o diff, mascara o token plantado e gera rascunho válido', () => {
+test('eav plan --pr collects the diff, masks the planted token and writes a valid draft', () => {
   const repo = tmpDir('eav-fx-');
   makePrRepo(repo);
   const out = path.join(tmpDir('eav-runs-'), 'pr');
@@ -26,30 +26,30 @@ test('eav plan --pr coleta o diff, mascara o token plantado e gera rascunho vál
   noTokenIn(out);
   const analysis = JSON.parse(fs.readFileSync(path.join(out, 'analysis.json'), 'utf8'));
   assert.ok(analysis.claims.length >= 2);
-  for (const c of analysis.claims) assert.ok(c.refs.length >= 1, `afirmação sem referência: ${c.id}`);
+  for (const c of analysis.claims) assert.ok(c.refs.length >= 1, `claim without a reference: ${c.id}`);
   const v = eav(['spec', 'validate', out, '--json']);
   assert.equal(v.code, 0, v.out);
-  // toda cena factual do rascunho aponta para evidência
+  // every factual scene in the draft points to evidence
   const spec = JSON.parse(fs.readFileSync(path.join(out, 'video.spec.json'), 'utf8'));
   const ids = new Set(spec.evidence.map((e) => e.id));
   for (const s of spec.scenes.filter((x) => x.type !== 'TitleScene')) {
-    assert.ok(s.evidenceIds?.length && s.evidenceIds.every((id) => ids.has(id)), `cena ${s.id} sem evidência`);
+    assert.ok(s.evidenceIds?.length && s.evidenceIds.every((id) => ids.has(id)), `scene ${s.id} has no evidence`);
   }
 });
 
-test('entrada sem adaptador (texto e arquivo) vira spec rascunho válido', () => {
+test('input without an adapter (text and file) becomes a valid draft spec', () => {
   const dir = tmpDir('eav-gen-');
-  const notes = path.join(dir, 'notas.md');
-  fs.writeFileSync(notes, '# Deploy\n\nO deploy roda testes, gera a imagem e publica.\n\n- testes\n- imagem\n- publicação\n');
+  const notes = path.join(dir, 'notes.md');
+  fs.writeFileSync(notes, '# Deploy\n\nThe deploy runs tests, builds the image and publishes it.\n\n- tests\n- image\n- publishing\n');
   const out = path.join(dir, 'run');
-  const r = eav(['plan', notes, 'Explique o fluxo de deploy', '--title', 'Como o deploy funciona', '--draft', '--out', out, '--json']);
+  const r = eav(['plan', notes, 'Explain the deploy flow', '--title', 'How the deploy works', '--draft', '--out', out, '--json']);
   assert.equal(r.code, 0, r.out);
   const v = eav(['spec', 'validate', out, '--json']);
   assert.equal(v.code, 0, v.out);
 });
 
-test('plan sem entrada falha com mensagem clara', () => {
+test('plan without input fails with a clear message', () => {
   const r = eav(['plan']);
   assert.equal(r.code, 1);
-  assert.match(r.out, /Diga o que explicar/);
+  assert.match(r.out, /Say what to explain/);
 });

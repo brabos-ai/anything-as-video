@@ -1,22 +1,22 @@
-"""Narração local com Kokoro (kokoro-onnx). Chamado pelo eav; não acessa a rede.
+"""Local narration with Kokoro (kokoro-onnx). Called by eav; does not access the network.
 
-Uso:
+Usage:
   python -I kokoro_tts.py check
-  python -I kokoro_tts.py build-voices <pasta-voices> <saida.npz>
-  python -I kokoro_tts.py list-voices <arquivo-de-vozes>
-  python -I kokoro_tts.py phonemes <lang> <texto> [g2p]
+  python -I kokoro_tts.py build-voices <voices-folder> <output.npz>
+  python -I kokoro_tts.py list-voices <voices-file>
+  python -I kokoro_tts.py phonemes <lang> <text> [g2p]
   python -I kokoro_tts.py synth <job.json>
 
-O job traz model, voices, lang, voice, speed, g2p e items [{id, text, out}].
-Cada item vira um WAV mono 16 bits a 24 kHz. A saída é uma linha JSON por item.
+The job has model, voices, lang, voice, speed, g2p and items [{id, text, out}].
+Each item becomes a mono 16-bit 24 kHz WAV. The output is one JSON line per item.
 
-Fonemas (g2p): o Kokoro foi treinado com os fonemas do misaki (hexgrad/misaki,
-Apache-2.0), que pede ao espeak-ng os fonemas com "^" ligando os sons compostos e
-troca cada som composto por um símbolo só (dʒ vira ʤ, tʃ vira ʧ, eɪ vira A...).
-O kokoro-onnx, sozinho, entrega os fonemas do espeak-ng sem essa troca, e o modelo
-recebe "d" + "ʒ" separados, uma sequência que quase não viu no treino, logo nos sons
-"dji" e "tchi" que marcam o sotaque brasileiro. g2p "misaki" (padrão)
-refaz a conversão do treino; g2p "espeak" mantém o comportamento antigo, para comparar.
+Phonemes (g2p): Kokoro was trained on misaki phonemes (hexgrad/misaki,
+Apache-2.0), which asks espeak-ng for phonemes with "^" tying compound sounds and
+replaces each compound sound with a single symbol (dʒ becomes ʤ, tʃ becomes ʧ, eɪ becomes A...).
+kokoro-onnx alone returns espeak-ng phonemes without that replacement, so the model
+gets "d" + "ʒ" separately, a sequence it barely saw in training, right on the sounds
+"dji" and "tchi" that mark the Brazilian accent. g2p "misaki" (default)
+redoes the training conversion; g2p "espeak" keeps the old behavior, for comparison.
 """
 import json
 import os
@@ -24,9 +24,9 @@ import re
 import sys
 import wave
 
-# As duas tabelas abaixo reproduzem misaki/espeak.py (https://github.com/hexgrad/misaki,
-# Apache License 2.0, Copyright hexgrad), lidas em 2026-12-17.
-# Trocas do misaki para línguas do espeak (EspeakG2P, versão do Kokoro v1.0).
+# The two tables below reproduce misaki/espeak.py (https://github.com/hexgrad/misaki,
+# Apache License 2.0, Copyright hexgrad), read on 2026-12-17.
+# misaki replacements for espeak languages (EspeakG2P, Kokoro v1.0 version).
 ESPEAK_E2M = sorted({
     "a^ɪ": "I", "a^ʊ": "W",
     "d^z": "ʣ", "d^ʒ": "ʤ",
@@ -37,7 +37,7 @@ ESPEAK_E2M = sorted({
     "ɔ^ɪ": "Y",
 }.items())
 
-# Trocas do misaki para o inglês fora do dicionário dele (EspeakFallback).
+# misaki replacements for English outside its dictionary (EspeakFallback).
 ENGLISH_E2M = sorted({
     "ʔˌn\u0329": "ʔn", "ʔn\u0329": "ʔn",
     "a^ɪ": "I", "a^ʊ": "W",
@@ -59,7 +59,7 @@ _BACKENDS = {}
 
 
 def _backend(lang, tie):
-    from kokoro_onnx.tokenizer import Tokenizer  # aponta o phonemizer para o espeak-ng do espeakng-loader
+    from kokoro_onnx.tokenizer import Tokenizer  # points phonemizer at the espeak-ng from espeakng-loader
     from phonemizer.backend import EspeakBackend
 
     key = (lang, tie)
@@ -78,7 +78,7 @@ def _espeak(text, lang, tie=True):
 
 
 def misaki_g2p(text, lang):
-    """Fonemas no formato do treino do Kokoro (misaki)."""
+    """Phonemes in the format Kokoro was trained on (misaki)."""
     text = text.replace("«", "\u201c").replace("»", "\u201d").replace("(", "«").replace(")", "»")
     if lang.startswith("en"):
         british = lang == "en-gb"
@@ -102,7 +102,7 @@ def misaki_g2p(text, lang):
 
 
 def espeak_g2p(text, lang):
-    """Como o kokoro-onnx faz sozinho: fonemas do espeak-ng sem as trocas do treino."""
+    """What kokoro-onnx does alone: espeak-ng phonemes without the training replacements."""
     return " ".join(_espeak(text, lang, tie=False).split())
 
 
@@ -119,6 +119,7 @@ def check():
     import onnxruntime
     from kokoro_onnx.tokenizer import Tokenizer
 
+    # Portuguese sample on purpose: checks that the pt-br espeak-ng voice loads ("voice test")
     phon = Tokenizer().phonemize("teste de voz", lang="pt-br")
     print(json.dumps({"ok": bool(phon), "numpy": numpy.__version__, "onnxruntime": onnxruntime.__version__}))
 
@@ -132,7 +133,7 @@ def build_voices(src, out):
             data = np.fromfile(os.path.join(src, name), dtype=np.float32)
             voices[name[:-4]] = data.reshape(-1, 1, 256)
     if not voices:
-        raise SystemExit("nenhum arquivo .bin de voz em " + src)
+        raise SystemExit("no voice .bin file in " + src)
     np.savez(out, **voices)
     print(json.dumps({"ok": True, "voices": sorted(voices)}))
 

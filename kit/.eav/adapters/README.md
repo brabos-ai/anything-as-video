@@ -1,10 +1,10 @@
-# Adaptadores
+# Adapters
 
-Adaptador é um atalho para um tipo de entrada. O caminho genérico sempre funciona: `eav plan` aceita qualquer arquivo, pasta, URL ou texto e o agente faz a análise.
+An adapter is a shortcut for one kind of input. The generic path always works: `eav plan` accepts any file, folder, URL or text, and the agent does the analysis.
 
-| Adaptador | Comando | O que coleta |
+| Adapter | Command | What it collects |
 |---|---|---|
-| `generic` | `eav plan <coisas>...` | copia os materiais para `inputs/`, mascara segredo em texto, registra URLs para o agente abrir |
-| `pr` | `eav plan --pr base..head --repo <pasta>` | commits, arquivos e diff do intervalo, com segredo mascarado, e afirmações iniciais por bloco alterado |
+| `generic` | `eav plan <things>...` | copies the materials to `inputs/`, masks secrets in text, records URLs for the agent to open |
+| `pr` | `eav plan --pr base..head --repo <folder>` | commits, files and diff of the range, with secrets masked, and initial claims per changed hunk |
 
-Novos adaptadores (log, reel, planilha, issue) entram como pasta aqui, com um `README.md` dizendo o que coletam e como viram `materials.json` e `analysis.json`.
+New adapters (log, reel, spreadsheet, issue) come in as a folder here, with a `README.md` saying what they collect and how it becomes `materials.json` and `analysis.json`.

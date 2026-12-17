@@ -1,3 +1,3 @@
-# Migrações
+# Migrations
 
-Mudanças de formato entre versões viram arquivos numerados `NNNN-descricao.mjs` que exportam `export async function up(ctx)`. O `eav install`/`eav update` roda cada migração uma vez e registra o id em `manifest.json` (`migrations`). Ainda não há migrações.
+Format changes between versions become numbered files `NNNN-description.mjs` that export `export async function up(ctx)`. `eav install`/`eav update` runs each migration once and records its id in `manifest.json` (`migrations`). There are no migrations yet.

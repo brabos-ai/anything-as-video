@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { ROOT, eav } from './helpers/run.mjs';
 
-test('eav --help lista os comandos e --version bate com o package.json', () => {
+test('eav --help lists the commands and --version matches package.json', () => {
   const h = eav(['--help']);
   assert.equal(h.code, 0, h.out);
   for (const c of ['install', 'setup', 'plan', 'spec', 'render', 'qa', 'diagram']) assert.match(h.out, new RegExp(`\\b${c}\\b`));
@@ -13,12 +13,12 @@ test('eav --help lista os comandos e --version bate com o package.json', () => {
   assert.match(v.out, new RegExp(pkg.version.replace(/\./g, '\\.')));
 });
 
-test('comando desconhecido sai com erro', () => {
-  const r = eav(['nao-existe']);
+test('an unknown command exits with an error', () => {
+  const r = eav(['does-not-exist']);
   assert.notEqual(r.code, 0);
 });
 
-test('nenhum texto do kit usa travessão', () => {
+test('no kit text uses an em dash', () => {
   const bad = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {

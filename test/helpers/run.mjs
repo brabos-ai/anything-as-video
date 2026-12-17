@@ -7,20 +7,20 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const EAV = path.join(ROOT, 'cli', 'bin', 'eav.mjs');
 
-/** Pasta temporária isolada, apagada no fim do processo. */
+/** Isolated temporary folder, deleted when the process ends. */
 export function tmpDir(prefix = 'eav-test-') {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   process.on('exit', () => fs.rmSync(d, { recursive: true, force: true }));
   return d;
 }
 
-/** HOME falso para nada tocar o HOME real. */
+/** Fake HOME so nothing touches the real HOME. */
 export function fakeHome() {
   const home = tmpDir('eav-home-');
   return { home, env: { HOME: home, USERPROFILE: home, EAV_USER_HOME: home, EAV_HOME: '', EAV_PROVIDERS: '', EAV_YES: '' } };
 }
 
-/** Roda o eav com stdin fechado (sem terminal), como num agente ou CI. */
+/** Runs eav with stdin closed (no terminal), as in an agent or CI. */
 export function eav(args, { cwd = ROOT, env = {}, timeout = 600000 } = {}) {
   const r = spawnSync(process.execPath, [EAV, ...args], {
     cwd,
@@ -41,7 +41,7 @@ export function json(r) {
   return JSON.parse(r.stdout);
 }
 
-/** Todos os arquivos de texto de uma pasta (para procurar segredos). */
+/** All text files in a folder (to look for secrets). */
 export function walkFiles(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -2,19 +2,19 @@ import { escapeHtml } from '../lib/util.mjs';
 
 export const esc = escapeHtml;
 
-/** Escapa e impede a quebra de linha no hífen de palavras como "e-mail" (o navegador quebraria em "e-" / "mail"). */
+/** Escapes and prevents line breaks at the hyphen in words like "e-mail" (the browser would break it into "e-" / "mail"). */
 export function textNoBreak(s) {
   return esc(s).replace(/[^\s<>]+-[^\s<>]+/g, (w) => `<span style="white-space:nowrap">${w}</span>`);
 }
 
-/** Animação CSS com atraso relativo ao início da cena (o HyperFrames usa tempo local do clipe). */
+/** CSS animation with a delay relative to the start of the scene (HyperFrames uses the clip's local time). */
 export function anim(name, delay = 0, dur = 0.6, easing = 'cubic-bezier(.2,.7,.2,1)') {
   return `animation:${name} ${dur}s ${easing} ${Math.max(0, delay).toFixed(2)}s both`;
 }
 
 /**
- * Keyframes com valores que mudam em instantes dados (s), com rampa curta.
- * states: [{ at, props: {opacity: 1, ...} }], o primeiro em at 0.
+ * Keyframes with values that change at given times (s), with a short ramp.
+ * states: [{ at, props: {opacity: 1, ...} }], the first one at 0.
  */
 export function timedKeyframes(name, duration, states, ramp = 0.3) {
   const pct = (t) => Math.min(100, Math.max(0, (t / duration) * 100));

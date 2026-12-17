@@ -1,4 +1,4 @@
 {
   "stage": "validate",
-  "match": "asset inexistente: tela-mock"
+  "match": "unknown asset: screen-mock"
 }

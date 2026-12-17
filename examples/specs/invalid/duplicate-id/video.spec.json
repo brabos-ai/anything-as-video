@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Tour das cenas do everything-as-video",
-    "language": "pt-BR",
-    "recipe": "demonstracao",
-    "recipeReason": "Exemplo que usa cada tipo de cena uma vez.",
+    "title": "Tour of the everything-as-video scenes",
+    "language": "en-US",
+    "recipe": "demo",
+    "recipeReason": "Example that uses each scene type once.",
     "sources": [
       {
-        "kind": "exemplo",
+        "kind": "example",
         "ref": "examples/specs/valid/tour",
-        "note": "spec escrito à mão para testes"
+        "note": "spec written by hand for tests"
       }
     ]
   },
@@ -24,14 +24,14 @@
       "id": "pipeline",
       "path": "assets/pipeline.svg",
       "provenance": "generated",
-      "note": "diagrama de exemplo desenhado à mão"
+      "note": "example diagram drawn by hand"
     }
   ],
   "evidence": [
     {
       "id": "ev-schema",
       "type": "code",
-      "claim": "O spec tem schemaVersion, meta, format, assets, evidence e scenes.",
+      "claim": "The spec has schemaVersion, meta, format, assets, evidence and scenes.",
       "ref": {
         "path": "kit/.eav/schemas/video.spec.schema.json"
       }
@@ -39,7 +39,7 @@
     {
       "id": "ev-code",
       "type": "code",
-      "claim": "O exemplo valida o e-mail antes de criar a conta.",
+      "claim": "The example validates the email before creating the account.",
       "ref": {
         "path": "src/signup.js",
         "lines": "3-9",
@@ -49,7 +49,7 @@
     {
       "id": "ev-flow",
       "type": "inference",
-      "claim": "O fluxo vai da entrada ao vídeo passando pelo spec.",
+      "claim": "The flow goes from the input to the video through the spec.",
       "ref": {
         "material": "pipeline"
       }
@@ -57,44 +57,44 @@
   ],
   "scenes": [
     {
-      "id": "abertura",
+      "id": "opening",
       "type": "TitleScene",
       "duration": 6,
       "transitionIn": "fade",
-      "narration": "Este vídeo mostra cada tipo de cena que o eav sabe montar.",
+      "narration": "This video shows each scene type that eav can build.",
       "props": {
         "kicker": "everything-as-video",
-        "title": "Tour das cenas",
-        "subtitle": "Um exemplo de cada, gerado a partir de um JSON"
+        "title": "Scene tour",
+        "subtitle": "One example of each, generated from a JSON"
       }
     },
     {
-      "id": "lista",
+      "id": "list",
       "type": "BulletScene",
       "duration": 7,
-      "narration": "O spec descreve o vídeo inteiro. Ele traz as cenas, as provas e os arquivos locais.",
+      "narration": "The spec describes the whole video. It holds the scenes, the evidence and the local files.",
       "evidenceIds": [
         "ev-schema"
       ],
       "props": {
-        "title": "O que o spec guarda",
+        "title": "What the spec holds",
         "bullets": [
-          "Cenas com tempo e narração",
-          "Evidências para cada afirmação",
-          "Assets locais, nunca URLs"
+          "Scenes with timing and narration",
+          "Evidence for every claim",
+          "Local assets, never URLs"
         ]
       }
     },
     {
-      "id": "codigo",
+      "id": "code",
       "type": "CodeDiffScene",
       "duration": 10,
-      "narration": "No código, os passos de destaque apontam as linhas citadas. Primeiro a validação, depois a normalização do e-mail.",
+      "narration": "In the code, the highlight steps point to the cited lines. First the validation, then the email normalization.",
       "evidenceIds": [
         "ev-code"
       ],
       "props": {
-        "title": "Diff com destaque",
+        "title": "Diff with highlights",
         "file": "src/signup.js",
         "startLine": 3,
         "lines": [
@@ -139,53 +139,53 @@
               4,
               5
             ],
-            "note": "Recusa e-mail inválido com 422"
+            "note": "Rejects an invalid email with 422"
           },
           {
             "at": 5,
             "lines": [
               6
             ],
-            "note": "Normaliza antes de salvar"
+            "note": "Normalizes before saving"
           }
         ]
       }
     },
     {
-      "id": "diagrama",
+      "id": "diagram",
       "type": "DiagramScene",
       "duration": 6,
-      "narration": "Um diagrama vira asset local e entra com um efeito simples.",
+      "narration": "A diagram becomes a local asset and comes in with a simple effect.",
       "evidenceIds": [
         "ev-flow"
       ],
       "props": {
-        "title": "Diagrama como asset",
+        "title": "Diagram as an asset",
         "asset": "pipeline",
         "effect": "zoom-in",
-        "caption": "SVG gerado na sessão de planejamento"
+        "caption": "SVG generated in the planning session"
       }
     },
     {
-      "id": "fluxo",
+      "id": "flow",
       "type": "DataFlowScene",
       "duration": 7,
       "transitionIn": "push-left",
-      "narration": "O fluxo de dados aparece nó por nó, no ritmo da fala.",
+      "narration": "The data flow appears node by node, at the pace of the speech.",
       "evidenceIds": [
         "ev-flow"
       ],
       "props": {
-        "title": "Do pedido ao MP4",
+        "title": "From request to MP4",
         "nodes": [
           {
             "id": "in",
-            "label": "Entrada",
-            "sub": "PR, log, ideia"
+            "label": "Input",
+            "sub": "PR, log, idea"
           },
           {
             "id": "plan",
-            "label": "Plano",
+            "label": "Plan",
             "sub": "analysis.json",
             "tone": "accent"
           },
@@ -197,7 +197,7 @@
           },
           {
             "id": "mp4",
-            "label": "Vídeo",
+            "label": "Video",
             "sub": "video.mp4",
             "tone": "good"
           }
@@ -206,12 +206,12 @@
           {
             "from": "in",
             "to": "plan",
-            "label": "analisa"
+            "label": "analyzes"
           },
           {
             "from": "plan",
             "to": "spec",
-            "label": "roteiro"
+            "label": "script"
           },
           {
             "from": "spec",
@@ -222,49 +222,49 @@
       }
     },
     {
-      "id": "antes-depois",
+      "id": "before-after",
       "type": "BeforeAfterScene",
       "duration": 7,
-      "narration": "Antes, o vídeo era montado à mão. Depois, sai de um JSON revisável.",
+      "narration": "Before, the video was put together by hand. After, it comes from a reviewable JSON.",
       "evidenceIds": [
         "ev-schema"
       ],
       "props": {
-        "title": "Antes e depois",
+        "title": "Before and after",
         "before": {
-          "label": "Antes",
+          "label": "Before",
           "points": [
-            "Edição manual",
-            "Sem prova das afirmações"
+            "Manual editing",
+            "No proof for the claims"
           ]
         },
         "after": {
-          "label": "Depois",
+          "label": "After",
           "points": [
-            "Spec versionável",
-            "Cada cena com evidência"
+            "Versionable spec",
+            "Every scene with evidence"
           ]
         },
         "afterAt": 3
       }
     },
     {
-      "id": "abertura",
+      "id": "opening",
       "type": "ResultScene",
       "duration": 6,
       "transitionIn": "fade",
-      "narration": "Resultado: um MP4 conferido, com legendas e folha de contato.",
+      "narration": "Result: a checked MP4, with captions and a contact sheet.",
       "evidenceIds": [
         "ev-schema"
       ],
       "props": {
-        "title": "Resultado",
+        "title": "Result",
         "points": [
-          "MP4 H.264 conferido",
-          "Legendas em SRT",
-          "Folha de contato"
+          "Checked H.264 MP4",
+          "Captions in SRT",
+          "Contact sheet"
         ],
-        "footer": "eav render <pasta-do-run>"
+        "footer": "eav render <run-folder>"
       }
     }
   ]

@@ -1,22 +1,22 @@
-# Ritmo
+# Pacing
 
-## Regras
+## Rules
 
-- **Uma ideia por cena.** Cada cena responde uma pergunta só. Se a narração precisa de um "e também", vira outra cena.
-- **Algo muda na tela a cada 3 a 6 segundos:** um destaque, um item novo, um passo do diagrama ou um corte. Cena parada por mais de 6 segundos cansa.
-- **A cena dura o tempo da fala mais meio a um segundo de respiro.** A conta usa cerca de 2,6 palavras por segundo em pt-BR e 2,7 em inglês, que é uma fala calma de explicação.
-- **Cena entre 2 e 30 segundos.** Menos que 2 não dá para ler; mais que 30 quase sempre são duas ideias.
-- **Duração total dentro da faixa do formato** (ver `formats.md`).
-- **Cite, pause, explique.** Na decupagem, o trecho original toca sozinho, com o som dele; a explicação vem na cena seguinte, narrada. Narração e som original juntos não se entendem.
-- **Trecho citado curto:** de 4 a 15 s, no máximo 20. Corte no fim de uma frase da transcrição, não no meio da fala.
+- **One idea per scene.** Each scene answers a single question. If the narration needs an "and also", it becomes another scene.
+- **Something changes on screen every 3 to 6 seconds:** a highlight, a new item, a diagram step or a cut. A scene that stays still for more than 6 seconds gets tiring.
+- **A scene lasts as long as the speech plus half a second to a second of breathing room.** The math uses about 2.6 words per second in pt-BR and 2.7 in English, which is a calm explaining pace.
+- **Scene between 2 and 30 seconds.** Under 2 cannot be read; over 30 is almost always two ideas.
+- **Total duration within the format's range** (see `formats.md`).
+- **Quote, pause, explain.** In a clip breakdown, the original clip plays alone, with its own sound; the explanation comes in the next scene, narrated. Narration and original sound together cannot be understood.
+- **Short quoted clip:** 4 to 15 s, at most 20. Cut at the end of a sentence in the transcript, not mid-speech.
 
-## Regras medidas
+## Measured rules
 
-| id | Nível | O que o `eav qa` mede |
+| id | Level | What `eav qa` measures |
 |---|---|---|
-| `scene-duration` | erro | duração de cada cena entre 2 e 30 s |
-| `change-interval` | aviso | maior intervalo sem mudança na cena (itens, passos, nós) acima de 6 s |
-| `narration-fits` | aviso | palavras da narração divididas pela velocidade, mais 0,5 s, cabem na cena |
-| `one-idea-per-scene` | aviso | narração com "e também" ou "and also" |
-| `quote-length` | aviso | trecho citado (`mediaStart` a `mediaEnd`) com mais de 20 s |
-| `clip-audio-narration` | erro | `MediaClipScene` com `audio: original` e narração na mesma cena |
+| `scene-duration` | error | duration of each scene between 2 and 30 s |
+| `change-interval` | warning | longest stretch without a change in the scene (items, steps, nodes) above 6 s |
+| `narration-fits` | warning | narration words divided by the speed, plus 0.5 s, fit in the scene |
+| `one-idea-per-scene` | warning | narration with "and also" (or its pt-BR form "e também") |
+| `quote-length` | warning | quoted clip (`mediaStart` to `mediaEnd`) longer than 20 s |
+| `clip-audio-narration` | error | `MediaClipScene` with `audio: original` and narration in the same scene |

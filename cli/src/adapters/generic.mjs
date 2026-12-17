@@ -7,6 +7,13 @@ const TEXT_EXT = new Set(['.txt', '.md', '.log', '.json', '.csv', '.tsv', '.yml'
 const MAX_BYTES = 20 * 1024 * 1024;
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.eav', 'dist', 'build', '.venv', '__pycache__']);
 
+// Draft text that ends up on screen or in the narration. The 'pt-BR' entry is used for pt-BR videos,
+// so it stays Portuguese; every other language gets the English text.
+const DRAFT_TEXT = {
+  'pt-BR': { todo: 'Ponto principal a definir', pointsTitle: 'O que importa', closing: 'Esse é o resumo.', summary: 'Resumo' },
+  'en-US': { todo: 'Main point to define', pointsTitle: 'What matters', closing: 'That is the summary.', summary: 'Summary' },
+};
+
 function kindOf(p) {
   const ext = path.extname(p).toLowerCase();
   if (TEXT_EXT.has(ext)) return 'text';
@@ -17,7 +24,7 @@ function kindOf(p) {
   return 'file';
 }
 
-/** Copia um arquivo para inputs/, mascarando segredo nos arquivos de texto. */
+/** Copies a file into inputs/, masking secrets in text files. */
 function bring(src, dest) {
   const kind = kindOf(src);
   if (kind === 'text') {
@@ -30,8 +37,8 @@ function bring(src, dest) {
 }
 
 /**
- * Caminho genérico: aceita qualquer coisa (arquivo, pasta, URL ou texto)
- * e registra em materials.json. Quem entende o conteúdo é o agente.
+ * Generic path: accepts anything (file, folder, URL or text)
+ * and records it in materials.json. The agent is the one who understands the content.
  */
 export function collectGeneric(inputs, runDir) {
   const materials = [];
@@ -40,16 +47,16 @@ export function collectGeneric(inputs, runDir) {
   for (const raw of inputs) {
     n++;
     if (/^https?:\/\//i.test(raw)) {
-      materials.push({ id: `m${n}`, kind: 'url', ref: raw, note: 'abrir na sessão de planejamento (Playwright) e salvar capturas em assets/' });
+      materials.push({ id: `m${n}`, kind: 'url', ref: raw, note: 'open in the planning session (Playwright) and save captures in assets/' });
       continue;
     }
     const abs = path.resolve(raw);
     if (exists(abs) && fs.statSync(abs).isFile()) {
       const size = fs.statSync(abs).size;
       const dest = path.join(runDir, 'inputs', `${n}-${path.basename(abs)}`);
-      const media = ['video', 'audio', 'image'].includes(kindOf(abs)) ? `; para citar no vídeo: eav ingest "${abs}" --run <run>` : '';
+      const media = ['video', 'audio', 'image'].includes(kindOf(abs)) ? `; to quote it in the video: eav ingest "${abs}" --run <run>` : '';
       if (size > budget) {
-        materials.push({ id: `m${n}`, kind: kindOf(abs), ref: abs, bytes: size, copied: false, note: `grande demais para copiar; o agente lê no lugar${media}` });
+        materials.push({ id: `m${n}`, kind: kindOf(abs), ref: abs, bytes: size, copied: false, note: `too large to copy; the agent reads it in place${media}` });
         continue;
       }
       budget -= size;
@@ -79,20 +86,21 @@ export function collectGeneric(inputs, runDir) {
       continue;
     }
     const { text, count } = redact(raw);
-    const dest = path.join(runDir, 'inputs', `${n}-pedido-${slugify(raw, 24)}.txt`);
+    const dest = path.join(runDir, 'inputs', `${n}-request-${slugify(raw, 24)}.txt`);
     writeText(dest, text + '\n');
-    materials.push({ id: `m${n}`, kind: 'text', path: path.relative(runDir, dest).split(path.sep).join('/'), bytes: Buffer.byteLength(text), redactions: count, note: 'texto passado direto na linha de comando' });
+    materials.push({ id: `m${n}`, kind: 'text', path: path.relative(runDir, dest).split(path.sep).join('/'), bytes: Buffer.byteLength(text), redactions: count, note: 'text passed directly on the command line' });
   }
   return materials;
 }
 
-/** Rascunho genérico: abertura, pontos tirados do texto e fechamento. O agente reescreve. */
+/** Generic draft: opening, points taken from the text and closing. The agent rewrites it. */
 export function genericDraft({ title, language, materials, runDir }) {
+  const T = DRAFT_TEXT[language] ?? DRAFT_TEXT['en-US'];
   const evidence = [];
   const points = [];
   for (const m of materials) {
     if (m.kind === 'url') {
-      evidence.push({ id: `ev-${m.id}`, type: 'web', claim: `Material indicado pelo usuário: ${m.ref}`, ref: { url: m.ref } });
+      evidence.push({ id: `ev-${m.id}`, type: 'web', claim: `Material provided by the user: ${m.ref}`, ref: { url: m.ref } });
       continue;
     }
     evidence.push({ id: `ev-${m.id}`, type: 'observed', claim: `Material ${m.path ?? m.ref}`, ref: { material: m.id, path: m.path } });
@@ -101,20 +109,20 @@ export function genericDraft({ title, language, materials, runDir }) {
       for (const l of lines) if (points.length < 4) points.push(l.split(/\s+/).slice(0, 8).join(' '));
     }
   }
-  if (!points.length) points.push('Ponto principal a definir');
+  if (!points.length) points.push(T.todo);
   const ev = evidence.map((e) => e.id);
   return {
     schemaVersion: 1,
-    meta: { title, language, recipe: 'explainer', recipeReason: 'rascunho genérico: o agente escolhe o formato em direction/formats.md', draft: true, createdAt: new Date().toISOString(), sources: materials.map((m) => ({ kind: m.kind, ref: m.path ?? m.ref })) },
+    meta: { title, language, recipe: 'explainer', recipeReason: 'generic draft: the agent picks the format in direction/formats.md', draft: true, createdAt: new Date().toISOString(), sources: materials.map((m) => ({ kind: m.kind, ref: m.path ?? m.ref })) },
     format: { preset: 'landscape', fps: 30 },
     theme: 'default',
     voice: null,
     assets: [],
     evidence,
     scenes: [
-      { id: 'abertura', type: 'TitleScene', duration: 5, transitionIn: 'fade', narration: title, props: { title } },
-      { id: 'pontos', type: 'BulletScene', duration: 8, narration: points.join('. ') + '.', evidenceIds: ev.slice(0, 3), props: { title: 'O que importa', bullets: points } },
-      { id: 'fechamento', type: 'ResultScene', duration: 5, transitionIn: 'fade', narration: 'Esse é o resumo.', evidenceIds: ev.slice(0, 1), props: { title: 'Resumo', points: points.slice(0, 3) } },
+      { id: 'opening', type: 'TitleScene', duration: 5, transitionIn: 'fade', narration: title, props: { title } },
+      { id: 'points', type: 'BulletScene', duration: 8, narration: points.join('. ') + '.', evidenceIds: ev.slice(0, 3), props: { title: T.pointsTitle, bullets: points } },
+      { id: 'closing', type: 'ResultScene', duration: 5, transitionIn: 'fade', narration: T.closing, evidenceIds: ev.slice(0, 1), props: { title: T.summary, points: points.slice(0, 3) } },
     ],
   };
 }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { ROOT, eav, fakeHome, json, sh, tmpDir } from './helpers/run.mjs';
 
-test('install global sem terminal com --providers sai 0 e instala as skills', () => {
+test('global install without a terminal and with --providers exits 0 and installs the skills', () => {
   const { home, env } = fakeHome();
   const r = eav(['install', '--providers', 'claude', '--json'], { env, cwd: home });
   assert.equal(r.code, 0, r.out);
@@ -18,7 +18,7 @@ test('install global sem terminal com --providers sai 0 e instala as skills', ()
   assert.equal(fs.readFileSync(path.join(home, '.eav', '.gitignore'), 'utf8').split('\n')[0].trim().length > 0, true);
 });
 
-test('install sem --providers e sem terminal sai 1 e nomeia a flag', () => {
+test('install without --providers and without a terminal exits 1 and names the flag', () => {
   const { home, env } = fakeHome();
   const r = eav(['install'], { env, cwd: home });
   assert.equal(r.code, 1, r.out);
@@ -26,7 +26,7 @@ test('install sem --providers e sem terminal sai 1 e nomeia a flag', () => {
   assert.ok(!fs.existsSync(path.join(home, '.eav')));
 });
 
-test('install --project num repo git limpo deixa o git status limpo', () => {
+test('install --project in a clean git repo leaves git status clean', () => {
   const { env } = fakeHome();
   const repo = tmpDir('eav-proj-');
   sh('git', ['init', '-q', repo]);
@@ -41,7 +41,7 @@ test('install --project num repo git limpo deixa o git status limpo', () => {
   assert.equal(sh('git', ['-C', repo, 'status', '--porcelain']).stdout.trim(), '');
 });
 
-test('apagar um .gitignore gerado faz o doctor reclamar e validate --repair recria', () => {
+test('deleting a generated .gitignore makes doctor complain and validate --repair recreates it', () => {
   const { home, env } = fakeHome();
   assert.equal(eav(['install', '--providers', 'claude'], { env, cwd: home }).code, 0);
   const gi = path.join(home, '.eav', '.gitignore');
@@ -55,21 +55,21 @@ test('apagar um .gitignore gerado faz o doctor reclamar e validate --repair recr
   assert.ok(fs.existsSync(gi));
 });
 
-test('arquivo alterado à mão não é sobrescrito sem --force', () => {
+test('a hand-edited file is not overwritten without --force', () => {
   const { home, env } = fakeHome();
   assert.equal(eav(['install', '--providers', 'claude'], { env, cwd: home }).code, 0);
   const skill = path.join(home, '.claude', 'skills', 'eav-plan', 'SKILL.md');
-  fs.appendFileSync(skill, '\nminha nota\n');
+  fs.appendFileSync(skill, '\nmy note\n');
   const r = eav(['install', '--from', ROOT, '--providers', 'claude', '--json'], { env, cwd: home });
   assert.equal(r.code, 0, r.out);
   assert.ok(json(r).conflicts.length >= 1);
-  assert.match(fs.readFileSync(skill, 'utf8'), /minha nota/);
+  assert.match(fs.readFileSync(skill, 'utf8'), /my note/);
   const f = eav(['install', '--from', ROOT, '--providers', 'claude', '--force', '--json'], { env, cwd: home });
   assert.equal(f.code, 0, f.out);
-  assert.doesNotMatch(fs.readFileSync(skill, 'utf8'), /minha nota/);
+  assert.doesNotMatch(fs.readFileSync(skill, 'utf8'), /my note/);
 });
 
-test('install.sh instala de um zip local sem terminal e falha sem --providers', { skip: sh('sh', ['-c', 'command -v zip']).code !== 0 && 'sem zip' }, () => {
+test('install.sh installs from a local zip without a terminal and fails without --providers', { skip: sh('sh', ['-c', 'command -v zip']).code !== 0 && 'no zip' }, () => {
   const rel = tmpDir('eav-rel-');
   assert.equal(sh(process.execPath, ['scripts/build.mjs']).code, 0);
   const pack = sh(process.execPath, ['scripts/pack-release.mjs', '--out', rel]);
@@ -88,7 +88,7 @@ test('install.sh instala de um zip local sem terminal e falha sem --providers', 
   const bad = sh('sh', [path.join(ROOT, 'install.sh'), '--zip', zip], { env: env2, cwd: home2 });
   assert.equal(bad.code, 1);
   assert.match(bad.out, /--providers/);
-  // checksum errado é recusado
+  // a wrong checksum is rejected
   fs.writeFileSync(path.join(rel, 'SHA256SUMS'), `${'0'.repeat(64)}  ${path.basename(zip)}\n`);
   const { home: home3, env: env3 } = fakeHome();
   const sum = sh('sh', [path.join(ROOT, 'install.sh'), '--zip', zip, '--providers', 'claude'], { env: env3, cwd: home3 });

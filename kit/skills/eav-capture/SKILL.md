@@ -1,46 +1,46 @@
 ---
 name: eav-capture
-description: Captura telas reais de um sistema rodando (prints, gravação do fluxo e posição dos cliques) com o eav capture, para usar em UIDemoScene num vídeo do everything-as-video. Use na sessão de planejamento quando o vídeo precisa mostrar uma interface funcionando.
+description: Captures real screens of a running system (screenshots, a recording of the flow and click positions) with eav capture, for use in UIDemoScene in an everything-as-video video. Use in the planning session when the video needs to show a working interface.
 ---
 
-# eav-capture: telas reais com Playwright
+# eav-capture: real screens with Playwright
 
-Roda só na **sessão de planejamento**. O render continua offline: ele usa os arquivos que a captura deixou em `assets/capture/`.
+Runs only in the **planning session**. The render stays offline: it uses the files the capture left in `assets/capture/`.
 
-## Antes de capturar
+## Before capturing
 
-- **Ambiente isolado e dados de teste.** Rode o app local (ou um ambiente de testes). Nunca use credencial de produção nem dado real de pessoa. Valor que não pode ficar no roteiro vai por variável de ambiente (`valueEnv`).
-- **Não tem frontend ou não dá para rodar?** Não capture. Faça uma animação explicativa (`DataFlowScene`, `DiagramScene`) marcada com `"simulated": true` e diga isso em `meta.recipeReason`.
-- Precisa de `eav setup` (instala o `playwright-core` e usa o mesmo Chromium do render; não baixa outro navegador).
+- **Isolated environment and test data.** Run the app locally (or a test environment). Never use production credentials or real people's data. Any value that must not end up in the script goes in an environment variable (`valueEnv`).
+- **No frontend, or it cannot run?** Do not capture. Make an explanatory animation (`DataFlowScene`, `DiagramScene`) marked `"simulated": true` and say so in `meta.recipeReason`.
+- Requires `eav setup` (installs `playwright-core` and uses the same Chromium as the render; it does not download another browser).
 
-## 1. Escreva o roteiro (`capture.json`)
+## 1. Write the script (`capture.json`)
 
-Schema: `schemas/capture.schema.json`. Exemplo completo: `examples/demo-app/capture.json` no repositório.
+Schema: `schemas/capture.schema.json`. Full example: `examples/demo-app/capture.json` in the repository.
 
 ```json
 {
   "schemaVersion": 1,
-  "name": "cadastro",
+  "name": "signup",
   "app": { "url": "http://localhost:{port}/", "start": { "command": "npm", "args": ["run", "dev"], "readyPath": "/" } },
   "viewport": { "width": 1280, "height": 720, "deviceScaleFactor": 1.5 },
   "steps": [
     { "action": "goto", "url": "/" },
-    { "action": "screenshot", "id": "inicio", "label": "Tela inicial" },
-    { "action": "type", "selector": "#email", "value": "ana@exemplo.com", "label": "E-mail" },
-    { "action": "type", "selector": "#senha", "value": "senha-de-teste", "secret": true },
-    { "action": "click", "selector": "#entrar", "label": "Entrar" },
-    { "action": "waitFor", "selector": "#painel", "label": "Painel aberto" },
+    { "action": "screenshot", "id": "home", "label": "Home screen" },
+    { "action": "type", "selector": "#email", "value": "ana@example.com", "label": "Email" },
+    { "action": "type", "selector": "#password", "value": "test-password", "secret": true },
+    { "action": "click", "selector": "#sign-in", "label": "Sign in" },
+    { "action": "waitFor", "selector": "#dashboard", "label": "Dashboard open" },
     { "action": "wait", "ms": 2000 },
-    { "action": "screenshot", "id": "painel", "highlight": ["#painel h1"] }
+    { "action": "screenshot", "id": "dashboard", "highlight": ["#dashboard h1"] }
   ]
 }
 ```
 
-- `app.start` sobe o app sem shell; a porta livre escolhida vai em `PORT` e no `{port}` da URL. Sem `start`, o app já precisa estar no ar.
-- Viewport fixo: 1280x720 com `deviceScaleFactor` 1,5 dá mídia em 1920x1080.
-- Rede: por padrão só o próprio app responde (`network: "local"`); o que for bloqueado aparece em `capture.json`. Use `"open"` só quando a tela depender de outro endereço que você confia.
-- Máscara: campos de senha e `[data-eav-mask]` sempre saem escondidos; passos com `"secret": true` e os seletores de `mask` também.
-- Dê `label` aos passos que a narração vai citar: viram etiquetas e destaques sugeridos. Deixe `wait` de 1,5 a 3 s depois de cada resultado, para a cena ter tempo de mostrar.
+- `app.start` starts the app without a shell; the free port chosen goes in `PORT` and in the URL's `{port}`. Without `start`, the app must already be running.
+- Fixed viewport: 1280x720 with `deviceScaleFactor` 1.5 gives 1920x1080 media.
+- Network: by default only the app itself responds (`network: "local"`); whatever is blocked shows up in `capture.json`. Use `"open"` only when the screen depends on another address you trust.
+- Masking: password fields and `[data-eav-mask]` are always hidden; steps with `"secret": true` and the `mask` selectors are too.
+- Give a `label` to the steps the narration will mention: they become suggested labels and highlights. Leave a `wait` of 1.5 to 3 s after each result, so the scene has time to show it.
 
 ## 2. Capture
 
@@ -48,12 +48,12 @@ Schema: `schemas/capture.schema.json`. Exemplo completo: `examples/demo-app/capt
 eav capture capture.json --run <run> --add-to-spec
 ```
 
-Saída: prints em `assets/capture/<nome>-<id>.png`, a gravação em `assets/capture/<nome>-gravacao.mp4` e `capture/<nome>/capture.json` com o tempo e a caixa (em pixels da mídia) de cada passo, mais assets, evidências (`observed`) e cenas `UIDemoScene` sugeridos. `--add-to-spec` junta os assets e as evidências no `video.spec.json`. Se um passo falhar, o comando mostra o passo e salva a tela em `capture/<nome>/failure.png`: corrija o seletor e rode de novo.
+Output: screenshots in `assets/capture/<name>-<id>.png`, the recording in `assets/capture/<name>-recording.mp4` and `capture/<name>/capture.json` with the time and the box (in media pixels) of each step, plus suggested assets, evidence (`observed`) and `UIDemoScene` scenes. `--add-to-spec` merges the assets and evidence into `video.spec.json`. If a step fails, the command shows the step and saves the screen to `capture/<name>/failure.png`: fix the selector and run it again.
 
-## 3. Monte as cenas
+## 3. Build the scenes
 
-- `UIDemoScene` com `media` = id do print ou da gravação. Para gravação, `mediaStart` é o segundo do vídeo em que a cena começa; corte trechos de 5 a 15 s.
-- `highlights[].at` é relativo ao início da cena: `passo.t - mediaStart`. `kind: "click"` para o clique citado (cursor e onda), `"box"` para um campo ou resultado. Até 4 etiquetas por cena.
-- `zoom` para detalhe pequeno (mensagem de erro, valor), um de cada vez, com `until` antes do fim da cena.
-- Ligue cada cena à evidência da captura. O selo "captura real" aparece sozinho; captura nunca leva `simulated: true`.
-- Confira com `eav spec validate <run>` e `eav qa <run> --spec-only`.
+- `UIDemoScene` with `media` = id of the screenshot or the recording. For a recording, `mediaStart` is the second of the video where the scene starts; cut segments of 5 to 15 s.
+- `highlights[].at` is relative to the scene start: `step.t - mediaStart`. `kind: "click"` for the click being mentioned (cursor and ripple), `"box"` for a field or result. Up to 4 labels per scene.
+- `zoom` for small details (error message, value), one at a time, with `until` before the end of the scene.
+- Link each scene to the capture evidence. The "real capture" badge appears on its own; a capture never gets `simulated: true`.
+- Check with `eav spec validate <run>` and `eav qa <run> --spec-only`.

@@ -1,5 +1,5 @@
-// Monta o zip de release: eav.mjs + kit/ + VERSION.json, e o SHA256SUMS ao lado.
-// Uso: node scripts/pack-release.mjs [--channel stable|beta|main] [--out release]
+// Builds the release zip: eav.mjs + kit/ + VERSION.json, plus SHA256SUMS next to it.
+// Usage: node scripts/pack-release.mjs [--channel stable|beta|main] [--out release]
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ const commit = (() => {
 })();
 const bundle = path.join(ROOT, 'dist', 'eav.mjs');
 if (!fs.existsSync(bundle)) {
-  console.error('Falta dist/eav.mjs: rode npm run build.');
+  console.error('Missing dist/eav.mjs: run npm run build.');
   process.exit(1);
 }
 const name = `everything-as-video-${pkg.version}${channel === 'stable' ? '' : `-${channel}`}`;

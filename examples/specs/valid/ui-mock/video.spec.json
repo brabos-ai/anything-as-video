@@ -1,41 +1,41 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Tela simulada numa UIDemoScene",
-    "language": "pt-BR",
+    "title": "Simulated screen in a UIDemoScene",
+    "language": "en-US",
     "recipe": "explainer",
-    "recipeReason": "Exemplo de teste: sem app para capturar, a tela é um mockup marcado como simulação.",
-    "sources": [{ "kind": "exemplo", "ref": "examples/specs/valid/ui-mock", "note": "spec escrito à mão para testes" }]
+    "recipeReason": "Test example: with no app to capture, the screen is a mockup marked as a simulation.",
+    "sources": [{ "kind": "example", "ref": "examples/specs/valid/ui-mock", "note": "hand-written spec for tests" }]
   },
   "format": { "preset": "landscape", "fps": 30 },
   "theme": "default",
   "voice": null,
   "assets": [
-    { "id": "tela-mock", "path": "assets/tela-mock.png", "provenance": "generated", "simulated": true, "width": 960, "height": 540, "note": "mockup desenhado com ffmpeg para o teste" }
+    { "id": "screen-mock", "path": "assets/screen-mock.png", "provenance": "generated", "simulated": true, "width": 960, "height": 540, "note": "mockup drawn with ffmpeg for the test" }
   ],
   "evidence": [
-    { "id": "ev-regra", "type": "code", "claim": "O formulário pede e-mail antes de criar a conta.", "ref": { "path": "src/signup.js", "lines": "3-9", "label": "src/signup.js:3-9" } }
+    { "id": "ev-rule", "type": "code", "claim": "The form asks for an email before creating the account.", "ref": { "path": "src/signup.js", "lines": "3-9", "label": "src/signup.js:3-9" } }
   ],
   "scenes": [
     {
-      "id": "abertura",
+      "id": "opening",
       "type": "TitleScene",
       "duration": 3,
-      "props": { "title": "Como o cadastro funciona" }
+      "props": { "title": "How signup works" }
     },
     {
-      "id": "tela",
+      "id": "screen",
       "type": "UIDemoScene",
       "duration": 6,
       "simulated": true,
-      "narration": "Uma tela de exemplo mostra onde fica o campo de e-mail.",
-      "evidenceIds": ["ev-regra"],
+      "narration": "A sample screen shows where the email field is.",
+      "evidenceIds": ["ev-rule"],
       "props": {
-        "media": "tela-mock",
+        "media": "screen-mock",
         "frame": "browser",
-        "url": "exemplo.local/cadastro",
+        "url": "example.local/signup",
         "highlights": [
-          { "at": 1, "box": { "x": 570, "y": 270, "w": 280, "h": 40 }, "kind": "box", "label": "E-mail" },
+          { "at": 1, "box": { "x": 570, "y": 270, "w": 280, "h": 40 }, "kind": "box", "label": "Email" },
           { "at": 3, "box": { "x": 570, "y": 350, "w": 280, "h": 44 }, "kind": "click" }
         ],
         "zoom": [{ "at": 4, "until": 5.6, "box": { "x": 570, "y": 270, "w": 280, "h": 40 } }]

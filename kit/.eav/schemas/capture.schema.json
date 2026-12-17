@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://everything-as-video/schemas/capture.schema.json",
-  "title": "Roteiro de captura (eav capture, schemaVersion 1)",
-  "description": "Diz como subir o app, que fluxo seguir no navegador e o que gravar. Usado só na sessão de planejamento. Use dados de teste: nunca credenciais reais.",
+  "title": "Capture script (eav capture, schemaVersion 1)",
+  "description": "Says how to start the app, which flow to follow in the browser and what to record. Used only in the planning session. Use test data: never real credentials.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "app", "steps"],
   "properties": {
     "$schema": { "type": "string" },
     "schemaVersion": { "const": 1 },
-    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Nome curto da captura; vira o prefixo dos assets" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Short name of the capture; becomes the prefix of the assets" },
     "app": {
       "type": "object",
       "additionalProperties": false,
@@ -18,19 +18,19 @@
         "url": {
           "type": "string",
           "pattern": "^https?://",
-          "description": "Endereço inicial. {port} é trocado pela porta livre escolhida pelo eav quando há start."
+          "description": "Start address. {port} is replaced by the free port eav picks when start is set."
         },
         "start": {
           "type": "object",
           "additionalProperties": false,
           "required": ["command"],
-          "description": "Como subir o app local. Roda sem shell; a porta escolhida vai na variável PORT.",
+          "description": "How to start the local app. Runs without a shell; the chosen port goes in the PORT variable.",
           "properties": {
             "command": { "type": "string", "minLength": 1 },
             "args": { "type": "array", "items": { "type": "string" } },
-            "cwd": { "type": "string", "description": "Relativo à pasta do roteiro" },
+            "cwd": { "type": "string", "description": "Relative to the capture script folder" },
             "env": { "type": "object", "additionalProperties": { "type": "string" } },
-            "readyPath": { "type": "string", "pattern": "^/", "description": "Caminho consultado até responder (padrão: o caminho de app.url)" },
+            "readyPath": { "type": "string", "pattern": "^/", "description": "Path polled until it responds (default: the path of app.url)" },
             "timeoutSeconds": { "type": "number", "minimum": 1, "maximum": 300, "default": 30 }
           }
         }
@@ -46,27 +46,27 @@
         "deviceScaleFactor": { "type": "number", "minimum": 1, "maximum": 3 }
       }
     },
-    "record": { "type": "boolean", "default": true, "description": "Grava o fluxo inteiro em MP4" },
+    "record": { "type": "boolean", "default": true, "description": "Records the whole flow as MP4" },
     "network": {
       "enum": ["local", "open"],
       "default": "local",
-      "description": "local: só o host do app, localhost e 127.0.0.1 (o resto é bloqueado e registrado). open: qualquer endereço."
+      "description": "local: only the app host, localhost and 127.0.0.1 (everything else is blocked and logged). open: any address."
     },
     "mask": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "Seletores CSS escondidos em prints e na gravação. Campos de senha e [data-eav-mask] já entram sempre."
+      "description": "CSS selectors hidden in screenshots and in the recording. Password fields and [data-eav-mask] are always included."
     },
-    "stepDelayMs": { "type": "integer", "minimum": 0, "maximum": 5000, "default": 500, "description": "Pausa depois de cada passo, para a gravação ficar legível" },
+    "stepDelayMs": { "type": "integer", "minimum": 0, "maximum": 5000, "default": 500, "description": "Pause after each step, so the recording stays readable" },
     "colorScheme": { "enum": ["light", "dark"], "default": "light" },
-    "locale": { "type": "string", "default": "pt-BR" },
+    "locale": { "type": "string", "default": "en-US" },
     "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
   },
   "$defs": {
     "selector": { "type": "string", "minLength": 1 },
     "common": {
       "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
-      "label": { "type": "string", "description": "O que este passo mostra; vira chamada na cena sugerida" }
+      "label": { "type": "string", "description": "What this step shows; becomes a callout in the suggested scene" }
     },
     "step": {
       "type": "object",
@@ -75,7 +75,7 @@
       "allOf": [
         {
           "if": { "properties": { "action": { "const": "goto" } } },
-          "then": { "additionalProperties": false, "required": ["url"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "url": { "type": "string", "minLength": 1, "description": "Caminho (/cadastro) ou endereço completo" } } }
+          "then": { "additionalProperties": false, "required": ["url"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "url": { "type": "string", "minLength": 1, "description": "Path (/signup) or full address" } } }
         },
         {
           "if": { "properties": { "action": { "enum": ["click", "hover", "check"] } } },
@@ -93,9 +93,9 @@
               "label": { "$ref": "#/$defs/common/label" },
               "selector": { "$ref": "#/$defs/selector" },
               "value": { "type": "string" },
-              "valueEnv": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "Lê o valor de uma variável de ambiente (ele nunca vai para os arquivos do run)" },
-              "secret": { "type": "boolean", "description": "Não registra o valor e esconde o campo em prints e na gravação" },
-              "delayMs": { "type": "integer", "minimum": 0, "maximum": 500, "description": "Só type: pausa entre letras" }
+              "valueEnv": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "Reads the value from an environment variable (it never goes into the run files)" },
+              "secret": { "type": "boolean", "description": "Does not log the value and hides the field in screenshots and in the recording" },
+              "delayMs": { "type": "integer", "minimum": 0, "maximum": 500, "description": "type only: pause between characters" }
             }
           }
         },
@@ -128,7 +128,7 @@
               "action": true,
               "id": { "$ref": "#/$defs/common/id" },
               "label": { "$ref": "#/$defs/common/label" },
-              "highlight": { "type": "array", "items": { "$ref": "#/$defs/selector" }, "description": "Elementos cujas caixas viram destaques sugeridos" }
+              "highlight": { "type": "array", "items": { "$ref": "#/$defs/selector" }, "description": "Elements whose boxes become suggested highlights" }
             }
           }
         },

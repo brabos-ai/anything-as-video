@@ -1,14 +1,14 @@
 sequenceDiagram
-  participant C as Cliente
+  participant C as Client
   participant S as signup()
   participant D as db.users
-  C->>S: email, nome
-  alt formato inválido
+  C->>S: email, name
+  alt invalid format
     S-->>C: 422 invalid email
-  else e-mail já cadastrado
+  else email already registered
     S->>D: findByEmail(email)
     S-->>C: 409 already registered
-  else cadastro novo
+  else new signup
     S->>D: insert({ email, name })
     S-->>C: 201 user
   end

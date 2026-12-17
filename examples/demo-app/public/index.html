@@ -1,38 +1,38 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Pomar · Criar conta</title>
+<title>Orchard · Create account</title>
 <link rel="stylesheet" href="/styles.css"/>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true"></span>Pomar</div>
-  <nav><a href="#">Planos</a><a href="#">Ajuda</a><a href="#" class="ghost">Entrar</a></nav>
+  <div class="brand"><span class="logo" aria-hidden="true"></span>Orchard</div>
+  <nav><a href="#">Plans</a><a href="#">Help</a><a href="#" class="ghost">Sign in</a></nav>
 </header>
 <main>
   <section class="intro">
-    <p class="kicker">App de exemplo do everything-as-video</p>
-    <h1>Organize a feira da semana em dois minutos.</h1>
-    <p class="lead">Crie sua conta grátis. Os dados desta página são fictícios.</p>
+    <p class="kicker">everything-as-video sample app</p>
+    <h1>Plan your weekly market run in two minutes.</h1>
+    <p class="lead">Create your free account. The data on this page is fictional.</p>
   </section>
-  <section class="card" id="cadastro">
-    <h2>Criar conta</h2>
+  <section class="card" id="signup">
+    <h2>Create account</h2>
     <form id="form" novalidate>
-      <label>Nome<input id="nome" name="nome" autocomplete="off" placeholder="Seu nome"/></label>
-      <label>E-mail<input id="email" name="email" type="email" autocomplete="off" placeholder="voce@exemplo.com"/>
-        <span class="erro" id="email-error" role="alert" hidden></span></label>
-      <label>Senha<input id="senha" name="senha" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais"/>
-        <span class="erro" id="senha-error" role="alert" hidden></span></label>
-      <button id="criar" type="submit">Criar conta</button>
+      <label>Name<input id="name" name="name" autocomplete="off" placeholder="Your name"/></label>
+      <label>Email<input id="email" name="email" type="email" autocomplete="off" placeholder="you@example.com"/>
+        <span class="error" id="email-error" role="alert" hidden></span></label>
+      <label>Password<input id="password" name="password" type="password" autocomplete="new-password" placeholder="8 characters or more"/>
+        <span class="error" id="password-error" role="alert" hidden></span></label>
+      <button id="create" type="submit">Create account</button>
     </form>
   </section>
-  <section class="card ok" id="sucesso" hidden>
+  <section class="card ok" id="success" hidden>
     <div class="check" aria-hidden="true">✓</div>
-    <h2>Conta criada, <span id="primeiro-nome"></span>!</h2>
-    <p>Enviamos um link de confirmação para <strong id="email-ok"></strong>.</p>
-    <ul><li>Monte sua primeira lista</li><li>Escolha o dia da feira</li></ul>
+    <h2>Account created, <span id="first-name"></span>!</h2>
+    <p>We sent a confirmation link to <strong id="email-ok"></strong>.</p>
+    <ul><li>Build your first list</li><li>Pick your market day</li></ul>
   </section>
 </main>
 <script src="/app.js"></script>

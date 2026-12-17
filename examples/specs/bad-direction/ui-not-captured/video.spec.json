@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Mockup passando por captura",
-    "language": "pt-BR",
+    "title": "Mockup passed off as a capture",
+    "language": "en-US",
     "recipe": "explainer",
-    "recipeReason": "Exemplo de teste: sem app para capturar, a tela é um mockup marcado como simulação.",
+    "recipeReason": "Test example: with no app to capture, the screen is a mockup marked as a simulation.",
     "sources": [
       {
-        "kind": "exemplo",
+        "kind": "example",
         "ref": "examples/specs/bad-direction/ui-not-captured",
-        "note": "spec escrito à mão para testes"
+        "note": "hand-written spec for tests"
       }
     ]
   },
@@ -21,20 +21,20 @@
   "voice": null,
   "assets": [
     {
-      "id": "tela-mock",
-      "path": "assets/tela-mock.png",
+      "id": "screen-mock",
+      "path": "assets/screen-mock.png",
       "provenance": "generated",
       "simulated": false,
       "width": 960,
       "height": 540,
-      "note": "mockup desenhado com ffmpeg para o teste"
+      "note": "mockup drawn with ffmpeg for the test"
     }
   ],
   "evidence": [
     {
-      "id": "ev-regra",
+      "id": "ev-rule",
       "type": "code",
-      "claim": "O formulário pede e-mail antes de criar a conta.",
+      "claim": "The form asks for an email before creating the account.",
       "ref": {
         "path": "src/signup.js",
         "lines": "3-9",
@@ -44,25 +44,25 @@
   ],
   "scenes": [
     {
-      "id": "abertura",
+      "id": "opening",
       "type": "TitleScene",
       "duration": 3,
       "props": {
-        "title": "Como o cadastro funciona"
+        "title": "How signup works"
       }
     },
     {
-      "id": "tela",
+      "id": "screen",
       "type": "UIDemoScene",
       "duration": 6,
-      "narration": "Uma tela de exemplo mostra onde fica o campo de e-mail.",
+      "narration": "A sample screen shows where the email field is.",
       "evidenceIds": [
-        "ev-regra"
+        "ev-rule"
       ],
       "props": {
-        "media": "tela-mock",
+        "media": "screen-mock",
         "frame": "browser",
-        "url": "exemplo.local/cadastro",
+        "url": "example.local/signup",
         "highlights": [
           {
             "at": 1,
@@ -73,7 +73,7 @@
               "h": 40
             },
             "kind": "box",
-            "label": "E-mail"
+            "label": "Email"
           },
           {
             "at": 3,

@@ -7,9 +7,9 @@ import { setupVoice } from '../lib/voice.mjs';
 import { setupTranscribe } from '../lib/transcribe.mjs';
 import { kitDir } from '../lib/paths.mjs';
 
-export const summary = 'Baixa e fixa as dependências de render (npm ci com lock + Chromium) num cache local';
+export const summary = 'Downloads and pins the render dependencies (npm ci with lock + Chromium) in a local cache';
 export const usage = 'eav setup [--profile minimal|full] [--voice] [--transcribe] [--skip-browser] [--project] [--json]';
-export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo Kokoro (release do kokoro-onnx no GitHub; Hugging Face como alternativa). Com --transcribe (ou --profile full), instala a transcrição local do eav ingest: sherpa-onnx-node pelo package-lock do kit e o modelo Whisper small em ONNX (release asr-models do sherpa-onnx no GitHub, sha256 fixo; EAV_TRANSCRIBE_MODEL=base baixa o modelo menor). Depois do setup, o render, a narração e a transcrição funcionam sem rede.';
+export const details = 'Reads deps/deps.lock.json and refuses an engine/package-lock.json with a different hash. With --voice (or --profile full), also installs the Kokoro voice: Python with pinned hashes and the Kokoro model (kokoro-onnx release on GitHub; Hugging Face as an alternative). With --transcribe (or --profile full), installs local transcription for eav ingest: sherpa-onnx-node from the kit package-lock and the Whisper small ONNX model (sherpa-onnx asr-models release on GitHub, pinned sha256; EAV_TRANSCRIBE_MODEL=base downloads the smaller model). After setup, render, narration and transcription work offline.';
 export const options = {
   profile: { type: 'string', env: 'EAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },
@@ -21,7 +21,7 @@ export const options = {
 
 export async function run(v) {
   const profile = v.profile ?? 'minimal';
-  if (!['minimal', 'full'].includes(profile)) throw new EavError('--profile aceita minimal ou full.');
+  if (!['minimal', 'full'].includes(profile)) throw new EavError('--profile accepts minimal or full.');
   const inst = findInstall({ project: v.project, global: v.global });
   const steps = [];
   let engineDir;
@@ -34,29 +34,29 @@ export async function run(v) {
     const want = lock?.items?.engine?.sha256;
     const got = exists(lockFile) ? sha256File(lockFile) : null;
     if (!want || want !== got) {
-      throw new EavError('engine/package-lock.json não confere com deps/deps.lock.json.', { hint: 'Rode "eav validate --repair" ou "eav update" para restaurar o kit.' });
+      throw new EavError('engine/package-lock.json does not match deps/deps.lock.json.', { hint: 'Run "eav validate --repair" or "eav update" to restore the kit.' });
     }
     const state = readJson(path.join(engineDir, '.setup.json')) ?? {};
     const installed = exists(path.join(engineDir, 'node_modules', 'hyperframes', 'package.json'));
-    if (installed && state.lockSha === got) steps.push({ step: 'engine', status: 'skipped', detail: 'já instalado com este lock' });
+    if (installed && state.lockSha === got) steps.push({ step: 'engine', status: 'skipped', detail: 'already installed with this lock' });
     else {
       const npm = which('npm');
-      if (!npm) throw new EavError('O setup precisa de npm para instalar as dependências fixadas.', { hint: 'Instale o Node 22.19+ com npm.' });
+      if (!npm) throw new EavError('Setup needs npm to install the pinned dependencies.', { hint: 'Install Node 22.19+ with npm.' });
       const r = exec('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], {
         cwd: engineDir,
         env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1', PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: '1' },
         shell: process.platform === 'win32',
       });
-      if (r.status !== 0) throw new EavError(`npm ci falhou: ${(r.stderr || r.stdout).slice(-1200)}`);
-      steps.push({ step: 'engine', status: 'done', detail: 'npm ci com versões fixadas' });
+      if (r.status !== 0) throw new EavError(`npm ci failed: ${(r.stderr || r.stdout).slice(-1200)}`);
+      steps.push({ step: 'engine', status: 'done', detail: 'npm ci with pinned versions' });
     }
     fs.mkdirSync(path.join(root, 'cache', 'hyperframes'), { recursive: true, mode: 0o700 });
   } else {
     const self = locateSelf();
-    if (self.kind !== 'repo') throw new EavError('Nenhuma instalação encontrada.', { hint: 'Instale primeiro com install.sh/install.ps1.' });
+    if (self.kind !== 'repo') throw new EavError('No installation found.', { hint: 'Install first with install.sh/install.ps1.' });
     engineDir = self.base;
-    if (!exists(path.join(engineDir, 'node_modules', 'hyperframes'))) throw new EavError('No repositório, rode "npm install" antes do setup.');
-    steps.push({ step: 'engine', status: 'skipped', detail: 'checkout do repositório: usa o node_modules do repo' });
+    if (!exists(path.join(engineDir, 'node_modules', 'hyperframes'))) throw new EavError('In the repository, run "npm install" before setup.');
+    steps.push({ step: 'engine', status: 'skipped', detail: 'repository checkout: uses the repo node_modules' });
   }
   const engine = describeEngine(engineDir, root);
   let browserPath = null;
@@ -64,10 +64,10 @@ export async function run(v) {
     const env = hyperframesEnv(engine);
     delete env.HYPERFRAMES_BROWSER_PATH;
     const ens = exec(process.execPath, [engine.hyperframes.bin, 'browser', 'ensure'], { env });
-    if (ens.status !== 0) throw new EavError(`hyperframes browser ensure falhou: ${(ens.stderr || ens.stdout).slice(-800)}`);
+    if (ens.status !== 0) throw new EavError(`hyperframes browser ensure failed: ${(ens.stderr || ens.stdout).slice(-800)}`);
     const p = exec(process.execPath, [engine.hyperframes.bin, 'browser', 'path'], { env });
     browserPath = p.stdout.trim().split('\n').filter((l) => l.startsWith('/') || /^[A-Za-z]:\\/.test(l)).pop() ?? null;
-    steps.push({ step: 'chrome', status: 'done', detail: browserPath ?? 'baixado' });
+    steps.push({ step: 'chrome', status: 'done', detail: browserPath ?? 'downloaded' });
   }
   const state = {
     profile,
@@ -89,6 +89,6 @@ export async function run(v) {
   }
   writeJson(path.join(engineDir, '.setup.json'), state);
   const result = { status: 'done', profile, engine: engineDir, steps, versions: state.versions, browserPath };
-  const text = [`Setup (${profile}) pronto em ${engineDir}`, ...steps.map((s) => `  ${s.step}: ${s.status} (${s.detail})`), 'Confira com: eav doctor --offline'].join('\n');
+  const text = [`Setup (${profile}) ready in ${engineDir}`, ...steps.map((s) => `  ${s.step}: ${s.status} (${s.detail})`), 'Check with: eav doctor --offline'].join('\n');
   return { result, text };
 }

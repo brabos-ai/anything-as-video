@@ -1,11 +1,11 @@
 import path from 'node:path';
 import { EavError, exists, readJson } from './util.mjs';
 
-/** Carrega um tema: themes/custom/<nome>.json tem prioridade sobre themes/<nome>.json. */
+/** Loads a theme: themes/custom/<name>.json takes priority over themes/<name>.json. */
 export function loadTheme(kit, name = 'default') {
   const candidates = [path.join(kit, 'themes', 'custom', `${name}.json`), path.join(kit, 'themes', `${name}.json`)];
   const file = candidates.find(exists);
-  if (!file) throw new EavError(`Tema "${name}" não encontrado.`, { hint: `Procurei em ${candidates.join(' e ')}.` });
+  if (!file) throw new EavError(`Theme "${name}" not found.`, { hint: `Looked in ${candidates.join(' and ')}.` });
   const theme = readJson(file);
   if (name !== 'default' && !theme.colors?.bg) {
     const base = readJson(path.join(kit, 'themes', 'default.json'));
@@ -40,7 +40,7 @@ function luminance({ r, g, b }) {
   return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
 }
 
-/** Contraste WCAG entre duas cores do tema. Cores com transparência são compostas sobre bg. */
+/** WCAG contrast between two theme colors. Colors with transparency are composited over bg. */
 export function contrast(theme, fgName, bgName) {
   const base = parseColor(theme.colors.bg);
   let fg = parseColor(theme.colors[fgName]);

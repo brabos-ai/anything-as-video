@@ -17,7 +17,7 @@ export function schemaValidator(kit, name) {
   const file = path.join(kit, 'schemas', `${name}.schema.json`);
   if (cache.has(file)) return cache.get(file);
   const schema = readJson(file);
-  if (!schema) throw new EavError(`Schema ${name} não encontrado em ${file}.`);
+  if (!schema) throw new EavError(`Schema ${name} not found at ${file}.`);
   const ajv = new Ajv2020({ allErrors: true, strict: false, useDefaults: true });
   addFormats(ajv);
   const v = ajv.compile(schema);
@@ -26,16 +26,16 @@ export function schemaValidator(kit, name) {
 }
 
 export function ajvMessages(errors = []) {
-  // Erros de if/then repetem a mesma falha; mostra os mais específicos.
+  // if/then errors repeat the same failure; show the most specific ones.
   const out = [];
   const seen = new Set();
   for (const e of errors) {
     if (e.keyword === 'if' || e.keyword === 'allOf') continue;
     let msg = e.message;
     if (e.keyword === 'additionalProperties' || e.keyword === 'unevaluatedProperties') {
-      msg = `campo não permitido: ${e.params.additionalProperty ?? e.params.unevaluatedProperty}`;
-    } else if (e.keyword === 'enum') msg = `deve ser um de: ${e.params.allowedValues.join(', ')}`;
-    else if (e.keyword === 'not' && /path/.test(e.schemaPath)) msg = 'caminho precisa ser local e relativo ao run (sem URL, sem "/" inicial, sem "..")';
+      msg = `field not allowed: ${e.params.additionalProperty ?? e.params.unevaluatedProperty}`;
+    } else if (e.keyword === 'enum') msg = `must be one of: ${e.params.allowedValues.join(', ')}`;
+    else if (e.keyword === 'not' && /path/.test(e.schemaPath)) msg = 'path must be local and relative to the run (no URL, no leading "/", no "..")';
     const key = `${e.instancePath}|${msg}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -44,19 +44,19 @@ export function ajvMessages(errors = []) {
   return out;
 }
 
-/** Lê o spec de um run ou de um arquivo. Devolve { spec, specFile, runDir }. */
+/** Reads the spec from a run or a file. Returns { spec, specFile, runDir }. */
 export function loadSpec(target) {
   const abs = path.resolve(target);
   let specFile = abs;
   if (exists(abs) && fs.statSync(abs).isDirectory()) specFile = path.join(abs, 'video.spec.json');
-  if (!exists(specFile)) throw new EavError(`Não achei o spec em ${specFile}.`, { hint: 'Passe a pasta do run ou o caminho do video.spec.json.' });
+  if (!exists(specFile)) throw new EavError(`Spec not found at ${specFile}.`, { hint: 'Pass the run folder or the path to video.spec.json.' });
   const spec = readJson(specFile);
   return { spec, specFile, runDir: path.dirname(specFile) };
 }
 
 /**
- * Validação do spec: schema + checagens de sentido (ids, arquivos, voz).
- * Não inclui as regras de direção (essas ficam em direction.mjs).
+ * Spec validation: schema + sanity checks (ids, files, voice).
+ * Does not include the direction rules (those live in direction.mjs).
  */
 export function validateSpec(spec, { kit, runDir }) {
   const validate = schemaValidator(kit, 'video.spec');
@@ -69,7 +69,7 @@ export function validateSpec(spec, { kit, runDir }) {
   const ids = (list, what) => {
     const map = new Map();
     for (const [i, item] of list.entries()) {
-      if (map.has(item.id)) errors.push({ code: 'duplicate-id', path: `/${what}/${i}/id`, message: `id repetido: ${item.id}` });
+      if (map.has(item.id)) errors.push({ code: 'duplicate-id', path: `/${what}/${i}/id`, message: `duplicate id: ${item.id}` });
       map.set(item.id, item);
     }
     return map;
@@ -80,14 +80,14 @@ export function validateSpec(spec, { kit, runDir }) {
   const root = path.resolve(runDir);
   for (const [i, a] of (spec.assets ?? []).entries()) {
     const abs = path.resolve(root, a.path);
-    if (!abs.startsWith(root + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `asset fora da pasta do run: ${a.path}` });
-    else if (!exists(abs)) errors.push({ code: 'asset-missing', path: `/assets/${i}/path`, message: `arquivo não existe: ${a.path}` });
+    if (!abs.startsWith(root + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `asset outside the run folder: ${a.path}` });
+    else if (!exists(abs)) errors.push({ code: 'asset-missing', path: `/assets/${i}/path`, message: `file does not exist: ${a.path}` });
     else {
       const real = fs.realpathSync(abs);
-      if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `link simbólico aponta para fora do run: ${a.path}` });
+      if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `symbolic link points outside the run: ${a.path}` });
     }
   }
-  // materiais registrados no run (eav plan, eav capture, eav ingest) também contam como fonte
+  // materials registered in the run (eav plan, eav capture, eav ingest) also count as sources
   let runMaterials = new Set();
   try {
     const mf = runDir ? path.join(runDir, 'materials.json') : null;
@@ -99,26 +99,26 @@ export function validateSpec(spec, { kit, runDir }) {
     runMaterials = new Set();
   }
   for (const [i, e] of (spec.evidence ?? []).entries()) {
-    if (e.type === 'web' && !e.ref.url) warnings.push({ code: 'evidence-web-url', path: `/evidence/${i}`, message: 'evidência web sem ref.url' });
+    if (e.type === 'web' && !e.ref.url) warnings.push({ code: 'evidence-web-url', path: `/evidence/${i}`, message: 'web evidence without ref.url' });
     if (e.ref.material && !assets.has(e.ref.material) && !runMaterials.has(e.ref.material) && !(spec.meta.sources ?? []).some((s) => s.ref === e.ref.material)) {
-      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" não é asset, fonte do spec nem material do run` });
+      warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" is not an asset, a spec source or a run material` });
     }
   }
   for (const [i, s] of spec.scenes.entries()) {
     for (const id of s.evidenceIds ?? []) {
-      if (!evidence.has(id)) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/evidenceIds`, message: `evidência inexistente: ${id}` });
+      if (!evidence.has(id)) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/evidenceIds`, message: `unknown evidence: ${id}` });
     }
     if (s.type === 'DiagramScene' && !assets.has(s.props.asset)) {
-      errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/asset`, message: `asset inexistente: ${s.props.asset}` });
+      errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/asset`, message: `unknown asset: ${s.props.asset}` });
     }
     if (s.type === 'UIDemoScene') {
       const a = assets.get(s.props.media);
-      if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/media`, message: `asset inexistente: ${s.props.media}` });
-      else if (!['image', 'video'].includes(mediaKind(a.path)) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
+      if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/media`, message: `unknown asset: ${s.props.media}` });
+      else if (!['image', 'video'].includes(mediaKind(a.path)) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene accepts .png, .jpg, .webp or .mp4/.webm (got ${a.path})` });
       else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) >= a.duration) {
-        errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s passa do fim da gravação (${a.duration}s)` });
+        errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s is past the end of the recording (${a.duration}s)` });
       } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + s.duration > a.duration + 0.5) {
-        warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `a cena passa ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s do fim da gravação; o último quadro fica parado` });
+        warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `the scene runs ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s past the end of the recording; the last frame freezes` });
       }
     }
     if (s.type === 'MediaClipScene') {
@@ -126,33 +126,33 @@ export function validateSpec(spec, { kit, runDir }) {
       const a = assets.get(p.media);
       const kind = a ? mediaKind(a.path) : null;
       const at = `/scenes/${i}/props`;
-      if (!a) errors.push({ code: 'asset-unknown', path: `${at}/media`, message: `asset inexistente: ${p.media}` });
-      else if (!kind || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `${at}/media`, message: `MediaClipScene aceita vídeo, imagem (.png .jpg .webp) ou áudio (recebeu ${a.path})` });
+      if (!a) errors.push({ code: 'asset-unknown', path: `${at}/media`, message: `unknown asset: ${p.media}` });
+      else if (!kind || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `${at}/media`, message: `MediaClipScene accepts video, image (.png .jpg .webp) or audio (got ${a.path})` });
       else {
-        if (kind === 'image' && (p.mediaStart !== undefined || p.mediaEnd !== undefined)) warnings.push({ code: 'media-image-time', path: `${at}/mediaStart`, message: 'mediaStart/mediaEnd não valem para imagem' });
+        if (kind === 'image' && (p.mediaStart !== undefined || p.mediaEnd !== undefined)) warnings.push({ code: 'media-image-time', path: `${at}/mediaStart`, message: 'mediaStart/mediaEnd do not apply to images' });
         if (kind !== 'image') {
           const start = p.mediaStart ?? 0;
-          if (p.mediaEnd !== undefined && p.mediaEnd <= start) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd (${p.mediaEnd}s) precisa ser maior que mediaStart (${start}s)` });
-          if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s passa do fim da mídia (${a.duration}s)` });
-          else if (a.duration && p.mediaEnd !== undefined && p.mediaEnd > a.duration + 0.5) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd ${p.mediaEnd}s passa do fim da mídia (${a.duration}s)` });
-          if (p.mediaEnd !== undefined && p.mediaEnd - start > s.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `o trecho tem ${Math.round((p.mediaEnd - start) * 10) / 10}s e a cena ${s.duration}s; o fim do trecho fica de fora` });
+          if (p.mediaEnd !== undefined && p.mediaEnd <= start) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd (${p.mediaEnd}s) must be greater than mediaStart (${start}s)` });
+          if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s is past the end of the media (${a.duration}s)` });
+          else if (a.duration && p.mediaEnd !== undefined && p.mediaEnd > a.duration + 0.5) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd ${p.mediaEnd}s is past the end of the media (${a.duration}s)` });
+          if (p.mediaEnd !== undefined && p.mediaEnd - start > s.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `the clip is ${Math.round((p.mediaEnd - start) * 10) / 10}s and the scene ${s.duration}s; the end of the clip is left out` });
         }
         if (kind === 'audio' && p.visual) {
           const v = assets.get(p.visual);
-          if (!v) errors.push({ code: 'asset-unknown', path: `${at}/visual`, message: `asset inexistente: ${p.visual}` });
-          else if (mediaKind(v.path) !== 'image') errors.push({ code: 'media-kind', path: `${at}/visual`, message: `visual precisa ser imagem (recebeu ${v.path})` });
+          if (!v) errors.push({ code: 'asset-unknown', path: `${at}/visual`, message: `unknown asset: ${p.visual}` });
+          else if (mediaKind(v.path) !== 'image') errors.push({ code: 'media-kind', path: `${at}/visual`, message: `visual must be an image (got ${v.path})` });
         }
-        if (kind !== 'audio' && p.visual) warnings.push({ code: 'media-visual', path: `${at}/visual`, message: 'visual só vale para áudio' });
-        if ((p.audio ?? 'original') === 'original' && kind !== 'image' && a.hasAudio === false) warnings.push({ code: 'media-no-audio', path: `${at}/audio`, message: `${a.id} não tem áudio; o trecho sai mudo` });
+        if (kind !== 'audio' && p.visual) warnings.push({ code: 'media-visual', path: `${at}/visual`, message: 'visual only applies to audio' });
+        if ((p.audio ?? 'original') === 'original' && kind !== 'image' && a.hasAudio === false) warnings.push({ code: 'media-no-audio', path: `${at}/audio`, message: `${a.id} has no audio; the clip will be silent` });
         for (const [k, c] of (p.transcript ?? []).entries()) {
-          if (c.end < c.start) errors.push({ code: 'transcript-time', path: `${at}/transcript/${k}`, message: 'fala com fim antes do início' });
+          if (c.end < c.start) errors.push({ code: 'transcript-time', path: `${at}/transcript/${k}`, message: 'speech segment ends before it starts' });
         }
       }
     }
     if (s.type === 'DataFlowScene') {
       const nodes = new Set(s.props.nodes.map((n) => n.id));
       for (const [j, e] of (s.props.edges ?? []).entries()) {
-        if (!nodes.has(e.from) || !nodes.has(e.to)) errors.push({ code: 'edge-unknown-node', path: `/scenes/${i}/props/edges/${j}`, message: `aresta liga nó inexistente (${e.from} -> ${e.to})` });
+        if (!nodes.has(e.from) || !nodes.has(e.to)) errors.push({ code: 'edge-unknown-node', path: `/scenes/${i}/props/edges/${j}`, message: `edge links an unknown node (${e.from} -> ${e.to})` });
       }
     }
   }

@@ -5,13 +5,13 @@ import { findInstall } from '../lib/paths.mjs';
 import { keyPath, plannedFiles, repairSource, trackList, verifyInstall } from '../lib/installer.mjs';
 import { ensureGitignore } from '../lib/gitignore.mjs';
 
-export const summary = 'Confere os arquivos instalados contra os hashes do manifesto (--repair restaura)';
-export const usage = 'eav validate [--repair] [--from <pasta>] [--project] [--json]';
+export const summary = 'Checks the installed files against the manifest hashes (--repair restores them)';
+export const usage = 'eav validate [--repair] [--from <folder>] [--project] [--json]';
 export const options = { repair: { type: 'boolean' }, from: { type: 'string' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export async function run(v) {
   const inst = findInstall({ project: v.project, global: v.global });
-  if (!inst) throw new EavError('Nenhuma instalação encontrada.');
+  if (!inst) throw new EavError('No installation found.');
   const { layout, manifest } = inst;
   let check = verifyInstall(layout, manifest);
   const repaired = [];
@@ -26,13 +26,13 @@ export async function run(v) {
     const broken = [...check.missing, ...check.modified];
     if (broken.length) {
       const src = repairSource(manifest, v.from);
-      if (!src) errors.push('Sem origem para restaurar arquivos. Use --from <pasta do release ou do repositório> ou "eav update".');
+      if (!src) errors.push('No source to restore files from. Use --from <release or repository folder> or "eav update".');
       else {
         const { files } = plannedFiles(src, manifest.providers);
         for (const key of broken) {
           const entry = files.get(key);
           if (!entry) {
-            errors.push(`A origem não tem ${key}.`);
+            errors.push(`The source does not have ${key}.`);
             continue;
           }
           const dest = keyPath(key, layout, check.providerMap);
@@ -61,12 +61,12 @@ export async function run(v) {
     repaired,
     errors,
   };
-  const lines = [ok ? `Instalação íntegra (${Object.keys(manifest.files).length} arquivos).` : 'Instalação com problemas:'];
-  for (const k of check.missing) lines.push(`  faltando: ${k}`);
-  for (const k of check.modified) lines.push(`  alterado: ${k}`);
-  for (const g of giBad) lines.push(`  .gitignore ${g.state === 'missing' ? 'faltando' : 'alterado'}: ${g.dir}`);
-  for (const r of repaired) lines.push(`  restaurado: ${r}`);
+  const lines = [ok ? `Installation intact (${Object.keys(manifest.files).length} files).` : 'Installation has problems:'];
+  for (const k of check.missing) lines.push(`  missing: ${k}`);
+  for (const k of check.modified) lines.push(`  modified: ${k}`);
+  for (const g of giBad) lines.push(`  .gitignore ${g.state === 'missing' ? 'missing' : 'modified'}: ${g.dir}`);
+  for (const r of repaired) lines.push(`  restored: ${r}`);
   for (const e of errors) lines.push(`  ${e}`);
-  if (!ok && !v.repair) lines.push('Rode "eav validate --repair" para restaurar.');
+  if (!ok && !v.repair) lines.push('Run "eav validate --repair" to restore.');
   return { result, text: lines.join('\n') };
 }

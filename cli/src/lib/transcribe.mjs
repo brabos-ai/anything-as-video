@@ -5,27 +5,27 @@ import { EavError, exists, readJson, run, sha256File, which, writeJson } from '.
 import { findInstall, globalRoot } from './paths.mjs';
 
 /**
- * Transcrição local (fase 4) com sherpa-onnx + Whisper em ONNX.
+ * Local transcription (phase 4) with sherpa-onnx + Whisper in ONNX.
  *
- * eav setup --transcribe instala, com rede, o sherpa-onnx-node pelo package-lock do kit numa
- * pasta de cache e baixa o modelo do release asr-models do sherpa-onnx no GitHub (sha256 fixo).
- * Depois disso a transcrição roda sem rede. O Whisper não devolve tempos por palavra aqui, então
- * o áudio é cortado nas pausas (silencedetect do FFmpeg) em trechos de até ~12 s, e cada trecho
- * vira um segmento com início e fim.
+ * eav setup --transcribe installs, with network access, sherpa-onnx-node from the kit's package-lock
+ * into a cache folder and downloads the model from sherpa-onnx's asr-models release on GitHub (pinned sha256).
+ * After that, transcription runs offline. Whisper does not return per-word timings here, so
+ * the audio is cut at pauses (FFmpeg silencedetect) into chunks of up to ~12 s, and each chunk
+ * becomes a segment with a start and an end.
  */
 
 const RATE = 16000;
-const MAX_CHUNK = 12; // trechos maiores que isso o Whisper corta o texto
+const MAX_CHUNK = 12; // Whisper truncates the text of chunks longer than this
 const MIN_CHUNK = 0.6;
 const LANG = { 'pt-BR': 'pt', 'en-US': 'en' };
 
 export function transcribeLock(kit) {
   const lock = readJson(path.join(kit, 'transcribe', 'transcribe.lock.json'));
-  if (!lock) throw new EavError('transcribe/transcribe.lock.json não está no kit.', { hint: 'Rode "eav validate --repair".' });
+  if (!lock) throw new EavError('transcribe/transcribe.lock.json is missing from the kit.', { hint: 'Run "eav validate --repair".' });
   return lock;
 }
 
-/** Pasta da transcrição: EAV_TRANSCRIBE_DIR, <instalação>/cache/transcribe ou ~/.eav/cache/transcribe. */
+/** Transcription folder: EAV_TRANSCRIBE_DIR, <install>/cache/transcribe or ~/.eav/cache/transcribe. */
 export function transcribeDir(opts = {}) {
   if (process.env.EAV_TRANSCRIBE_DIR) return path.resolve(process.env.EAV_TRANSCRIBE_DIR);
   const inst = findInstall(opts);
@@ -35,25 +35,25 @@ export function transcribeDir(opts = {}) {
 function pickModel(lock) {
   const name = process.env.EAV_TRANSCRIBE_MODEL ?? lock.defaultModel;
   const m = lock.models[name];
-  if (!m) throw new EavError(`EAV_TRANSCRIBE_MODEL=${name} não existe no lock (tenho ${Object.keys(lock.models).join(', ')}).`);
+  if (!m) throw new EavError(`EAV_TRANSCRIBE_MODEL=${name} is not in the lock (available: ${Object.keys(lock.models).join(', ')}).`);
   return { name, ...m };
 }
 
-/** O que está instalado. ready=true quando dá para transcrever sem rede. */
+/** What is installed. ready=true when transcription can run offline. */
 export function transcribeStatus(opts = {}) {
-  if (process.env.EAV_TRANSCRIBE_STUB === '1') return { ready: true, stub: true, dir: null, detail: 'transcrição de teste (EAV_TRANSCRIBE_STUB=1, só para testes)' };
+  if (process.env.EAV_TRANSCRIBE_STUB === '1') return { ready: true, stub: true, dir: null, detail: 'test transcription (EAV_TRANSCRIBE_STUB=1, tests only)' };
   const dir = transcribeDir(opts);
   const state = readJson(path.join(dir, 'state.json'));
   const missing = [];
   if (!exists(path.join(dir, 'node', 'node_modules', 'sherpa-onnx-node', 'package.json'))) missing.push('sherpa-onnx-node');
   const model = state?.model;
-  if (!model || !['encoder', 'decoder', 'tokens'].every((k) => exists(path.join(dir, model[k])))) missing.push('modelo');
+  if (!model || !['encoder', 'decoder', 'tokens'].every((k) => exists(path.join(dir, model[k])))) missing.push('model');
   return {
     ready: missing.length === 0,
     dir,
     state,
     missing,
-    detail: missing.length ? `falta ${missing.join(', ')}` : `sherpa-onnx ${state.package.version}, Whisper ${model.name}`,
+    detail: missing.length ? `missing ${missing.join(', ')}` : `sherpa-onnx ${state.package.version}, Whisper ${model.name}`,
   };
 }
 
@@ -61,17 +61,17 @@ function download(url, dest, hosts) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.part`;
   const r = run('curl', ['-fsSL', '--retry', '3', '-o', tmp, url]);
-  if (r.missing) throw new EavError('O setup da transcrição precisa do curl para baixar o modelo.');
+  if (r.missing) throw new EavError('Transcription setup needs curl to download the model.');
   if (r.status !== 0) {
     fs.rmSync(tmp, { force: true });
-    throw new EavError(`não consegui baixar ${url}: ${r.stderr.trim().slice(-300)}`, { code: 'transcribe-download', hint: `Verifique se a rede libera ${hosts.join(', ')}.` });
+    throw new EavError(`could not download ${url}: ${r.stderr.trim().slice(-300)}`, { code: 'transcribe-download', hint: `Check that the network allows ${hosts.join(', ')}.` });
   }
   fs.renameSync(tmp, dest);
 }
 
 /**
- * Prepara a transcrição (com rede): npm ci do sherpa-onnx-node com o lock do kit e o modelo
- * Whisper do release do sherpa-onnx, conferido pelo sha256 do lock.
+ * Prepares transcription (with network access): npm ci of sherpa-onnx-node with the kit's lock, and the
+ * Whisper model from the sherpa-onnx release, verified against the lock's sha256.
  */
 export function setupTranscribe({ kit, opts = {}, log = () => {} }) {
   const lock = transcribeLock(kit);
@@ -82,51 +82,51 @@ export function setupTranscribe({ kit, opts = {}, log = () => {} }) {
   const lockFile = path.join(kit, 'transcribe', 'package-lock.json');
   const lockSha = sha256File(lockFile);
   if (lockSha !== lock.package.lockSha256) {
-    throw new EavError('transcribe/package-lock.json não confere com transcribe.lock.json.', { hint: 'Rode "eav validate --repair" ou "eav update".' });
+    throw new EavError('transcribe/package-lock.json does not match transcribe.lock.json.', { hint: 'Run "eav validate --repair" or "eav update".' });
   }
   const nodeDir = path.join(dir, 'node');
   const installed = exists(path.join(nodeDir, 'node_modules', 'sherpa-onnx-node', 'package.json'));
-  if (installed && prev.package?.lockSha256 === lockSha) steps.push({ step: 'transcrição: pacote', status: 'skipped', detail: 'já instalado com este lock' });
+  if (installed && prev.package?.lockSha256 === lockSha) steps.push({ step: 'transcription: package', status: 'skipped', detail: 'already installed with this lock' });
   else {
-    if (!which('npm')) throw new EavError('O setup da transcrição precisa de npm.', { hint: 'Instale o Node 22.19+ com npm.' });
+    if (!which('npm')) throw new EavError('Transcription setup needs npm.', { hint: 'Install Node 22.19+ with npm.' });
     fs.rmSync(nodeDir, { recursive: true, force: true });
     fs.mkdirSync(nodeDir, { recursive: true });
     fs.copyFileSync(path.join(kit, 'transcribe', 'package.json'), path.join(nodeDir, 'package.json'));
     fs.copyFileSync(lockFile, path.join(nodeDir, 'package-lock.json'));
-    log('instalando sherpa-onnx-node (versões fixadas pelo lock)');
-    // --ignore-scripts: o pacote não precisa de script de instalação; o binário vem pronto no pacote da plataforma
+    log('installing sherpa-onnx-node (versions pinned by the lock)');
+    // --ignore-scripts: the package needs no install script; the binary ships prebuilt in the platform package
     const r = run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: nodeDir, shell: process.platform === 'win32' });
-    if (r.status !== 0) throw new EavError(`npm ci da transcrição falhou: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Confira o acesso a registry.npmjs.org.' });
-    steps.push({ step: 'transcrição: pacote', status: 'done', detail: `sherpa-onnx-node ${lock.package.version}` });
+    if (r.status !== 0) throw new EavError(`transcription npm ci failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Check access to registry.npmjs.org.' });
+    steps.push({ step: 'transcription: package', status: 'done', detail: `sherpa-onnx-node ${lock.package.version}` });
   }
   const m = pickModel(lock);
   const modelDir = path.join('model', m.dir);
   const files = { encoder: path.join(modelDir, m.encoder), decoder: path.join(modelDir, m.decoder), tokens: path.join(modelDir, m.tokens) };
   const have = prev.model?.name === m.name && prev.model?.sha256 === m.sha256 && Object.values(files).every((f) => exists(path.join(dir, f)));
-  if (have) steps.push({ step: 'transcrição: modelo', status: 'skipped', detail: `Whisper ${m.name} já baixado` });
+  if (have) steps.push({ step: 'transcription: model', status: 'skipped', detail: `Whisper ${m.name} already downloaded` });
   else {
     const archive = path.join(dir, 'download', m.file);
     const url = `https://github.com/${m.repo}/releases/download/${m.tag}/${m.file}`;
     if (!(exists(archive) && sha256File(archive) === m.sha256)) {
-      log(`baixando o modelo Whisper ${m.name} (${Math.round(m.bytes / 1e6)} MB) do release ${m.tag} de ${m.repo}`);
+      log(`downloading the Whisper ${m.name} model (${Math.round(m.bytes / 1e6)} MB) from release ${m.tag} of ${m.repo}`);
       download(url, archive, lock.hosts);
     }
     const got = sha256File(archive);
     if (got !== m.sha256) {
       fs.rmSync(archive, { force: true });
-      throw new EavError(`${m.file} veio com sha256 ${got}, o lock pede ${m.sha256}.`, { code: 'transcribe-hash' });
+      throw new EavError(`${m.file} has sha256 ${got}, the lock expects ${m.sha256}.`, { code: 'transcribe-hash' });
     }
-    log('extraindo o modelo');
+    log('extracting the model');
     const tmp = path.join(dir, 'model', `.tmp-${m.name}`);
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.mkdirSync(tmp, { recursive: true });
     const t = run('tar', ['--no-same-owner', '-xjf', archive, '-C', tmp, `${m.dir}/${m.encoder}`, `${m.dir}/${m.decoder}`, `${m.dir}/${m.tokens}`]);
-    if (t.status !== 0) throw new EavError(`não consegui extrair ${m.file}: ${t.stderr.trim().slice(-400)}`, { hint: 'O setup usa tar com bzip2.' });
+    if (t.status !== 0) throw new EavError(`could not extract ${m.file}: ${t.stderr.trim().slice(-400)}`, { hint: 'Setup uses tar with bzip2.' });
     fs.rmSync(path.join(dir, modelDir), { recursive: true, force: true });
     fs.renameSync(path.join(tmp, m.dir), path.join(dir, modelDir));
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(archive, { force: true });
-    steps.push({ step: 'transcrição: modelo', status: 'done', detail: `Whisper ${m.name} (${m.repo}@${m.tag})` });
+    steps.push({ step: 'transcription: model', status: 'done', detail: `Whisper ${m.name} (${m.repo}@${m.tag})` });
   }
   const state = {
     engine: 'sherpa-onnx',
@@ -134,7 +134,7 @@ export function setupTranscribe({ kit, opts = {}, log = () => {} }) {
     model: { name: m.name, repo: m.repo, tag: m.tag, file: m.file, sha256: m.sha256, license: m.license, ...files },
     at: new Date().toISOString(),
   };
-  // confere se o binário carrega nesta máquina
+  // checks that the binary loads on this machine
   loadSherpa(dir);
   writeJson(path.join(dir, 'state.json'), state);
   return { dir, steps, state };
@@ -145,14 +145,14 @@ function loadSherpa(dir) {
     const req = createRequire(path.join(dir, 'node', 'package.json'));
     return req('sherpa-onnx-node');
   } catch (err) {
-    throw new EavError(`o sherpa-onnx-node não carregou nesta máquina: ${String(err.message).slice(0, 300)}`, { hint: 'Rode "eav setup --transcribe" de novo.' });
+    throw new EavError(`sherpa-onnx-node failed to load on this machine: ${String(err.message).slice(0, 300)}`, { hint: 'Run "eav setup --transcribe" again.' });
   }
 }
 
-/** Lê um WAV PCM 16 bits mono (o que o extractWav gera) como Float32Array. */
+/** Reads a mono 16-bit PCM WAV (what extractWav produces) as a Float32Array. */
 export function readWav16(file) {
   const b = fs.readFileSync(file);
-  if (b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 12) !== 'WAVE') throw new EavError(`não é WAV: ${file}`);
+  if (b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 12) !== 'WAVE') throw new EavError(`not a WAV file: ${file}`);
   let off = 12;
   let rate = 0;
   let bits = 0;
@@ -165,7 +165,7 @@ export function readWav16(file) {
       rate = b.readUInt32LE(off + 12);
       bits = b.readUInt16LE(off + 22);
     } else if (id === 'data') {
-      if (bits !== 16 || channels !== 1) throw new EavError(`WAV precisa ser mono 16 bits: ${file}`);
+      if (bits !== 16 || channels !== 1) throw new EavError(`WAV must be mono 16-bit: ${file}`);
       const n = Math.floor(Math.min(size, b.length - off - 8) / 2);
       const out = new Float32Array(n);
       for (let i = 0; i < n; i++) out[i] = b.readInt16LE(off + 8 + i * 2) / 32768;
@@ -173,17 +173,17 @@ export function readWav16(file) {
     }
     off += 8 + size + (size % 2);
   }
-  throw new EavError(`WAV sem dados: ${file}`);
+  throw new EavError(`WAV has no data: ${file}`);
 }
 
-/** Extrai o áudio de um arquivo como WAV mono 16 kHz. Devolve false se não houver áudio. */
+/** Extracts a file's audio as mono 16 kHz WAV. Returns false if there is no audio. */
 export function extractWav(input, out, rate = RATE) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', input, '-vn', '-ac', '1', '-ar', String(rate), '-c:a', 'pcm_s16le', out]);
   return r.status === 0 && exists(out) && fs.statSync(out).size > 44;
 }
 
-/** Pausas do áudio (silencedetect). */
+/** Pauses in the audio (silencedetect). */
 export function silences(wav, { noise = -35, min = 0.35 } = {}) {
   const r = run('ffmpeg', ['-v', 'info', '-nostdin', '-i', wav, '-af', `silencedetect=noise=${noise}dB:d=${min}`, '-f', 'null', '-']);
   const out = [];
@@ -201,7 +201,7 @@ export function silences(wav, { noise = -35, min = 0.35 } = {}) {
   return out;
 }
 
-/** Ponto mais quieto (janela de 0,1 s) entre a e b, para cortar um trecho longo sem pausa. */
+/** Quietest point (0.1 s window) between a and b, to cut a long chunk that has no pause. */
 function quietest(samples, rate, a, b) {
   const win = Math.round(rate * 0.1);
   let best = b;
@@ -218,8 +218,8 @@ function quietest(samples, rate, a, b) {
 }
 
 /**
- * Trechos com fala: o complemento das pausas, com os longos cortados no ponto mais quieto.
- * Exportado para os testes.
+ * Chunks with speech: the complement of the pauses, with long ones cut at the quietest point.
+ * Exported for the tests.
  */
 export function speechChunks(samples, rate, quiet, { max = MAX_CHUNK, min = MIN_CHUNK } = {}) {
   const dur = samples.length / rate;
@@ -252,22 +252,22 @@ function cleanText(s) {
 }
 
 /**
- * Transcreve um WAV 16 kHz mono. Devolve { engine, model, language, segments: [{start, end, text}] }.
- * Roda sem rede. Com EAV_TRANSCRIBE_STUB=1 (testes) devolve um texto de teste por trecho.
+ * Transcribes a mono 16 kHz WAV. Returns { engine, model, language, segments: [{start, end, text}] }.
+ * Runs offline. With EAV_TRANSCRIBE_STUB=1 (tests) it returns a test text per chunk.
  */
-export function transcribeWav(wav, { language = 'pt-BR', opts = {}, log = () => {} } = {}) {
+export function transcribeWav(wav, { language = 'en-US', opts = {}, log = () => {} } = {}) {
   const status = transcribeStatus(opts);
   if (!status.ready) {
-    throw new EavError(`a transcrição não está instalada (${status.detail}).`, { code: 'transcribe-missing', hint: 'Rode "eav setup --transcribe" uma vez, com rede, ou passe a transcrição pronta com --transcript.' });
+    throw new EavError(`transcription is not installed (${status.detail}).`, { code: 'transcribe-missing', hint: 'Run "eav setup --transcribe" once, with network access, or pass a ready transcript with --transcript.' });
   }
   const { samples, rate } = readWav16(wav);
   const chunks = speechChunks(samples, rate, silences(wav));
   if (status.stub) {
-    return { engine: 'stub', model: null, language, segments: chunks.map((c, i) => ({ ...c, text: `fala de teste ${i + 1}` })) };
+    return { engine: 'stub', model: null, language, segments: chunks.map((c, i) => ({ ...c, text: `test speech ${i + 1}` })) };
   }
   const sherpa = loadSherpa(status.dir);
   const m = status.state.model;
-  const lang = LANG[language] ?? 'pt';
+  const lang = LANG[language] ?? 'en';
   const recognizer = new sherpa.OfflineRecognizer({
     featConfig: { sampleRate: RATE, featureDim: 80 },
     modelConfig: {
@@ -286,14 +286,14 @@ export function transcribeWav(wav, { language = 'pt-BR', opts = {}, log = () => 
     stream.acceptWaveform({ samples: samples.subarray(a, b), sampleRate: rate });
     recognizer.decode(stream);
     const text = cleanText(recognizer.getResult(stream).text);
-    log(`trecho ${i + 1}/${chunks.length}`);
-    // o Whisper às vezes "ouve" legenda de vídeo em trecho de música; descarta o que não é fala
+    log(`chunk ${i + 1}/${chunks.length}`);
+    // Whisper sometimes "hears" video subtitles in music; drop what is not speech (the pattern keeps Portuguese words on purpose, for pt-BR audio)
     if (text && !/^(\[|\()?(m[úu]sica|music|aplausos|applause|legendas? .*)(\]|\))?\.?$/i.test(text)) segments.push({ ...c, text });
   });
   return { engine: `sherpa-onnx@${status.state.package.version}`, model: `whisper-${m.name}`, language, segments };
 }
 
-/** Lê uma transcrição pronta (.srt, .vtt, .json com segments ou .txt sem tempos). */
+/** Reads a ready transcript (.srt, .vtt, .json with segments, or .txt without timings). */
 export function readTranscript(file, { duration = null } = {}) {
   const ext = path.extname(file).toLowerCase();
   const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
@@ -321,6 +321,6 @@ export function readTranscript(file, { duration = null } = {}) {
   }
   const r2 = (x) => Math.round(x * 100) / 100;
   segments = segments.filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end >= s.start && s.text).map((s) => ({ ...s, start: r2(s.start), end: r2(s.end) }));
-  if (!segments.length) throw new EavError(`não achei falas em ${file}.`, { hint: 'Aceito .srt, .vtt, .json ({"segments":[{"start","end","text"}]}) ou .txt.' });
-  return { engine: 'arquivo', model: null, language: null, file: path.basename(file), segments };
+  if (!segments.length) throw new EavError(`found no speech in ${file}.`, { hint: 'Accepted: .srt, .vtt, .json ({"segments":[{"start","end","text"}]}) or .txt.' });
+  return { engine: 'file', model: null, language: null, file: path.basename(file), segments };
 }

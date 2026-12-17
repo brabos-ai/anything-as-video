@@ -9,6 +9,7 @@ import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
 import { extractFrame, probeMedia } from './media.mjs';
 
+// On-screen labels per video language. The 'pt-BR' entry is rendered into pt-BR videos, so it stays Portuguese.
 const STRINGS = {
   'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio' },
   'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio' },
@@ -120,12 +121,12 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 }
 
 /**
- * Gera composition/index.html (HyperFrames) a partir do spec validado.
- * Tudo vem de arquivos locais: fontes, assets e destaque de código.
+ * Builds composition/index.html (HyperFrames) from the validated spec.
+ * Everything comes from local files: fonts, assets and code highlighting.
  */
 export async function compose({ spec, runDir, kit, engine }) {
   const preset = PRESETS[spec.format.preset];
-  if (!preset) throw new EavError(`preset desconhecido: ${spec.format.preset}`);
+  if (!preset) throw new EavError(`unknown preset: ${spec.format.preset}`);
   const { width: W, height: H } = preset;
   const fps = spec.format.fps ?? 30;
   const theme = loadTheme(kit, spec.theme ?? 'default');
@@ -142,7 +143,7 @@ export async function compose({ spec, runDir, kit, engine }) {
   fs.rmSync(compDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(compDir, 'assets'), { recursive: true });
 
-  // Fontes locais
+  // Local fonts
   const fonts = fontFiles(engine);
   const faces = [];
   for (const [kind, list] of Object.entries(fonts)) {
@@ -157,7 +158,7 @@ export async function compose({ spec, runDir, kit, engine }) {
     }
   }
 
-  // Assets usados
+  // Assets in use
   const assetSrc = new Map();
   for (const a of spec.assets ?? []) {
     const ext = path.extname(a.path).toLowerCase();
@@ -185,7 +186,7 @@ export async function compose({ spec, runDir, kit, engine }) {
   let cueN = 0;
   for (const [i, scene] of spec.scenes.entries()) {
     const impl = SCENES[scene.type];
-    if (!impl) throw new EavError(`tipo de cena sem renderizador: ${scene.type}`);
+    if (!impl) throw new EavError(`scene type without a renderer: ${scene.type}`);
     const cls = `s${i}`;
     const ctx = {
       cls,
@@ -204,7 +205,7 @@ export async function compose({ spec, runDir, kit, engine }) {
       poster: null,
     };
     if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
-      // Quadro de reserva sob o vídeo, caso a cena dure mais que o trecho gravado (narração longa).
+      // Fallback frame under the video, in case the scene lasts longer than the recording (long narration).
       const m = media(scene.props.media);
       const end = (scene.props.mediaStart ?? 0) + scene.duration;
       const at = Math.max(0, Math.min(end, m.duration ?? end) - 0.1);
@@ -212,7 +213,7 @@ export async function compose({ spec, runDir, kit, engine }) {
       if (extractFrame(m.file, at, path.join(compDir, rel))) ctx.poster = rel;
     }
     if (scene.type === 'MediaClipScene' && media(scene.props.media)?.kind === 'video') {
-      // O trecho pode acabar antes da cena: o último quadro do trecho fica parado embaixo do vídeo.
+      // The clip may end before the scene: the clip's last frame stays frozen under the video.
       const m = media(scene.props.media);
       const span = clipSpan(scene, m.duration);
       const rel = `assets/${cls}-poster.jpg`;

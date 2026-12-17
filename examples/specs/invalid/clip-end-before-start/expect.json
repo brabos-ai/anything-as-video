@@ -1,4 +1,4 @@
 {
   "stage": "validate",
-  "match": "precisa ser maior que mediaStart"
+  "match": "must be greater than mediaStart"
 }

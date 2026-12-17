@@ -5,19 +5,46 @@ import { hunkRange, parseDiff, windowHunk } from '../lib/diff.mjs';
 
 const TEST_RE = /(^|\/)(test|tests|__tests__|spec)\/|\.(test|spec)\.[a-z]+$/i;
 
+// Draft text that ends up on screen or in the narration. The 'pt-BR' entry is used for pt-BR videos,
+// so it stays Portuguese; every other language gets the English text.
+const DRAFT_TEXT = {
+  'pt-BR': {
+    counts: (files, commits) => `${files} arquivos, ${commits} commits`,
+    changes: (n, list) => `O PR faz ${n} mudanças. ${list}.`,
+    whatChanges: 'O que muda',
+    codeNarration: (file) => `Em ${file}, as linhas destacadas mostram a mudança.`,
+    stepNote: 'O que entra neste trecho',
+    testsNarration: (file) => `Os testes em ${file} cobrem a mudança.`,
+    tests: 'Testes',
+    closing: 'Esse é o resumo do PR.',
+    summary: 'Resumo',
+  },
+  'en-US': {
+    counts: (files, commits) => `${files} files, ${commits} commits`,
+    changes: (n, list) => `The PR makes ${n} changes. ${list}.`,
+    whatChanges: 'What changes',
+    codeNarration: (file) => `In ${file}, the highlighted lines show the change.`,
+    stepNote: 'What this part adds',
+    testsNarration: (file) => `The tests in ${file} cover the change.`,
+    tests: 'Tests',
+    closing: 'That is the summary of the PR.',
+    summary: 'Summary',
+  },
+};
+
 function git(repo, args) {
   const r = run('git', ['-C', repo, ...args]);
-  if (r.status !== 0) throw new EavError(`git ${args.join(' ')} falhou: ${r.stderr.trim()}`);
+  if (r.status !== 0) throw new EavError(`git ${args.join(' ')} failed: ${r.stderr.trim()}`);
   return r.stdout;
 }
 
 /**
- * Adaptador de PR: coleta log, arquivos e diff de base..head num repositório local,
- * mascara segredo e escreve inputs/pr/ e um analysis.json inicial.
+ * PR adapter: collects the log, files and diff of base..head in a local repository,
+ * masks secrets and writes inputs/pr/ and an initial analysis.json.
  */
 export function collectPr({ repo, range, runDir }) {
   const m = String(range).match(/^(.+?)\.\.\.?(.+)$/);
-  if (!m) throw new EavError('--pr espera base..head (ex.: main..feature/signup).');
+  if (!m) throw new EavError('--pr expects base..head (e.g. main..feature/signup).');
   const [, base, head] = m;
   const repoRoot = git(repo, ['rev-parse', '--show-toplevel']).trim();
   const baseSha = git(repoRoot, ['rev-parse', '--short', base]).trim();
@@ -36,7 +63,7 @@ export function collectPr({ repo, range, runDir }) {
   writeJson(path.join(prDir, 'commits.json'), commits);
   writeJson(path.join(prDir, 'files.json'), files.map((f) => ({ path: f.path, status: f.status, additions: f.additions, deletions: f.deletions, test: TEST_RE.test(f.path) })));
 
-  // Afirmações iniciais: uma por bloco alterado, com o trecho como prova.
+  // Initial claims: one per changed hunk, with the snippet as evidence.
   const claims = [];
   let k = 0;
   for (const f of files) {
@@ -48,7 +75,7 @@ export function collectPr({ repo, range, runDir }) {
       claims.push({
         id: `c${k}`,
         type: 'code',
-        statement: `${f.path}${lines ? `:${lines}` : ''} ${f.status === 'added' ? 'é novo' : 'muda'} (${adds} linhas entram, ${dels} saem)${h.header ? ` em ${h.header.trim()}` : ''}`,
+        statement: `${f.path}${lines ? `:${lines}` : ''} ${f.status === 'added' ? 'is new' : 'changes'} (${adds} lines added, ${dels} removed)${h.header ? ` in ${h.header.trim()}` : ''}`,
         confidence: 'high',
         refs: [{ path: f.path, lines: lines ?? undefined, revision: headSha }],
       });
@@ -58,21 +85,22 @@ export function collectPr({ repo, range, runDir }) {
   const analysis = {
     schemaVersion: 1,
     subject: `PR ${base}..${head}`,
-    summary: commits.map((c) => c.subject).join('; ') || 'sem commits no intervalo',
+    summary: commits.map((c) => c.subject).join('; ') || 'no commits in the range',
     materials: [material.id],
     claims,
     openQuestions: [
-      'Qual é o problema que o PR resolve, em uma frase para quem não leu o código?',
-      'Quais blocos explicam a mudança e quais são só ajuste?',
-      ...(files.some((f) => TEST_RE.test(f.path)) ? [] : ['O PR não muda testes: isso precisa aparecer no vídeo?']),
+      'What problem does the PR solve, in one sentence for someone who has not read the code?',
+      'Which hunks explain the change and which are just adjustments?',
+      ...(files.some((f) => TEST_RE.test(f.path)) ? [] : ['The PR does not change tests: does that need to show up in the video?']),
     ],
     draft: true,
   };
   return { material, analysis, files, commits, headSha };
 }
 
-/** Rascunho de spec no formato pr-antes-depois a partir do diff. */
+/** Draft spec in the pr-before-after format, built from the diff. */
 export function prDraft({ title, language, collected }) {
+  const T = DRAFT_TEXT[language] ?? DRAFT_TEXT['en-US'];
   const { files, commits, material, headSha } = collected;
   const code = files.filter((f) => !/\.test\.|\.spec\.|(^|\/)tests?\//i.test(f.path) && f.hunks.length);
   const tests = files.filter((f) => /\.test\.|\.spec\.|(^|\/)tests?\//i.test(f.path));
@@ -83,54 +111,54 @@ export function prDraft({ title, language, collected }) {
     evidence.push({ id, type: 'code', claim, ref: { path: f.path, lines: hunkRange(h) ?? undefined, revision: headSha } });
     return id;
   };
-  scenes.push({ id: 'abertura', type: 'TitleScene', duration: 5, transitionIn: 'fade', narration: `${title}.`, props: { kicker: `PR ${material.base}..${material.head}`, title, subtitle: `${material.files} arquivos, ${material.commits} commits` } });
+  scenes.push({ id: 'opening', type: 'TitleScene', duration: 5, transitionIn: 'fade', narration: `${title}.`, props: { kicker: `PR ${material.base}..${material.head}`, title, subtitle: T.counts(material.files, material.commits) } });
   const allEv = [];
   const bullets = commits.slice(0, 4).map((c) => c.subject.split(/\s+/).slice(0, 7).join(' '));
   if (bullets.length) {
-    const ev = files[0]?.hunks[0] ? evFor(files[0], files[0].hunks[0], 'O PR muda estes arquivos.') : null;
+    const ev = files[0]?.hunks[0] ? evFor(files[0], files[0].hunks[0], 'The PR changes these files.') : null;
     if (ev) allEv.push(ev);
-    scenes.push({ id: 'resumo', type: 'BulletScene', duration: 8, narration: `O PR faz ${bullets.length} mudanças. ${bullets.join('. ')}.`, evidenceIds: ev ? [ev] : [], props: { title: 'O que muda', bullets } });
+    scenes.push({ id: 'summary', type: 'BulletScene', duration: 8, narration: T.changes(bullets.length, bullets.join('. ')), evidenceIds: ev ? [ev] : [], props: { title: T.whatChanges, bullets } });
   }
   for (const f of code.slice(0, 3)) {
     const h = f.hunks.reduce((a, b) => (b.lines.filter((l) => l.type !== 'ctx').length > a.lines.filter((l) => l.type !== 'ctx').length ? b : a));
     const win = windowHunk(h, 12);
     const changed = win.map((l, i) => (l.type === 'add' ? i + 1 : 0)).filter(Boolean);
-    const ev = evFor(f, h, `${f.path} muda nas linhas ${hunkRange(h)}.`);
+    const ev = evFor(f, h, `${f.path} changes in lines ${hunkRange(h)}.`);
     allEv.push(ev);
     const firstNew = win.find((l) => l.new !== null)?.new ?? 1;
     scenes.push({
-      id: `codigo-${scenes.length}`,
+      id: `code-${scenes.length}`,
       type: 'CodeDiffScene',
       duration: 10,
-      narration: `Em ${path.basename(f.path)}, as linhas destacadas mostram a mudança.`,
+      narration: T.codeNarration(path.basename(f.path)),
       evidenceIds: [ev],
       props: {
         title: path.basename(f.path),
         file: f.path,
         startLine: firstNew,
         lines: win.map((l) => ({ type: l.type, text: l.text.replace(/\t/g, '  ') })),
-        steps: changed.length ? [{ at: 1.5, lines: changed.slice(0, 6), note: 'O que entra neste trecho' }] : [],
+        steps: changed.length ? [{ at: 1.5, lines: changed.slice(0, 6), note: T.stepNote }] : [],
       },
     });
   }
   if (tests.length) {
     const t = tests[0];
-    const ev = evFor(t, t.hunks[0], `${t.path} cobre a mudança.`);
+    const ev = evFor(t, t.hunks[0], `${t.path} covers the change.`);
     allEv.push(ev);
-    scenes.push({ id: 'testes', type: 'ResultScene', duration: 6, transitionIn: 'fade', narration: `Os testes em ${path.basename(t.path)} cobrem a mudança.`, evidenceIds: [ev], props: { title: 'Testes', points: tests.slice(0, 3).map((x) => path.basename(x.path)) } });
+    scenes.push({ id: 'tests', type: 'ResultScene', duration: 6, transitionIn: 'fade', narration: T.testsNarration(path.basename(t.path)), evidenceIds: [ev], props: { title: T.tests, points: tests.slice(0, 3).map((x) => path.basename(x.path)) } });
   } else {
-    scenes.push({ id: 'fechamento', type: 'ResultScene', duration: 6, transitionIn: 'fade', narration: 'Esse é o resumo do PR.', evidenceIds: allEv.slice(0, 1), props: { title: 'Resumo', points: bullets.slice(0, 3) } });
+    scenes.push({ id: 'closing', type: 'ResultScene', duration: 6, transitionIn: 'fade', narration: T.closing, evidenceIds: allEv.slice(0, 1), props: { title: T.summary, points: bullets.slice(0, 3) } });
   }
   return {
     schemaVersion: 1,
     meta: {
       title,
       language,
-      recipe: 'pr-antes-depois',
-      recipeReason: 'entrada é um PR: problema, mudança no código e prova nos testes',
+      recipe: 'pr-before-after',
+      recipeReason: 'input is a PR: problem, code change and proof in the tests',
       draft: true,
       createdAt: new Date().toISOString(),
-      sources: [{ kind: 'pr', ref: `${material.base}..${material.head}`, revision: headSha, note: `${material.files} arquivos, ${material.commits} commits` }],
+      sources: [{ kind: 'pr', ref: `${material.base}..${material.head}`, revision: headSha, note: `${material.files} files, ${material.commits} commits` }],
     },
     format: { preset: 'landscape', fps: 30 },
     theme: 'default',

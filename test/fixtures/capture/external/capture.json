@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "externo",
+  "name": "external",
   "app": {
     "url": "http://127.0.0.1:{port}/",
     "start": { "command": "node", "args": ["../../../../examples/demo-app/server.mjs", "public"], "timeoutSeconds": 20 }
@@ -9,8 +9,8 @@
   "stepDelayMs": 150,
   "steps": [
     { "action": "goto", "url": "/" },
-    { "action": "screenshot", "id": "pagina", "highlight": ["#ok"] },
-    { "action": "click", "selector": "#ok", "label": "Confirmar" },
-    { "action": "waitFor", "selector": "body[data-clicado='1']" }
+    { "action": "screenshot", "id": "page", "highlight": ["#ok"] },
+    { "action": "click", "selector": "#ok", "label": "Confirm" },
+    { "action": "waitFor", "selector": "body[data-clicked='1']" }
   ]
 }

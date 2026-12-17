@@ -20,22 +20,22 @@ export function render(scene, ctx) {
   const start = p.startLine ?? 1;
   const longest = Math.max(20, ...p.lines.map((l) => l.text.length));
   const area = ctx.area;
-  // Notas ao lado só quando as linhas são curtas; com linhas longas o código usa a largura toda
-  // e as notas vão para baixo, para a fonte não encolher.
+  // Notes on the side only when the lines are short; with long lines the code uses the full width
+  // and the notes move below, so the font does not shrink.
   const sideNotes = hasNotes && !ctx.vertical && ctx.W / ctx.H > 1.2 && longest <= 46;
   const codeW = sideNotes ? area.w * 0.64 : area.w;
   const titleH = (p.title ? 92 : 0) * ctx.unit;
   const headH = 64 * ctx.unit;
   const notesH = hasNotes && !sideNotes ? 190 * ctx.unit : 0;
   const availH = area.h - titleH - headH - notesH - 40 * ctx.unit;
-  // Linhas longas quebram (como no "wrap" do GitHub) em vez de encolher a fonte do bloco todo.
+  // Long lines wrap (like GitHub's "wrap") instead of shrinking the font of the whole block.
   const wrapCols = Math.min(longest, ctx.vertical ? 44 : 64);
   const visualRows = p.lines.reduce((a, l) => a + Math.max(1, Math.ceil(l.text.length / wrapCols)), 0);
   const byWidth = (codeW - 40 * ctx.unit) / (0.61 * (wrapCols + 7));
   const byHeight = availH / (visualRows * 1.55);
   const fs = Math.max(12, Math.min(40 * ctx.unit, byWidth, byHeight));
 
-  // Estado de cada linha em cada passo: n (normal), h (destacada), d (esmaecida)
+  // State of each line at each step: n (normal), h (highlighted), d (dimmed)
   const seq = p.lines.map((_, i) => ['n', ...steps.map((s) => (s.lines.includes(i + 1) ? 'h' : 'd'))]);
   const kf = new Map();
   const keyFor = (states, prop) => {

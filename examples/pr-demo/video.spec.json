@@ -1,85 +1,85 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Cadastro com e-mail validado",
-    "language": "pt-BR",
-    "audience": "quem revisa o PR sem ter lido o código",
-    "recipe": "pr-antes-depois",
-    "recipeReason": "A entrada é um PR: o vídeo mostra o problema, a mudança no código e a prova nos testes.",
+    "title": "Signup with validated email",
+    "language": "en-US",
+    "audience": "whoever reviews the PR without having read the code",
+    "recipe": "pr-before-after",
+    "recipeReason": "The input is a PR: the video shows the problem, the code change and the proof in the tests.",
     "sources": [
-      { "kind": "pr", "ref": "main..feature/signup-validation", "note": "repositório de exemplo criado por test/fixtures/pr-repo.mjs" }
+      { "kind": "pr", "ref": "main..feature/signup-validation", "note": "example repository created by test/fixtures/pr-repo.mjs" }
     ]
   },
   "format": { "preset": "landscape", "fps": 30 },
   "theme": "default",
   "voice": null,
   "assets": [
-    { "id": "respostas", "path": "assets/respostas.svg", "provenance": "generated", "note": "gerado com eav diagram a partir de respostas.mmd" }
+    { "id": "answers", "path": "assets/answers.svg", "provenance": "generated", "note": "generated with eav diagram from answers.mmd" }
   ],
   "evidence": [
-    { "id": "ev-antes", "type": "code", "claim": "Antes do PR, signup salvava input.email sem validar nem checar duplicado.", "ref": { "path": "src/signup.js", "lines": "3-7", "revision": "main", "label": "main: src/signup.js:3-7" } },
-    { "id": "ev-valida", "type": "code", "claim": "signup devolve 422 quando isValidEmail falha.", "ref": { "path": "src/signup.js", "lines": "5-7", "label": "src/signup.js:5-7" } },
-    { "id": "ev-normaliza", "type": "code", "claim": "O e-mail é normalizado com trim e toLowerCase antes de salvar.", "ref": { "path": "src/signup.js", "lines": "8", "label": "src/signup.js:8" } },
-    { "id": "ev-duplicado", "type": "code", "claim": "signup devolve 409 quando findByEmail encontra o e-mail.", "ref": { "path": "src/signup.js", "lines": "9-11", "label": "src/signup.js:9-11" } },
-    { "id": "ev-regra", "type": "code", "claim": "isValidEmail exige texto no formato algo@algo.algo, ignorando espaços nas pontas.", "ref": { "path": "src/email.js", "lines": "1-5", "label": "src/email.js:1-5" } },
-    { "id": "ev-fluxo", "type": "inference", "claim": "As três respostas possíveis de signup são 422, 409 e 201.", "ref": { "path": "src/signup.js", "lines": "4-14", "label": "src/signup.js:4-14" } },
-    { "id": "ev-token", "type": "code", "claim": "O PR adiciona um campo github_token em config/app.json; o coletor mascarou o valor.", "ref": { "path": "config/app.json", "lines": "3", "label": "config/app.json:3" } },
-    { "id": "ev-testes", "type": "code", "claim": "Dois testes novos cobrem e-mail inválido (422) e duplicado com maiúsculas (409).", "ref": { "path": "test/signup.test.js", "lines": "5-12", "label": "test/signup.test.js:5-12" } }
+    { "id": "ev-before", "type": "code", "claim": "Before the PR, signup saved input.email without validating it or checking for duplicates.", "ref": { "path": "src/signup.js", "lines": "3-7", "revision": "main", "label": "main: src/signup.js:3-7" } },
+    { "id": "ev-validate", "type": "code", "claim": "signup returns 422 when isValidEmail fails.", "ref": { "path": "src/signup.js", "lines": "5-7", "label": "src/signup.js:5-7" } },
+    { "id": "ev-normalize", "type": "code", "claim": "The email is normalized with trim and toLowerCase before saving.", "ref": { "path": "src/signup.js", "lines": "8", "label": "src/signup.js:8" } },
+    { "id": "ev-duplicate", "type": "code", "claim": "signup returns 409 when findByEmail finds the email.", "ref": { "path": "src/signup.js", "lines": "9-11", "label": "src/signup.js:9-11" } },
+    { "id": "ev-rule", "type": "code", "claim": "isValidEmail requires text in the format something@something.something, ignoring spaces at the ends.", "ref": { "path": "src/email.js", "lines": "1-5", "label": "src/email.js:1-5" } },
+    { "id": "ev-flow", "type": "inference", "claim": "The three possible responses of signup are 422, 409 and 201.", "ref": { "path": "src/signup.js", "lines": "4-14", "label": "src/signup.js:4-14" } },
+    { "id": "ev-token", "type": "code", "claim": "The PR adds a github_token field to config/app.json; the collector masked the value.", "ref": { "path": "config/app.json", "lines": "3", "label": "config/app.json:3" } },
+    { "id": "ev-tests", "type": "code", "claim": "Two new tests cover an invalid email (422) and a duplicate with uppercase letters (409).", "ref": { "path": "test/signup.test.js", "lines": "5-12", "label": "test/signup.test.js:5-12" } }
   ],
   "scenes": [
     {
-      "id": "abertura",
+      "id": "opening",
       "type": "TitleScene",
       "duration": 6,
       "transitionIn": "fade",
-      "narration": "Este PR deixa o cadastro mais seguro: valida o e-mail, normaliza e recusa duplicados.",
-      "props": { "kicker": "PR feature/signup-validation", "title": "Cadastro com e-mail validado", "subtitle": "3 commits, 4 arquivos, 2 testes novos" }
+      "narration": "This PR makes signup safer: it validates the email, normalizes it and rejects duplicates.",
+      "props": { "kicker": "PR feature/signup-validation", "title": "Signup with validated email", "subtitle": "3 commits, 4 files, 2 new tests" }
     },
     {
-      "id": "antes-depois",
+      "id": "before-after",
       "type": "BeforeAfterScene",
       "duration": 10,
-      "narration": "Antes, qualquer texto passava como e-mail e maiúsculas criavam contas duplicadas. Agora isso vira erro 422 ou 409.",
-      "evidenceIds": ["ev-antes", "ev-valida", "ev-duplicado"],
+      "narration": "Before, any text passed as an email and uppercase letters created duplicate accounts. Now that becomes a 422 or 409 error.",
+      "evidenceIds": ["ev-before", "ev-validate", "ev-duplicate"],
       "props": {
-        "title": "O problema e a correção",
-        "before": { "label": "Antes", "points": ["Qualquer texto passava como e-mail", "Ana@x.com e ana@x.com: duas contas"] },
-        "after": { "label": "Depois", "points": ["Formato inválido recebe 422", "E-mail repetido recebe 409"] },
+        "title": "The problem and the fix",
+        "before": { "label": "Before", "points": ["Any text passed as an email", "Ana@x.com and ana@x.com: two accounts"] },
+        "after": { "label": "After", "points": ["Invalid format gets 422", "Repeated email gets 409"] },
         "afterAt": 4.5
       }
     },
     {
-      "id": "fluxo",
+      "id": "flow",
       "type": "DataFlowScene",
       "duration": 10,
-      "narration": "O pedido passa por três etapas novas antes de salvar: validar o formato, normalizar e checar se o e-mail já existe.",
-      "evidenceIds": ["ev-valida", "ev-normaliza", "ev-duplicado"],
+      "narration": "The request goes through three new steps before saving: validate the format, normalize, and check whether the email already exists.",
+      "evidenceIds": ["ev-validate", "ev-normalize", "ev-duplicate"],
       "props": {
-        "title": "Três etapas antes de salvar",
+        "title": "Three steps before saving",
         "nodes": [
-          { "id": "pedido", "label": "Pedido", "sub": "signup(input)" },
-          { "id": "formato", "label": "Valida formato", "sub": "isValidEmail", "tone": "accent" },
-          { "id": "normaliza", "label": "Normaliza", "sub": "trim + lower", "tone": "accent" },
-          { "id": "duplicado", "label": "Checa duplicado", "sub": "findByEmail", "tone": "accent" },
-          { "id": "salva", "label": "Salva", "sub": "201", "tone": "good" }
+          { "id": "request", "label": "Request", "sub": "signup(input)" },
+          { "id": "format", "label": "Validate format", "sub": "isValidEmail", "tone": "accent" },
+          { "id": "normalize", "label": "Normalize", "sub": "trim + lower", "tone": "accent" },
+          { "id": "duplicate", "label": "Check duplicate", "sub": "findByEmail", "tone": "accent" },
+          { "id": "save", "label": "Save", "sub": "201", "tone": "good" }
         ],
         "edges": [
-          { "from": "pedido", "to": "formato" },
-          { "from": "formato", "to": "normaliza" },
-          { "from": "normaliza", "to": "duplicado" },
-          { "from": "duplicado", "to": "salva" }
+          { "from": "request", "to": "format" },
+          { "from": "format", "to": "normalize" },
+          { "from": "normalize", "to": "duplicate" },
+          { "from": "duplicate", "to": "save" }
         ]
       }
     },
     {
-      "id": "regra",
+      "id": "rule",
       "type": "CodeDiffScene",
       "duration": 12,
       "transitionIn": "push-left",
-      "narration": "A regra de formato fica num arquivo novo, email.js. Ela exige algo, arroba, algo, ponto, algo. E só aceita texto, ignorando espaços nas pontas.",
-      "evidenceIds": ["ev-regra"],
+      "narration": "The format rule lives in a new file, email.js. It requires something, at sign, something, dot, something. And it only accepts text, ignoring spaces at the ends.",
+      "evidenceIds": ["ev-rule"],
       "props": {
-        "title": "Arquivo novo: a regra do formato",
+        "title": "New file: the format rule",
         "file": "src/email.js",
         "language": "javascript",
         "startLine": 1,
@@ -91,8 +91,8 @@
           { "type": "add", "text": "}" }
         ],
         "steps": [
-          { "at": 1.5, "lines": [1], "note": "Formato algo@algo.algo" },
-          { "at": 6, "lines": [3, 4], "note": "Só texto, sem espaços nas pontas" }
+          { "at": 1.5, "lines": [1], "note": "Format something@something.something" },
+          { "at": 6, "lines": [3, 4], "note": "Text only, no spaces at the ends" }
         ]
       }
     },
@@ -101,10 +101,10 @@
       "type": "CodeDiffScene",
       "duration": 14,
       "transitionIn": "push-left",
-      "narration": "Em signup.js, um e-mail inválido para logo no começo com 422. Depois o e-mail é normalizado, sem espaços e em minúsculas. Por fim, se já existe, a resposta é 409.",
-      "evidenceIds": ["ev-valida", "ev-normaliza", "ev-duplicado"],
+      "narration": "In signup.js, an invalid email stops right at the start with 422. Then the email is normalized, trimmed and lowercased. Finally, if it already exists, the response is 409.",
+      "evidenceIds": ["ev-validate", "ev-normalize", "ev-duplicate"],
       "props": {
-        "title": "signup: valida, normaliza e checa",
+        "title": "signup: validate, normalize and check",
         "file": "src/signup.js",
         "language": "javascript",
         "startLine": 4,
@@ -122,36 +122,36 @@
           { "type": "ctx", "text": "  return { status: 201, user };" }
         ],
         "steps": [
-          { "at": 1.5, "lines": [3, 4, 5], "note": "Inválido para aqui com 422" },
-          { "at": 6, "lines": [6], "note": "Normaliza antes de comparar" },
-          { "at": 10, "lines": [7, 8, 9], "note": "Já existe: 409" }
+          { "at": 1.5, "lines": [3, 4, 5], "note": "Invalid stops here with 422" },
+          { "at": 6, "lines": [6], "note": "Normalize before comparing" },
+          { "at": 10, "lines": [7, 8, 9], "note": "Already exists: 409" }
         ]
       }
     },
     {
-      "id": "respostas",
+      "id": "answers",
       "type": "DiagramScene",
       "duration": 8,
-      "narration": "No diagrama, as três respostas possíveis: 422 para formato inválido, 409 para duplicado e 201 para cadastro novo.",
-      "evidenceIds": ["ev-fluxo"],
-      "props": { "title": "As três respostas", "asset": "respostas", "effect": "zoom-in", "caption": "Diagrama gerado com eav diagram a partir do código" }
+      "narration": "In the diagram, the three responses: 422 for invalid format, 409 for a duplicate and 201 for a new signup.",
+      "evidenceIds": ["ev-flow"],
+      "props": { "title": "The three responses", "asset": "answers", "effect": "zoom-in", "caption": "Diagram generated with eav diagram from the code" }
     },
     {
-      "id": "atencao",
+      "id": "caution",
       "type": "BulletScene",
       "duration": 10,
-      "narration": "Um ponto de atenção: o PR adiciona um token em config/app.json. O coletor mascarou o valor, mas ele precisa sair antes do merge.",
+      "narration": "One point of caution: the PR adds a token to config/app.json. The collector masked the value, but it has to be removed before the merge.",
       "evidenceIds": ["ev-token"],
-      "props": { "title": "Ponto de atenção", "bullets": ["config/app.json ganhou um token", "O valor foi mascarado no vídeo", "Remover antes do merge"] }
+      "props": { "title": "Point of caution", "bullets": ["config/app.json gained a token", "The value was masked in the video", "Remove before the merge"] }
     },
     {
-      "id": "testes",
+      "id": "tests",
       "type": "ResultScene",
       "duration": 9,
       "transitionIn": "fade",
-      "narration": "Os testes novos cobrem os dois casos: e-mail inválido recebe 422, e o duplicado, mesmo com maiúsculas, recebe 409.",
-      "evidenceIds": ["ev-testes"],
-      "props": { "title": "Testes", "points": ["E-mail inválido recebe 422", "Duplicado com maiúsculas recebe 409", "Cadastro novo segue com 201"], "footer": "test/signup.test.js" }
+      "narration": "The new tests cover both cases: an invalid email gets 422, and the duplicate, even with uppercase letters, gets 409.",
+      "evidenceIds": ["ev-tests"],
+      "props": { "title": "Tests", "points": ["Invalid email gets 422", "Uppercase duplicate gets 409", "New signup goes through with 201"], "footer": "test/signup.test.js" }
     }
   ]
 }

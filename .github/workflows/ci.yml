@@ -9,6 +9,26 @@ permissions:
   contents: read
 
 jobs:
+  secrets:
+    # Scans the whole git history for leaked credentials with gitleaks (pinned version, checksum verified).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.21.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$file"
+          curl -fsSL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $file\$" | sha256sum -c -
+          tar -xzf "$file" gitleaks
+      - name: scan history
+        run: ./gitleaks git --redact --no-banner --exit-code 1 .
+
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -20,16 +40,16 @@ jobs:
           cache: npm
       - name: ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zip unzip
-      - name: dependências (versões fixadas pelo lockfile)
+      - name: dependencies (versions pinned by the lockfile)
         run: npm ci --no-audit --no-fund
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
-      - name: chrome headless do HyperFrames
+      - name: HyperFrames headless chrome
         run: npx hyperframes browser ensure
         env:
           HYPERFRAMES_NO_TELEMETRY: '1'
           HYPERFRAMES_NO_UPDATE_CHECK: '1'
       - name: build
         run: npm run build
-      - name: testes
+      - name: tests
         run: npm test

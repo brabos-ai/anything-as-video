@@ -1,23 +1,23 @@
-# Transições
+# Transitions
 
-Vocabulário fechado. `transitionIn` de cada cena só aceita estes valores; o validador recusa qualquer outro.
+Closed vocabulary. Each scene's `transitionIn` only accepts these values; the validator rejects anything else.
 
-| Valor | Quando usar |
+| Value | When to use |
 |---|---|
-| `cut` | Padrão. Entre cenas do mesmo assunto, corte seco. |
-| `fade` | Só na abertura, no fechamento e na troca de capítulo (`"chapter": true`). |
-| `push-left` / `push-right` | Só quando a direção significa algo, como antes à esquerda e depois à direita. |
-| `zoom-in` | Só para entrar num detalhe da cena anterior. |
+| `cut` | Default. Between scenes on the same subject, a hard cut. |
+| `fade` | Only at the opening, the closing and a chapter change (`"chapter": true`). |
+| `push-left` / `push-right` | Only when the direction means something, like before on the left and after on the right. |
+| `zoom-in` | Only to enter a detail of the previous scene. |
 
-## Regras
+## Rules
 
-- **Nada de transição no meio de código.** Uma cena de diff ou walkthrough não termina enquanto uma linha destacada ainda está sendo explicada: o último passo de destaque começa pelo menos 1,5 s antes do fim da cena.
-- Sem transição "decorativa": se ninguém notaria a falta dela, é `cut`.
+- **No transition in the middle of code.** A diff or walkthrough scene does not end while a highlighted line is still being explained: the last highlight step starts at least 1.5 s before the end of the scene.
+- No "decorative" transition: if nobody would notice it missing, it is a `cut`.
 
-## Regras medidas
+## Measured rules
 
-| id | Nível | O que o `eav qa` mede |
+| id | Level | What `eav qa` measures |
 |---|---|---|
-| `transition-vocabulary` | erro | valor fora da tabela acima |
-| `fade-placement` | aviso | `fade` fora da primeira cena, da última ou de cena com `chapter: true` |
-| `no-cut-mid-code` | erro | último passo de uma `CodeDiffScene` começa a menos de 1,5 s do fim |
+| `transition-vocabulary` | error | value outside the table above |
+| `fade-placement` | warning | `fade` outside the first scene, the last one or a scene with `chapter: true` |
+| `no-cut-mid-code` | error | last step of a `CodeDiffScene` starts less than 1.5 s before the end |

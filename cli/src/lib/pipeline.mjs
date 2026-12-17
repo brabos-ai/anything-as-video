@@ -12,7 +12,7 @@ import { mixNarration, muxAudio, prepareClipAudio, prepareNarration } from './vo
 import { totalDuration } from './spec.mjs';
 import fs from 'node:fs';
 
-/** Carrega e valida um spec (schema + sentido + direção). */
+/** Loads and validates a spec (schema + sanity + direction). */
 export function check(target, opts = {}) {
   const kit = opts.kit ?? kitDir(opts);
   const { spec, specFile, runDir } = loadSpec(target);
@@ -44,28 +44,28 @@ export async function composeRun(target, opts = {}) {
   return { ...c, engine, composed };
 }
 
-/** valida → compõe → renderiza (HyperFrames) → QA. Escreve result.json. */
+/** validate → compose → render (HyperFrames) → QA. Writes result.json. */
 export async function renderRun(target, opts = {}) {
   const started = Date.now();
   const c = check(target, opts);
   const runDir = c.runDir;
   const base = { run: runDir, video: null, qaReport: null };
   if (!c.validation.ok) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'spec inválido', errors: c.validation.errors, next: 'Corrija o video.spec.json e rode eav render de novo.' });
+    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'invalid spec', errors: c.validation.errors, next: 'Fix video.spec.json and run eav render again.' });
   }
   if (!c.direction.ok && !opts.force) {
     return writeResult(runDir, {
       ...base,
       status: 'failed',
       step: 'plan',
-      message: 'o spec quebra regras de direção',
+      message: 'the spec breaks direction rules',
       errors: c.direction.errors,
       warnings: c.direction.warnings,
-      next: 'Corrija o spec seguindo o guia citado em cada erro (ou use --force para renderizar mesmo assim).',
+      next: 'Fix the spec following the guide cited in each error (or use --force to render anyway).',
     });
   }
   if (c.spec.meta.draft && opts.requireReviewed) {
-    return writeResult(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec ainda é rascunho (meta.draft)', next: 'Revise roteiro e narração e remova meta.draft.' });
+    return writeResult(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec is still a draft (meta.draft)', next: 'Review the script and narration and remove meta.draft.' });
   }
   const engine = requireEngine(opts);
   writeJson(path.join(runDir, 'logs', '.keep.json'), {});
@@ -75,10 +75,10 @@ export async function renderRun(target, opts = {}) {
     try {
       voice = prepareNarration({ spec, runDir, kit: c.kit, offline: Boolean(opts.offline), opts });
     } catch (err) {
-      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'Veja logs/voice.log.' });
+      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'See logs/voice.log.' });
     }
     spec = voice.spec;
-    // com voz, cada cena já cabe a fala: refaz os avisos de direção com as durações novas
+    // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
     const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default') });
     c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
   }
@@ -87,12 +87,12 @@ export async function renderRun(target, opts = {}) {
     fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });
     clips = prepareClipAudio({ spec, runDir });
   } catch (err) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Confira a mídia do trecho (eav ingest de novo, se preciso).' });
+    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run eav ingest again if needed).' });
   }
   const composed = await compose({ spec, runDir, kit: c.kit, engine });
   const out = path.resolve(opts.output ?? path.join(runDir, 'video.mp4'));
   const withAudio = Boolean(voice) || clips.length > 0;
-  const silent = withAudio ? path.join(runDir, 'logs', 'video-sem-audio.mp4') : out;
+  const silent = withAudio ? path.join(runDir, 'logs', 'video-no-audio.mp4') : out;
   const logFile = path.join(runDir, 'logs', 'render.log');
   const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', silent, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
   if (opts.workers) args.push('-w', String(opts.workers));
@@ -103,7 +103,7 @@ export async function renderRun(target, opts = {}) {
   if (opts.offline) {
     const wrap = offlineWrapper();
     if (!wrap) {
-      return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: 'não consegui isolar a rede neste sistema (precisa de Linux com unshare e python3)', next: 'Rode sem --offline ou num Linux com namespaces de usuário.' });
+      return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: 'could not isolate the network on this system (needs Linux with unshare and python3)', next: 'Run without --offline or on a Linux with user namespaces.' });
     }
     const w = wrap(cmd, cmdArgs);
     cmd = w.cmd;
@@ -113,15 +113,15 @@ export async function renderRun(target, opts = {}) {
   }
   const r = await runLogged(cmd, cmdArgs, { logFile, env, cwd: runDir });
   if (r.status !== 0) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: `HyperFrames falhou (código ${r.status})`, errors: [r.tail.slice(-1500)], next: `Veja ${path.relative(runDir, logFile)}.` });
+    return writeResult(runDir, { ...base, status: 'failed', step: 'render', message: `HyperFrames failed (exit code ${r.status})`, errors: [r.tail.slice(-1500)], next: `See ${path.relative(runDir, logFile)}.` });
   }
   if (withAudio) {
     try {
-      const wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', voice ? 'narracao.wav' : 'trilha.wav') });
+      const wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', voice ? 'narration.wav' : 'mix.wav') });
       muxAudio({ video: silent, wav, out });
       fs.rmSync(silent, { force: true });
     } catch (err) {
-      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'O vídeo sem áudio ficou em logs/video-sem-audio.mp4.' });
+      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'The video without audio was left at logs/video-no-audio.mp4.' });
     }
   }
   const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit });
@@ -141,8 +141,8 @@ export async function renderRun(target, opts = {}) {
     clipAudio: clips.length ? clips.map((x) => ({ scene: x.scene, start: x.start, from: x.from, length: x.length })) : null,
     warnings: c.direction.warnings,
     errors: report.checks.filter((x) => !x.ok && x.level === 'error').map((x) => `${x.id}: ${x.detail}`),
-    message: report.status === 'passed' ? 'vídeo renderizado e conferido' : 'o vídeo saiu, mas o QA reprovou',
-    next: report.status === 'passed' ? 'Abra o vídeo e a folha de contato para conferir.' : 'Veja qa/qa-report.json.',
+    message: report.status === 'passed' ? 'video rendered and checked' : 'the video was rendered, but QA failed',
+    next: report.status === 'passed' ? 'Open the video and the contact sheet to check them.' : 'See qa/qa-report.json.',
   };
   writeRunManifest(runDir, c, engine, result);
   return writeResult(runDir, result);

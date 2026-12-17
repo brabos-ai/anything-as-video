@@ -1,6 +1,6 @@
 import { run, which } from './util.mjs';
 
-// Sobe a interface de loopback dentro de um namespace de rede novo (sem depender do "ip").
+// Brings up the loopback interface inside a new network namespace (without needing "ip").
 const LO_UP = [
   'import fcntl,socket,struct',
   's=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)',
@@ -10,8 +10,8 @@ const LO_UP = [
 ].join('\n');
 
 /**
- * Como rodar um comando sem rede: um namespace de rede só com loopback (Linux).
- * Devolve null quando o sistema não permite.
+ * How to run a command without network: a network namespace with loopback only (Linux).
+ * Returns null when the system does not allow it.
  */
 export function offlineWrapper() {
   if (process.platform !== 'linux') return null;
