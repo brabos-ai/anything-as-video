@@ -1,0 +1,10 @@
+{
+  "name": "eav-transcribe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Transcrição local do everything-as-video (fase 4). Instalado pelo eav setup --transcribe numa pasta de cache, com versões fixadas por este lock.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  }
+}

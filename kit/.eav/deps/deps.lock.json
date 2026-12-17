@@ -9,7 +9,8 @@
     "full": [
       "engine",
       "chrome",
-      "voice"
+      "voice",
+      "transcribe"
     ]
   },
   "items": {
@@ -58,6 +59,11 @@
       "kind": "voice-lock",
       "path": "voice/voice.lock.json",
       "note": "eav setup --voice (ou --profile full): Python 3.12/3.13, kokoro-onnx com hashes fixos e modelo Kokoro-82M v1.0 em ONNX (release do kokoro-onnx no GitHub, Hugging Face como alternativa)"
+    },
+    "transcribe": {
+      "kind": "transcribe-lock",
+      "path": "transcribe/transcribe.lock.json",
+      "note": "eav setup --transcribe (ou --profile full): sherpa-onnx-node 2.0.4 (Apache-2.0, npm, com onnxruntime MIT) pelo package-lock do kit e o modelo Whisper small int8 em ONNX (release asr-models do sherpa-onnx no GitHub, sha256 fixo). Só na sessão de planejamento (eav ingest)."
     }
   },
   "later": {

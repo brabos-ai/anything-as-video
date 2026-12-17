@@ -6,18 +6,22 @@ import { loadTheme } from './theme.mjs';
 import { fontFiles, loadShiki } from './engine.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
+import { clipSpan, clock } from '../scenes/media-clip.mjs';
 import { extractFrame, probeMedia } from './media.mjs';
 
 const STRINGS = {
-  'pt-BR': { simulated: 'simulação', captured: 'captura real', source: 'fonte', before: 'Antes', after: 'Depois' },
-  'en-US': { simulated: 'simulation', captured: 'real capture', source: 'source', before: 'Before', after: 'After' },
+  'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio' },
+  'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio' },
 };
 
 const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', cs: 'csharp', php: 'php', sh: 'bash', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', css: 'css', html: 'html', c: 'c', h: 'c', cpp: 'cpp', swift: 'swift' };
 
 export function evidenceLabel(ev) {
   if (!ev) return null;
-  if (ev.ref.label) return ev.ref.label;
+  const t = ev.ref.time ? ev.ref.time.split('-').map(Number) : null;
+  const at = t ? ` ${clock(t[0])}-${clock(t[1])}` : '';
+  if (ev.ref.label) return `${ev.ref.label}${at}`;
+  if (at && ev.ref.material) return `${ev.ref.material}${at}`;
   if (ev.ref.path) return `${ev.ref.path}${ev.ref.lines ? `:${ev.ref.lines}` : ''}`;
   if (ev.ref.url) {
     try {
@@ -207,13 +211,21 @@ export async function compose({ spec, runDir, kit, engine }) {
       const rel = `assets/${cls}-poster.jpg`;
       if (extractFrame(m.file, at, path.join(compDir, rel))) ctx.poster = rel;
     }
+    if (scene.type === 'MediaClipScene' && media(scene.props.media)?.kind === 'video') {
+      // O trecho pode acabar antes da cena: o último quadro do trecho fica parado embaixo do vídeo.
+      const m = media(scene.props.media);
+      const span = clipSpan(scene, m.duration);
+      const rel = `assets/${cls}-poster.jpg`;
+      if (extractFrame(m.file, Math.max(0, span.end - 0.08), path.join(compDir, rel))) ctx.poster = rel;
+    }
     const out = impl.render(scene, ctx);
     if (out.css) css.push(out.css);
     const tr = scene.transitionIn ?? 'cut';
     const trStyle = tr !== 'cut' ? `animation:eav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
-    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : scene.type === 'UIDemoScene' ? scene.props.media : null);
+    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : ['UIDemoScene', 'MediaClipScene'].includes(scene.type) ? scene.props.media : null);
     const simulated = scene.simulated || Boolean(sceneAsset?.simulated);
-    const captured = !simulated && scene.type === 'UIDemoScene' && sceneAsset?.provenance === 'captured';
+    const captured = !simulated && ['UIDemoScene', 'MediaClipScene'].includes(scene.type) && sceneAsset?.provenance === 'captured';
+    const original = !simulated && !captured && scene.type === 'MediaClipScene' && ['user', 'downloaded'].includes(sceneAsset?.provenance);
     const evs = (scene.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
     const evChip = evs.length
       ? `<div class="eav-ev" style="animation:eav-fade .5s ease-out .6s both">${esc(strings.source)}: ${esc(evidenceLabel(evs[0]))}${evs.length > 1 ? ` +${evs.length - 1}` : ''}</div>`
@@ -222,7 +234,9 @@ export async function compose({ spec, runDir, kit, engine }) {
       ? `<div class="eav-badge">${esc(strings.simulated)}</div>`
       : captured
         ? `<div class="eav-badge eav-real">${esc(strings.captured)}</div>`
-        : '';
+        : original
+          ? `<div class="eav-badge eav-real">${esc(strings.original)}</div>`
+          : '';
     const start = Math.round(t * 1000) / 1000;
     clips.push(`<div id="scene-${esc(scene.id)}" class="clip eav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
 <div class="eav-in" style="${trStyle}">

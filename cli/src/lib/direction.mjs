@@ -4,6 +4,7 @@ import { changeTimes } from './timing.mjs';
 import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
 import { mediaKind } from './media.mjs';
+import { clipSpan } from '../scenes/media-clip.mjs';
 
 export function loadRules(kit) {
   const base = readJson(path.join(kit, 'direction', 'rules.json'));
@@ -26,12 +27,14 @@ function supportItems(scene) {
       return [...p.before.points, ...p.after.points].map((text) => ({ text }));
     case 'UIDemoScene':
       return (p.highlights ?? []).filter((h) => h.label).map((h) => ({ text: h.label, at: h.at }));
+    case 'MediaClipScene':
+      return (p.notes ?? []).map((n) => ({ text: n.text, at: n.at }));
     default:
       return [];
   }
 }
 
-const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene']);
+const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene']);
 
 /**
  * Aplica as regras medíveis dos guias de direção.
@@ -69,7 +72,8 @@ export function lintDirection(spec, { kit, theme }) {
     let gap = 0;
     for (let k = 1; k < times.length; k++) gap = Math.max(gap, times[k] - times[k - 1]);
     // Gravação de tela já muda sozinha; o limite vale para print parado.
-    const playing = s.type === 'UIDemoScene' && mediaKind(assets.get(p.media)?.path ?? '') === 'video';
+    const kindOf = (id) => mediaKind(assets.get(id)?.path ?? '');
+    const playing = (s.type === 'UIDemoScene' && kindOf(p.media) === 'video') || (s.type === 'MediaClipScene' && ['video', 'audio'].includes(kindOf(p.media)));
     if (!playing && s.duration > rules['change-interval'].max && gap > rules['change-interval'].max) {
       add('change-interval', s, `${Math.round(gap * 10) / 10}s sem nada mudar na tela (máximo ${rules['change-interval'].max}s)`);
     }
@@ -136,6 +140,35 @@ export function lintDirection(spec, { kit, theme }) {
       } else if (a && a.provenance !== 'captured' && !a.simulated && !s.simulated) {
         add('capture-provenance', s, `UIDemoScene mostra "${a.id}" (provenance ${a.provenance}) como se fosse tela real; use eav capture ou marque o asset com simulated: true`);
       }
+    }
+    if (s.type === 'MediaClipScene') {
+      const frames = R.effects.mediaFrame ?? ['auto', 'phone', 'window', 'none'];
+      if (!frames.includes(p.frame ?? 'auto')) add('effect-vocabulary', s, `frame "${p.frame}" fora do vocabulário (${frames.join(', ')})`);
+      for (const n of p.notes ?? []) if (n.at >= s.duration) add('step-inside-scene', s, `nota em ${n.at}s depois do fim da cena (${s.duration}s)`);
+      const a = assets.get(p.media);
+      const kind = kindOf(p.media);
+      if (a && !s.simulated && !a.simulated) {
+        if (a.provenance === 'generated') {
+          add('media-provenance', s, `MediaClipScene mostra "${a.id}" (provenance generated) como se fosse mídia real; use mídia do usuário (eav ingest) ou marque simulated: true`);
+        } else if (a.provenance === 'user' || a.provenance === 'downloaded') {
+          if (!a.source?.sha256) add('media-provenance', s, `asset "${a.id}" sem source.sha256: ingira a mídia com eav ingest para registrar a origem`);
+          if (a.provenance === 'downloaded' && (a.source?.rights !== 'confirmed' || !a.source?.url)) {
+            add('media-provenance', s, `asset "${a.id}" foi baixado e precisa de source.url e source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
+          }
+        }
+      } else if (a && a.simulated && a.provenance === 'captured') {
+        add('capture-provenance', s, `asset "${a.id}" diz provenance captured e simulated true ao mesmo tempo; captura real não é simulação`);
+      }
+      const original = (p.audio ?? 'original') === 'original' && kind !== 'image' && a?.hasAudio !== false;
+      if (original && s.narration && s.narration.trim()) {
+        add('clip-audio-narration', s, 'a cena toca o áudio original do trecho e também tem narração; tire a narração daqui (explique na cena seguinte) ou use audio: "muted"');
+      }
+      if (kind !== 'image') {
+        const len = clipSpan(s, a?.duration).length;
+        const qmax = rules['quote-length']?.max ?? 20;
+        if (len > qmax) add('quote-length', s, `trecho citado com ${Math.round(len * 10) / 10}s (máximo ${qmax}s): corte em trechos menores e explique entre eles`);
+      }
+      if (a?.simulated && !s.simulated) add('simulated-marked', s, `asset "${p.media}" é simulado; marque a cena com simulated: true (o selo aparece de qualquer forma)`, 'warning');
     }
     // Prova e simulação
     if (FACTUAL.has(s.type) && !s.simulated && !(s.evidenceIds ?? []).length) add('evidence-required', s, `cena ${s.type} sem evidenceIds`);

@@ -6,5 +6,6 @@ import * as DataFlowScene from './data-flow.mjs';
 import * as BeforeAfterScene from './before-after.mjs';
 import * as ResultScene from './result.mjs';
 import * as UIDemoScene from './ui-demo.mjs';
+import * as MediaClipScene from './media-clip.mjs';
 
-export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene };
+export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene, MediaClipScene };

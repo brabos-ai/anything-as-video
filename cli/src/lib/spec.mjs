@@ -102,11 +102,39 @@ export function validateSpec(spec, { kit, runDir }) {
     if (s.type === 'UIDemoScene') {
       const a = assets.get(s.props.media);
       if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/media`, message: `asset inexistente: ${s.props.media}` });
-      else if (!mediaKind(a.path) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
+      else if (!['image', 'video'].includes(mediaKind(a.path)) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene aceita .png, .jpg, .webp ou .mp4/.webm (recebeu ${a.path})` });
       else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) >= a.duration) {
         errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s passa do fim da gravação (${a.duration}s)` });
       } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + s.duration > a.duration + 0.5) {
         warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `a cena passa ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s do fim da gravação; o último quadro fica parado` });
+      }
+    }
+    if (s.type === 'MediaClipScene') {
+      const p = s.props;
+      const a = assets.get(p.media);
+      const kind = a ? mediaKind(a.path) : null;
+      const at = `/scenes/${i}/props`;
+      if (!a) errors.push({ code: 'asset-unknown', path: `${at}/media`, message: `asset inexistente: ${p.media}` });
+      else if (!kind || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `${at}/media`, message: `MediaClipScene aceita vídeo, imagem (.png .jpg .webp) ou áudio (recebeu ${a.path})` });
+      else {
+        if (kind === 'image' && (p.mediaStart !== undefined || p.mediaEnd !== undefined)) warnings.push({ code: 'media-image-time', path: `${at}/mediaStart`, message: 'mediaStart/mediaEnd não valem para imagem' });
+        if (kind !== 'image') {
+          const start = p.mediaStart ?? 0;
+          if (p.mediaEnd !== undefined && p.mediaEnd <= start) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd (${p.mediaEnd}s) precisa ser maior que mediaStart (${start}s)` });
+          if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s passa do fim da mídia (${a.duration}s)` });
+          else if (a.duration && p.mediaEnd !== undefined && p.mediaEnd > a.duration + 0.5) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd ${p.mediaEnd}s passa do fim da mídia (${a.duration}s)` });
+          if (p.mediaEnd !== undefined && p.mediaEnd - start > s.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `o trecho tem ${Math.round((p.mediaEnd - start) * 10) / 10}s e a cena ${s.duration}s; o fim do trecho fica de fora` });
+        }
+        if (kind === 'audio' && p.visual) {
+          const v = assets.get(p.visual);
+          if (!v) errors.push({ code: 'asset-unknown', path: `${at}/visual`, message: `asset inexistente: ${p.visual}` });
+          else if (mediaKind(v.path) !== 'image') errors.push({ code: 'media-kind', path: `${at}/visual`, message: `visual precisa ser imagem (recebeu ${v.path})` });
+        }
+        if (kind !== 'audio' && p.visual) warnings.push({ code: 'media-visual', path: `${at}/visual`, message: 'visual só vale para áudio' });
+        if ((p.audio ?? 'original') === 'original' && kind !== 'image' && a.hasAudio === false) warnings.push({ code: 'media-no-audio', path: `${at}/audio`, message: `${a.id} não tem áudio; o trecho sai mudo` });
+        for (const [k, c] of (p.transcript ?? []).entries()) {
+          if (c.end < c.start) errors.push({ code: 'transcript-time', path: `${at}/transcript/${k}`, message: 'fala com fim antes do início' });
+        }
       }
     }
     if (s.type === 'DataFlowScene') {

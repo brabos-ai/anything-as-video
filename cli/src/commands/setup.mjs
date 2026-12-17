@@ -4,15 +4,17 @@ import { EavError, exists, readJson, run as exec, sha256File, which, writeJson }
 import { findInstall, locateSelf } from '../lib/paths.mjs';
 import { describeEngine, hyperframesEnv } from '../lib/engine.mjs';
 import { setupVoice } from '../lib/voice.mjs';
+import { setupTranscribe } from '../lib/transcribe.mjs';
 import { kitDir } from '../lib/paths.mjs';
 
 export const summary = 'Baixa e fixa as dependências de render (npm ci com lock + Chromium) num cache local';
-export const usage = 'eav setup [--profile minimal|full] [--voice] [--skip-browser] [--project] [--json]';
-export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo Kokoro (release do kokoro-onnx no GitHub; Hugging Face como alternativa). Depois do setup, o render e a narração funcionam sem rede.';
+export const usage = 'eav setup [--profile minimal|full] [--voice] [--transcribe] [--skip-browser] [--project] [--json]';
+export const details = 'Lê deps/deps.lock.json e recusa um engine/package-lock.json com hash diferente. Com --voice (ou --profile full), instala também a voz Kokoro: Python com hashes fixos e o modelo Kokoro (release do kokoro-onnx no GitHub; Hugging Face como alternativa). Com --transcribe (ou --profile full), instala a transcrição local do eav ingest: sherpa-onnx-node pelo package-lock do kit e o modelo Whisper small em ONNX (release asr-models do sherpa-onnx no GitHub, sha256 fixo; EAV_TRANSCRIBE_MODEL=base baixa o modelo menor). Depois do setup, o render, a narração e a transcrição funcionam sem rede.';
 export const options = {
   profile: { type: 'string', env: 'EAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },
   voice: { type: 'boolean' },
+  transcribe: { type: 'boolean' },
   project: { type: 'boolean' },
   global: { type: 'boolean' },
 };
@@ -79,6 +81,11 @@ export async function run(v) {
     const vs = setupVoice({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`eav setup: ${m}\n`) });
     steps.push(...vs.steps);
     state.voice = { dir: vs.dir, revision: vs.state.model.revision, voices: vs.state.voices };
+  }
+  if (profile === 'full' || v.transcribe) {
+    const ts = setupTranscribe({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`eav setup: ${m}\n`) });
+    steps.push(...ts.steps);
+    state.transcribe = { dir: ts.dir, package: ts.state.package.version, model: ts.state.model.name };
   }
   writeJson(path.join(engineDir, '.setup.json'), state);
   const result = { status: 'done', profile, engine: engineDir, steps, versions: state.versions, browserPath };
