@@ -145,3 +145,62 @@ test('text-fit: a branch name as the title fits a square frame (the e2e PR video
   assert.ok(!r.skipped, r.skipped);
   assert.deepEqual(r.issues, []);
 });
+
+test('text-fit with a placement: a text under the app fails, a band some views crop warns, a chip on a title fails', { skip, timeout: 120000 }, async () => {
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'ui-mock'));
+  const comp = path.join(run, 'formats', 'instagram-reels', 'composition');
+  fs.mkdirSync(comp, { recursive: true });
+  const at = (x, y) => `position:absolute;left:${x}px;top:${y}px;font:700 40px sans-serif;white-space:nowrap`;
+  fs.writeFileSync(path.join(comp, 'index.html'), `<!doctype html><html><body style="margin:0">
+<div id="root" data-width="1080" data-height="1920" style="position:relative;width:1080px;height:1920px">
+<div id="scene-s" class="eav-scene" style="position:absolute;inset:0">
+  <div style="${at(200, 100)}">Under the profile</div>
+  <div style="${at(200, 900)}">In the middle</div>
+  <div style="${at(200, 1500)}">Under the caption</div>
+  <div style="${at(1000, 1000)};font-size:30px">Btn</div>
+  <div style="${at(10, 700)};font-size:30px">Edge</div>
+  <div class="eav-ev" style="${at(600, 400)};background:#123">source: notes.md</div>
+  <div style="${at(300, 400)}">A title the chip covers</div>
+</div></div></body></html>`);
+  const { resolveFormat } = await import('../cli/src/lib/format.mjs');
+  const kit = path.join(ROOT, 'kit', '.eav');
+  const f = resolveFormat({ placement: 'instagram-reels' }, kit);
+  const r = await textFit({ runDir: run, engine: resolveEngine(), compDir: comp, zones: f.zones, warnZones: [{ id: 'grid', x: 0, y: 0, w: 40, h: 1920, why: 'grid crop' }] });
+  assert.ok(!r.skipped, r.skipped);
+  const by = (text) => r.issues.find((i) => i.text === text);
+  assert.equal(by('Under the profile')?.level, 'error');
+  assert.ok(by('Under the profile').safe);
+  assert.equal(by('Under the caption')?.level, 'error');
+  assert.equal(by('Btn')?.level, 'error', 'the like and share column on the right');
+  assert.equal(by('In the middle'), undefined);
+  assert.ok(by('Edge'), 'the left edge');
+  assert.ok(r.issues.some((i) => i.text.startsWith('source: notes.md') && i.where.includes('A title the chip covers')), JSON.stringify(r.issues));
+  const { describeTextFit } = await import('../cli/src/lib/text-fit.mjs');
+  assert.match(describeTextFit(r), /under the app's interface/);
+});
+
+test('render several sizes from one spec: each in its own folder with its own QA', { skip: skip || (process.env.EAV_SKIP_E2E && 'EAV_SKIP_E2E=1'), timeout: 600000 }, async () => {
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'tour'));
+  const file = path.join(run, 'video.spec.json');
+  const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  spec.scenes = spec.scenes.slice(0, 2).map((s) => ({ ...s, duration: Math.min(s.duration, 3) }));
+  spec.format = { placement: 'youtube-shorts', fps: 24, variants: ['1:1'] };
+  delete spec.voice;
+  fs.writeFileSync(file, JSON.stringify(spec, null, 2));
+  const r = eav(['render', run, '--quality', 'draft', '--force', '--json'], { timeout: 580000 });
+  const res = JSON.parse(r.stdout);
+  assert.equal(res.status, 'done', r.out);
+  assert.deepEqual(res.formats.map((f) => [f.name, f.width, f.height, f.folder]), [['youtube-shorts', 1080, 1920, '.'], ['1x1', 1080, 1080, 'formats/1x1']]);
+  for (const f of res.formats) {
+    assert.ok(fs.existsSync(f.video), f.video);
+    const qa = JSON.parse(fs.readFileSync(f.qaReport, 'utf8'));
+    assert.equal(qa.format.name, f.name);
+    assert.ok(qa.checks.find((c) => c.id === 'dimensions').ok);
+    assert.ok(fs.existsSync(path.join(run, f.folder, 'captions.srt')));
+  }
+  // only the Shorts has an app on top of it, and a length limit
+  const shorts = JSON.parse(fs.readFileSync(res.formats[0].qaReport, 'utf8'));
+  assert.ok(shorts.checks.some((c) => c.id === 'placement-length' && c.ok));
+  assert.ok(shorts.textFit && !shorts.textFit.skipped);
+  assert.deepEqual(shorts.textFit.issues.filter((i) => i.level === 'error'), [], 'nothing under the Shorts interface');
+});

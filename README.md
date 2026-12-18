@@ -72,7 +72,7 @@ eav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDo
 eav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
 ```
 
-The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-whiteboard`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
+The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-whiteboard`, `eav-social`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
 ## Usage
 
@@ -104,6 +104,27 @@ eav source add <run> https://... --title "..." --quote "..." --check  # records 
 ```
 
 A number in a chart must match its table, a log event must point to its line, a terminal line must be in the recorded session and a researched topic must show its sources. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so `eav source add --check` can reach the page. `npm run demo:adapters` puts them all in one narrated video.
+
+### Sizes for social media
+
+The size of a video depends on where it is shown, not on the network: Instagram alone has Reels and Stories (9:16), the feed (4:5, 3:4 or 1:1) and a profile grid that crops to 3:4. The spec picks one of three:
+
+```jsonc
+"format": { "preset": "4:5" }                        // an aspect: 16:9, 9:16, 4:5, 1:1, 3:4 or any N:M
+"format": { "placement": "instagram-reels" }         // where it is posted: size, safe area and length limit
+"format": { "width": 1080, "height": 1620 }          // any size: even, 320 to 3840 px
+```
+
+A placement also keeps the titles, chips and captions out of the parts the app covers (profile, caption, like and share buttons), and QA fails any text found there. `format.variants` renders the same video in more sizes in one command, each in `formats/<name>/` with its own captions and QA, with the narration made once:
+
+```sh
+eav formats                                       # aspects and placements (Reels, Stories, feed, Shorts, TikTok, LinkedIn, X...)
+eav formats youtube-shorts                        # one placement: size, safe area, length, sources
+eav plan notes.md --draft --format instagram-reels --variants instagram-feed,linkedin-feed,youtube
+eav render <run-folder> --formats tiktok,1:1      # only these sizes
+```
+
+The table is `kit/.eav/formats/placements.json`, with the date it was checked and its sources; platforms change these often. The `eav-social` skill guides the agent (hook in the first seconds, captions for muted feeds, length per placement).
 
 ### Screen capture
 

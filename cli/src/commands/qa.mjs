@@ -5,14 +5,18 @@ import { qaVideo } from '../lib/qa.mjs';
 import { resolveEngine } from '../lib/engine.mjs';
 import { textFit } from '../lib/text-fit.mjs';
 import { formatIssues } from './spec.mjs';
+import { exists } from '../lib/util.mjs';
+import { specFormats } from '../lib/format.mjs';
 
 export const summary = 'Checks a run: the spec\'s direction rules and, if there is a video, the file, frames, contact sheet and secrets';
-export const usage = 'eav qa <run-folder|video.spec.json> [--spec-only] [--video file.mp4] [--json]';
-export const options = { specOnly: { type: 'boolean' }, video: { type: 'string' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
+export const usage = 'eav qa <run-folder|video.spec.json> [--spec-only] [--video file.mp4] [--formats a,b] [--json]';
+export const details = 'Checks the spec\'s own size (video.mp4) and every other size rendered in formats/<name>/ (or only the ones in --formats).';
+export const options = { specOnly: { type: 'boolean' }, video: { type: 'string' }, formats: { type: 'string' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export async function run(v, pos) {
   if (!pos[0]) throw new EavError('Usage: eav qa <run-folder>');
-  const c = check(pos[0], v);
+  const only = v.formats ? v.formats.split(',').map((x) => x.trim()).filter(Boolean) : null;
+  const c = check(pos[0], { ...v, formats: only });
   if (!c.validation.ok || v.specOnly) {
     const ok = c.validation.ok && c.direction.ok;
     return {
@@ -20,11 +24,28 @@ export async function run(v, pos) {
       text: [ok ? `Direction ok (${c.direction.warnings.length} warnings)` : 'The spec breaks rules:', ...formatIssues(c)].join('\n'),
     };
   }
-  const video = path.resolve(v.video ?? path.join(c.runDir, 'video.mp4'));
-  const fit = await textFit({ runDir: c.runDir, engine: resolveEngine({ project: v.project, global: v.global }) });
-  const report = qaVideo({ spec: c.spec, runDir: c.runDir, video, direction: c.direction, kit: c.kit, textFit: fit });
-  const lines = [`QA ${report.status === 'passed' ? 'passed' : 'failed'}: ${video}`];
-  for (const ch of report.checks) lines.push(`  ${ch.ok ? 'ok' : ch.level === 'error' ? 'FAIL' : 'warning'} ${ch.id}: ${ch.detail}`);
+  const engine = resolveEngine({ project: v.project, global: v.global });
+  const main = specFormats(c.spec, c.kit)[0];
+  // The spec's own size sits in the run folder; the others in formats/<name>/. --video checks one file as the main size.
+  const targets = (v.video ? [main] : c.formats ?? [main])
+    .map((format) => ({ format, outDir: format.name === main.name ? c.runDir : path.join(c.runDir, 'formats', format.name) }))
+    .map((t) => ({ ...t, video: path.resolve(v.video && t.format === main ? v.video : path.join(t.outDir, 'video.mp4')) }))
+    .filter((t, i, all) => all.length === 1 || exists(t.video));
+  const reports = [];
+  for (const t of targets) {
+    const fit = await textFit({ runDir: c.runDir, engine, compDir: path.join(t.outDir, 'composition'), zones: t.format.zones, warnZones: t.format.warnZones });
+    const report = qaVideo({ spec: c.spec, runDir: c.runDir, video: t.video, direction: c.direction, kit: c.kit, textFit: fit, format: t.format, outDir: t.outDir });
+    reports.push({ ...t, report });
+  }
+  const lines = [];
+  for (const { format, video, report } of reports) {
+    lines.push(`QA ${report.status === 'passed' ? 'passed' : 'failed'}: ${video}${reports.length > 1 ? ` (${format.label})` : ''}`);
+    for (const ch of report.checks) lines.push(`  ${ch.ok ? 'ok' : ch.level === 'error' ? 'FAIL' : 'warning'} ${ch.id}: ${ch.detail}`);
+  }
   lines.push(...formatIssues(c));
-  return { result: { status: report.status === 'passed' ? 'done' : 'failed', step: 'qa', report: path.join(c.runDir, 'qa', 'qa-report.json'), ...report }, text: lines.join('\n') };
+  const passed = reports.every((r) => r.report.status === 'passed');
+  const first = reports[0];
+  const result = { status: passed ? 'done' : 'failed', step: 'qa', report: path.join(first.outDir, 'qa', 'qa-report.json'), ...first.report };
+  if (reports.length > 1) result.formats = reports.map((r) => ({ name: r.format.name, label: r.format.label, status: r.report.status, report: path.join(r.outDir, 'qa', 'qa-report.json') }));
+  return { result, text: lines.join('\n') };
 }

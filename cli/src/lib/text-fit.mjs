@@ -15,11 +15,15 @@ import { browserExecutable, loadPlaywright } from './engine.mjs';
  * A layer that moves along a timeline (a camera that pans and zooms) has no single resting
  * place, so its texts are checked only against a box on that same layer.
  *
+ * With a placement (Reels, Shorts, TikTok...), `zones` are the bands the app's own interface covers
+ * (profile, caption, buttons): a text inside one of them fails ("safe area"). `warnZones` are bands
+ * that only some views crop (the 3:4 profile grid on a 4:5 post): a text there is a warning.
+ *
  * Returns { checked, issues: [{ scene, text, level, over, box }] } or { skipped }.
  */
-export async function textFit({ runDir, engine, minGap = 6 }) {
-  const index = path.join(runDir, 'composition', 'index.html');
-  if (!exists(index)) return { skipped: 'no composition/index.html in the run' };
+export async function textFit({ runDir, engine, compDir = null, zones = [], warnZones = [], minGap = 6 }) {
+  const index = path.join(compDir ?? path.join(runDir, 'composition'), 'index.html');
+  if (!exists(index)) return { skipped: `no ${path.relative(runDir, index)} in the run` };
   if (!engine) return { skipped: 'render engine not found (run "eav setup")' };
   const exe = browserExecutable(engine);
   if (!exe) return { skipped: 'Chromium not found (run "eav setup")' };
@@ -51,7 +55,7 @@ export async function textFit({ runDir, engine, minGap = 6 }) {
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => document.fonts.ready);
     await page.addScriptTag({ content: measureSketch.toString() });
-    return await page.evaluate(measure, { minGap });
+    return await page.evaluate(measure, { minGap, zones, warnZones });
   } catch (err) {
     return { skipped: `could not open the composition in Chromium: ${err.message.split('\n')[0]}` };
   } finally {
@@ -60,7 +64,7 @@ export async function textFit({ runDir, engine, minGap = 6 }) {
 }
 
 /** Runs inside the page. */
-function measure({ minGap }) {
+function measure({ minGap, zones = [], warnZones = [] }) {
   const root = document.getElementById('root');
   const W = Number(root.dataset.width);
   const H = Number(root.dataset.height);
@@ -85,6 +89,22 @@ function measure({ minGap }) {
   const issues = [];
   let checked = 0;
   let skippedMoving = 0;
+  // Bands the platform's interface covers: a text that reaches into one is hidden under the app.
+  const inZones = (scene, text, t) => {
+    for (const [list, level] of [[zones, 'error'], [warnZones, 'warning']]) {
+      for (const z of list) {
+        const w = Math.min(t.right, z.x + z.w) - Math.max(t.left, z.x);
+        const h = Math.min(t.bottom, z.y + z.h) - Math.max(t.top, z.y);
+        if (w <= 0.5 || h <= 0.5) continue;
+        issues.push({ scene, text, where: `safe area (${z.why ?? z.id})`, safe: true, over: { [z.id]: Math.round(Math.min(w, h)) }, level });
+        return true;
+      }
+    }
+    return false;
+  };
+  window.__eavInZones = inZones;
+  // Texts at rest, to check that a chip (source, badge) does not sit on top of another text.
+  const placed = [];
   for (const el of root.querySelectorAll('*')) {
     const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
     if (!texts.length || el.closest('.sk-board') || hidden(el)) continue;
@@ -138,6 +158,7 @@ function measure({ minGap }) {
       return true;
     };
     checked++;
+    if (!moving) placed.push({ scene, t, label, chip: Boolean(el.closest('.eav-ev, .eav-badge')) });
     // Chromium lays out a text cut with an ellipsis only up to the ellipsis, so ask the element itself.
     const cut = [el, box].find((e) => e && ellipsis(e) && e.scrollWidth > e.clientWidth + 1);
     if (cut) {
@@ -145,6 +166,7 @@ function measure({ minGap }) {
       continue;
     }
     if (!moving && report({ left: 0, top: 0, right: W, bottom: H }, 'frame')) continue;
+    if (!moving && inZones(scene, label, t)) continue;
     if (!box || detached) continue;
     const cs = getComputedStyle(box);
     const b = box.getBoundingClientRect();
@@ -158,8 +180,16 @@ function measure({ minGap }) {
       bottom: b.bottom - px(cs.borderBottomWidth) + 1,
     }, box.className && typeof box.className === 'string' ? `.${box.className.trim().split(/\s+/)[0]}` : box.tagName.toLowerCase());
   }
+  for (const c of placed.filter((p) => p.chip)) {
+    for (const o of placed) {
+      if (o.chip || o.scene !== c.scene || o.scene === 'captions') continue;
+      const w = Math.min(c.t.right, o.t.right) - Math.max(c.t.left, o.t.left);
+      const h = Math.min(c.t.bottom, o.t.bottom) - Math.max(c.t.top, o.t.top);
+      if (w > 2 && h > 2) issues.push({ scene: c.scene, text: c.label, where: `"${o.label.slice(0, 30)}"`, over: { overlap: Math.round(Math.min(w, h)) }, level: 'error' });
+    }
+  }
   const sketch = measureSketch({ root, unit, issues });
-  return { checked: checked + sketch, moving: skippedMoving, issues };
+  return { checked: checked + sketch, moving: skippedMoving, zones: zones.length + warnZones.length, issues };
 }
 
 /**
@@ -240,7 +270,15 @@ function measureSketch({ root, unit, issues }) {
         const r = it.text.getBoundingClientRect();
         const o = { left: lim.left - r.left, right: r.right - lim.right, top: lim.top - r.top, bottom: r.bottom - lim.bottom };
         const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0.5).map(([k, v]) => [k, Math.round(v)]));
-        if (!Object.keys(out).length) continue;
+        if (!Object.keys(out).length) {
+          // inside the board, but maybe under the app's interface at this camera step
+          if (window.__eavInZones?.(scene, label(it.text), r)) {
+            seen.add(it);
+            const last = issues[issues.length - 1];
+            last.where += ` at step ${i + 1}`;
+          }
+          continue;
+        }
         seen.add(it);
         issues.push({ scene, text: label(it.text), where: `board at step ${i + 1}`, over: out, level: 'error' });
       }
@@ -256,10 +294,16 @@ export function describeTextFit(r) {
   const errors = r.issues.filter((i) => i.level === 'error');
   const warnings = r.issues.filter((i) => i.level === 'warning');
   const moving = r.moving ? `; ${r.moving} text(s) on a moving camera layer not checked against the frame` : '';
-  if (!r.issues.length) return `${r.checked} texts fit their boxes and the frame${moving}`;
-  const fmt = (i) => `scene ${i.scene ?? '?'}: "${i.text}" past ${i.where} (${Object.entries(i.over).map(([k, v]) => `${k} ${v}px`).join(', ')})`;
+  if (!r.issues.length) return `${r.checked} texts fit their boxes and the frame${r.zones ? ', clear of the app\'s interface' : ''}${moving}`;
+  const fmt = (i) => `scene ${i.scene ?? '?'}: "${i.text}" ${i.safe ? 'in' : i.over.overlap ? 'on top of' : 'past'} ${i.where} (${Object.entries(i.over).map(([k, v]) => `${k} ${v}px`).join(', ')})`;
+  const safeErr = errors.filter((i) => i.safe);
+  const boxErr = errors.filter((i) => !i.safe);
+  const safeWarn = warnings.filter((i) => i.safe);
+  const cut = warnings.filter((i) => !i.safe);
   return [
-    errors.length ? `${errors.length} text(s) overflow their box: ${errors.slice(0, 8).map(fmt).join('; ')}${errors.length > 8 ? '; ...' : ''}` : '',
-    warnings.length ? `${warnings.length} text(s) cut with an ellipsis: ${warnings.slice(0, 5).map(fmt).join('; ')}` : '',
+    boxErr.length ? `${boxErr.length} text(s) overflow their box: ${boxErr.slice(0, 8).map(fmt).join('; ')}${boxErr.length > 8 ? '; ...' : ''}` : '',
+    safeErr.length ? `${safeErr.length} text(s) under the app's interface: ${safeErr.slice(0, 8).map(fmt).join('; ')}${safeErr.length > 8 ? '; ...' : ''}` : '',
+    safeWarn.length ? `${safeWarn.length} text(s) in a band some views crop: ${safeWarn.slice(0, 5).map(fmt).join('; ')}` : '',
+    cut.length ? `${cut.length} text(s) cut with an ellipsis: ${cut.slice(0, 5).map(fmt).join('; ')}` : '',
   ].filter(Boolean).join(' | ');
 }

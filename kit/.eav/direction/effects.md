@@ -14,7 +14,7 @@ An effect has a job: show where to look. Continuous decorative motion on code or
 | `click` highlight (`highlights[].kind`) | `UIDemoScene` | Frame, a ripple at the click point and a drawn cursor moving to it. Use it on the click the narration quotes. |
 | `box` highlight | `UIDemoScene` | Only the frame, for a filled field or a result on screen. |
 | "original clip" badge | `MediaClipScene` | Automatic when the media is the user's (`provenance: user` or `downloaded`). |
-| Clip frame (`frame`) | `MediaClipScene` | `auto` picks a phone for vertical video and a window for the rest; `phone`, `window` or `none` force it. |
+| Clip frame (`frame`) | `MediaClipScene` | `auto` picks a phone for a vertical clip and a window for the rest; `phone`, `window` or `none` force it. |
 | Clip timestamp | `MediaClipScene` | Automatic: shows from which second to which second of the original media the clip runs, so the viewer can check. |
 | Clip notes (`notes[]`) | `MediaClipScene` | Up to 4 short sentences that appear next to the clip at second `at`, pointing out what to watch. |
 | Zoom (`zoom[]`) | `UIDemoScene` | Zooms into a box and back. One at a time, for a detail too small at full screen (error message, value). |

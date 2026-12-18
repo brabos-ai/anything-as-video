@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { EavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
-import { PRESETS, totalDuration } from './spec.mjs';
+import { totalDuration } from './spec.mjs';
+import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
 import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
 import { SKETCH_SCENES, layoutFor } from './sketch.mjs';
@@ -64,7 +65,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 *{box-sizing:border-box}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:radial-gradient(ellipse at 20% 0%, var(--surface2) 0%, var(--bg) 55%)}
 .eav-scene{position:absolute;inset:0;overflow:hidden}
-.eav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padX.toFixed(1)}px ${layout.captionBand.toFixed(1)}px;display:flex;flex-direction:column}
+.eav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padRight.toFixed(1)}px ${layout.captionBand.toFixed(1)}px ${layout.padLeft.toFixed(1)}px;display:flex;flex-direction:column}
 .eav-h{margin:0 0 ${u(36)};font-size:${u(vertical ? 58 : 60)};font-weight:800;letter-spacing:-0.02em;line-height:1.1}
 .eav-kicker{font-size:${u(28)};font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:${u(22)}}
 .eav-title{margin:0;font-size:${u(vertical ? 92 : 96)};line-height:1.04;font-weight:800;letter-spacing:-0.03em;max-width:${u(1500)}}
@@ -105,10 +106,10 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .eav-ba ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:${u(18)}}
 .eav-ba li{font-size:${u(38)};line-height:1.3;font-weight:600}
 .eav-ba-arrow{align-self:center;font-size:${u(64)};color:var(--muted)}
-.eav-badge{position:absolute;top:${u(34)};left:${layout.padX.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
+.eav-badge{position:absolute;top:${layout.chipTop.toFixed(1)}px;left:${layout.padLeft.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
 .eav-badge.eav-real{background:var(--good);color:var(--bg)}
-.eav-ev{position:absolute;top:${u(34)};right:${layout.padX.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
-.eav-cap{position:absolute;left:${layout.padX.toFixed(1)}px;right:${layout.padX.toFixed(1)}px;bottom:${u(vertical ? 220 : 48)};display:flex;justify-content:center;z-index:10}
+.eav-ev{position:absolute;top:${layout.chipTop.toFixed(1)}px;right:${layout.padRight.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
+.eav-cap{position:absolute;left:${layout.captionLeft.toFixed(1)}px;right:${layout.captionRight.toFixed(1)}px;bottom:${layout.captionBottom.toFixed(1)}px;display:flex;justify-content:center;z-index:10}
 .eav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
 .eav-progress{position:absolute;left:0;bottom:0;height:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:11}
 @keyframes eav-rise{from{opacity:0;transform:translateY(${u(28)})}to{opacity:1;transform:none}}
@@ -126,22 +127,14 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
  * Builds composition/index.html (HyperFrames) from the validated spec.
  * Everything comes from local files: fonts, assets and code highlighting.
  */
-export async function compose({ spec, runDir, kit, engine }) {
-  const preset = PRESETS[spec.format.preset];
-  if (!preset) throw new EavError(`unknown preset: ${spec.format.preset}`);
-  const { width: W, height: H } = preset;
+export async function compose({ spec, runDir, kit, engine, format = null, outDir = null }) {
+  const frame = frameLayout(format ?? resolveFormat(spec.format, kit));
+  const { W, H, unit, vertical, layout, area } = frame;
   const fps = spec.format.fps ?? 30;
   const theme = loadTheme(kit, spec.theme ?? 'default');
-  const unit = Math.min(W, H) / 1080;
-  const vertical = spec.format.preset === 'vertical';
-  const layout = {
-    padX: (vertical ? 72 : 110) * unit,
-    padTop: (vertical ? 170 : 110) * unit,
-    captionBand: (vertical ? 400 : 190) * unit,
-  };
-  const area = { x: layout.padX, y: layout.padTop, w: W - 2 * layout.padX, h: H - layout.padTop - layout.captionBand };
+  const out = outDir ?? runDir;
   const strings = STRINGS[spec.meta.language] ?? STRINGS['en-US'];
-  const compDir = path.join(runDir, 'composition');
+  const compDir = path.join(out, 'composition');
   fs.rmSync(compDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(compDir, 'assets'), { recursive: true });
 
@@ -209,6 +202,7 @@ export async function compose({ spec, runDir, kit, engine }) {
       unit,
       u: (n) => `${(n * unit).toFixed(1)}px`,
       vertical,
+      frame,
       area,
       theme,
       strings,
@@ -299,6 +293,6 @@ ${clips.join('\n')}
 </html>
 `;
   writeText(path.join(compDir, 'index.html'), html);
-  writeText(path.join(runDir, 'captions.srt'), srt.join('\n'));
-  return { compDir, index: path.join(compDir, 'index.html'), width: W, height: H, fps, duration: total, scenes: spec.scenes.length, captions: cueN };
+  writeText(path.join(out, 'captions.srt'), srt.join('\n'));
+  return { compDir, index: path.join(compDir, 'index.html'), captionsFile: path.join(out, 'captions.srt'), format: frame.format, width: W, height: H, fps, duration: total, scenes: spec.scenes.length, captions: cueN };
 }

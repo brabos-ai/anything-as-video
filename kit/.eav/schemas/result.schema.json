@@ -13,6 +13,26 @@
     "qaReport": { "type": ["string", "null"] },
     "message": { "type": "string" },
     "errors": { "type": "array", "items": { "type": "string" } },
-    "next": { "type": "array", "items": { "type": "string" } }
+    "next": { "type": "array", "items": { "type": "string" } },
+    "formats": {
+      "description": "Only when more than one size was rendered (format.variants or --formats): one entry per size. video and qaReport above point to the first one.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "status"],
+        "properties": {
+          "name": { "type": "string" },
+          "label": { "type": "string" },
+          "width": { "type": "integer" },
+          "height": { "type": "integer" },
+          "placement": { "type": ["string", "null"] },
+          "status": { "enum": ["done", "failed"] },
+          "folder": { "type": "string" },
+          "video": { "type": ["string", "null"] },
+          "qaReport": { "type": ["string", "null"] },
+          "contactSheet": { "type": ["string", "null"] }
+        }
+      }
+    }
   }
 }
