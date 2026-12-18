@@ -95,8 +95,9 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .eav-edge{fill:none;stroke:var(--muted);stroke-width:${u(4)}}
 .eav-edge-label{fill:var(--muted);font-size:${u(24)};font-family:'${theme.fonts.mono}',monospace}
 .eav-node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${u(10)};padding:${u(18)};border:${u(4)} solid;border-radius:${u(24)};background:var(--surface)}
-.eav-node-label{font-size:${u(38)};font-weight:700;line-height:1.15}
-.eav-node-sub{font-size:${u(24)};color:var(--muted);font-family:'${theme.fonts.mono}',monospace}
+.eav-node-label{max-width:100%;font-size:${u(38)};font-weight:700;line-height:1.15;overflow-wrap:normal}
+.eav-node-sub{max-width:100%;font-size:${u(24)};line-height:1.3;color:var(--muted);font-family:'${theme.fonts.mono}',monospace;overflow-wrap:normal}
+.eav-nb{white-space:nowrap}
 .eav-ba{flex:1;display:flex;flex-direction:column;border-radius:${u(24)};padding:${u(34)} ${u(38)};background:var(--surface);border-top:${u(8)} solid}
 .eav-ba-before{border-color:var(--bad)}.eav-ba-after{border-color:var(--good)}
 .eav-ba-label{font-size:${u(30)};font-weight:800;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:${u(22)}}

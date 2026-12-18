@@ -108,7 +108,13 @@ export function sceneLines(cmd, { max = 12 } = {}) {
   const out = cmd.lines.filter((l, i, a) => l.text.trim() || (i > 0 && a[i - 1].text.trim()));
   const lines = [{ kind: 'cmd', text: cmd.cmd }];
   const room = max - 1;
-  const asLine = (l) => ({ kind: l.stream === 'err' ? 'err' : 'out', text: l.text.length > 78 ? `${l.text.slice(0, 77)}…` : l.text });
+  // Lines past 78 characters (the code-line-length rule) are shortened at a space, never inside a word.
+  const shorten = (t) => {
+    if (t.length <= 78) return t;
+    const cut = t.lastIndexOf(' ', 77);
+    return `${(cut >= 40 ? t.slice(0, cut) : t.slice(0, 77)).trimEnd()} …`;
+  };
+  const asLine = (l) => ({ kind: l.stream === 'err' ? 'err' : 'out', text: shorten(l.text) });
   if (out.length <= room) lines.push(...out.map(asLine));
   else {
     const head = Math.ceil((room - 1) / 2);

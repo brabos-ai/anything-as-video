@@ -3,9 +3,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeFixtures } from '../../scripts/make-fixtures.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const EAV = path.join(ROOT, 'cli', 'bin', 'eav.mjs');
+
+// The example specs point to a sample reel and a mocked screen that are drawn with FFmpeg
+// (the repository holds no media). Draw them once, before any test reads the examples.
+try {
+  makeFixtures({ quiet: true });
+} catch (e) {
+  console.warn(`example media not drawn: ${e.message}`);
+}
 
 /** Isolated temporary folder, deleted when the process ends. */
 export function tmpDir(prefix = 'eav-test-') {

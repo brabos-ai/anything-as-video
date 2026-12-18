@@ -5,6 +5,7 @@ import { PRESETS, totalDuration } from './spec.mjs';
 import { findSecrets } from './secrets.mjs';
 import { defaultVoice, voiceInfo } from './voice.mjs';
 import { SKETCH_SCENES, sketchFrameTimes } from './sketch.mjs';
+import { describeTextFit } from './text-fit.mjs';
 
 export function probe(file) {
   const r = run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
@@ -99,7 +100,7 @@ function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
  * Full video QA: file, decoding, frames and secrets.
  * The direction lint is included too (result already computed by the caller).
  */
-export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null, textFit = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
   const expected = PRESETS[spec.format.preset];
@@ -140,6 +141,12 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     add('frames-not-blank', blank.length === 0, blank.length ? `blank frame in scenes: ${[...new Set(blank.map((f) => f.scene))].join(', ')}` : `${frames.frames.length} frames checked`);
     add('contact-sheet', Boolean(frames.sheet), frames.sheet ?? frames.sheetError, 'warning');
   }
+  if (textFit) {
+    // Text that runs past its box (a node, a card, a caption) or out of the frame fails QA; text cut with an ellipsis on purpose is a warning.
+    const errors = textFit.skipped ? [] : textFit.issues.filter((i) => i.level === 'error');
+    const level = textFit.skipped ? 'warning' : errors.length ? 'error' : textFit.issues.length ? 'warning' : 'error';
+    add('text-fit', !textFit.skipped && textFit.issues.length === 0, describeTextFit(textFit), level);
+  }
   const secrets = scanSecrets(runDir);
   add('secrets', secrets.length === 0, secrets.length ? `possible secret in: ${[...new Set(secrets.map((s) => `${s.file} (${s.pattern})`))].join(', ')}` : 'no secret pattern');
   if (direction) add('direction', direction.ok, direction.ok ? `${direction.warnings.length} direction warnings` : `${direction.errors.length} direction errors`);
@@ -152,6 +159,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     frames: frames?.frames ?? [],
     contactSheet: frames?.sheet ?? null,
     secrets,
+    textFit: textFit ?? null,
     probe: info && !info.error ? { duration: Number(info.format.duration), size: Number(info.format.size), streams: info.streams.map((s) => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height, pix_fmt: s.pix_fmt, fps: s.avg_frame_rate })) } : null,
     at: new Date().toISOString(),
   };

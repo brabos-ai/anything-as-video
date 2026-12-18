@@ -28,6 +28,7 @@ npm test
 - Keep the rules in `kit/.eav/direction/` and the skills in `kit/skills/` in sync with the code they describe.
 - Write code, comments, docs and messages in English. Portuguese is only for data that is Portuguese on purpose, such as the pt-BR pronunciation lexicon or pt-BR on-screen labels.
 - Do not add dependencies that send data over the network at render time. Rendering must stay offline.
+- Do not commit media: no videos, audio, raster images or model files. Rendered videos go to `demo-out/` (ignored), and media that a test or an example spec needs is drawn by `scripts/make-fixtures.mjs` when the tests start (`npm run fixtures` draws it by hand). `test/repo-hygiene.test.mjs` fails when such a file is tracked. SVG diagrams are text and are fine.
 
 ## Releases
 
