@@ -2,6 +2,8 @@
 
 The content decides the format, not the input type. `eav-plan` starts here, picks a format, writes its id in `meta.recipe` and the reason in `meta.recipeReason`. When no format fits, use `explainer` and say so in the reason.
 
+A format is a starting point, not a mold. Each part of the explanation can take the form that explains it best, so one video can mix several: a mind map that dives into one node, a photo or a paused video that shows the real thing, a diagram, a few numbers, and back to the map. When the video mixes forms, use `mixed` as `meta.recipe` and give a scene its own `recipe` when it follows one of the formats below (for example `"recipe": "clip-breakdown"` on the scenes that quote a clip). The lint then checks each part against its own format and the whole against the video's.
+
 | id (`meta.recipe`) | Content | Scene structure | Duration |
 |---|---|---|---|
 | `pr-before-after` | Code change (PR, commit) | Problem, diff focused on a few lines, effect on behavior, result | 60 to 120 s |
@@ -16,6 +18,7 @@ The content decides the format, not the input type. `eav-plan` starts here, pick
 | `doc-summary` | Document, report or slides | What the document is, its sections, the points that matter, what to do with it | 45 to 120 s |
 | `site-tour` | Website or page | Real screenshots, one section at a time, highlight on what the page offers | 30 to 90 s |
 | `cli-demo` | Command line session | Each command with its real output, the result that matters, the exit code | 30 to 90 s |
+| `mixed` | Anything that needs more than one form | Each part in the form that explains it: map, detail, media, data, back to the map | 30 to 300 s |
 
 ## Suggested scenes per format
 
@@ -30,9 +33,10 @@ The content decides the format, not the input type. `eav-plan` starts here, pick
 - `cli-demo`: `TitleScene`, `TerminalScene` per command with the lines recorded by `eav plan --terminal`, or `MediaClipScene` with a VHS recording (`--tape`), `ResultScene`.
 - `demo`: `TitleScene`, `UIDemoScene` with the screenshot of the initial screen, `UIDemoScene` with the recording of the flow (highlight on each quoted click, zoom on a small result), `ResultScene`. The screens come from `eav capture` (skill `eav-capture`). With no frontend or no environment to run it, use `explainer` with scenes marked `simulated` and say so in `meta.recipeReason`.
 - `clip-breakdown`: `TitleScene`, then pairs of `MediaClipScene` (the quoted clip, with original sound and no narration) and a narrated explanation scene (`BulletScene`, `DataFlowScene` or `BeforeAfterScene`) that explains the mechanics of that clip, `ResultScene` with the summary. Quote 2 to 4 clips of 4 to 15 s. The media comes from `eav ingest` (skill `eav-ingest-media`).
+- `mixed`: no fixed list. Typical moves: a `MindMapScene` or `GraphScene` with the overview, then scenes with `detailOf` that dive into one node (zoom in through the node, explain it with a `MediaScene`, a `BulletScene`, a chart or text), then a board scene with `continues` that comes back out of that node and zooms out (see transitions.md). The user's own material (logo, photos, prints, short videos ingested with `--role material`) goes where it explains something: `TitleScene.logo`, a `MediaScene`, or a scene `background`.
 - The `mechanism` format depends on the mechanism animation planned for later phases. Until then, use the closest format and record that in `meta.recipeReason`.
 
 ## Measured rules
 
-- `recipe-known` (warning): `meta.recipe` must be one of the ids above.
+- `recipe-known` (warning): `meta.recipe` and each scene `recipe` must be one of the ids above.
 - `total-duration` (warning): the sum of the scenes stays within the format's range.

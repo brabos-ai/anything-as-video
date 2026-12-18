@@ -5,7 +5,8 @@ import { totalDuration } from './spec.mjs';
 import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
 import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
-import { SKETCH_SCENES, layoutFor } from './sketch.mjs';
+import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
+import { nodeFill } from '../scenes/sketch-board.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
@@ -120,7 +121,14 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 @keyframes eav-tr-fade{from{opacity:0}to{opacity:1}}
 @keyframes eav-tr-push-left{from{transform:translateX(${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
 @keyframes eav-tr-push-right{from{transform:translateX(-${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
-@keyframes eav-tr-zoom-in{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}`;
+@keyframes eav-tr-zoom-in{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}
+@keyframes eav-tr-zoom-out{from{transform:scale(0.94);opacity:0}to{transform:none;opacity:1}}
+.eav-portal{position:absolute;inset:0;z-index:8;opacity:0;pointer-events:none}
+@keyframes eav-portal-in{from{opacity:0}to{opacity:1}}
+@keyframes eav-portal-out{from{opacity:1}to{opacity:0}}
+.eav-bg{position:absolute;inset:0;overflow:hidden}
+.eav-bg img,.eav-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.eav-bg-dim{position:absolute;inset:0;background:var(--bg)}`;
 }
 
 /**
@@ -186,6 +194,18 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   };
   const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
 
+  // Color of a board node, for the dives from a board into a detail and back (see sketchFlow).
+  const portalColor = (rootId, nodeId) => {
+    const root = spec.scenes.find((s) => s.id === rootId);
+    if (!root) return null;
+    try {
+      const node = layoutFor(root, spec, { kit, runDir }).nodes.find((n) => n.id === nodeId);
+      return node ? nodeFill(node, root.props.board ?? 'light') : null;
+    } catch {
+      return null;
+    }
+  };
+
   const clips = [];
   const css = [];
   const srt = [];
@@ -195,6 +215,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
     const impl = SCENES[scene.type];
     if (!impl) throw new EavError(`scene type without a renderer: ${scene.type}`);
     const cls = `s${i}`;
+    const flow = sketchFlow(spec, i, { kit, runDir, frame });
     const ctx = {
       cls,
       W,
@@ -217,6 +238,8 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
       rough,
       handFont: "'Virgil', 'Segoe Print', 'Comic Sans MS', cursive",
       sketchLayout: SKETCH_SCENES.has(scene.type) ? layoutFor(scene, spec, { kit, runDir }) : null,
+      sketchFlow: flow,
+      boardTheme: SKETCH_SCENES.has(scene.type) ? boardRoot(scene, spec).props.board : undefined,
     };
     if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
       // Fallback frame under the video, in case the scene lasts longer than the recording (long narration).
@@ -233,11 +256,20 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
       const rel = `assets/${cls}-poster.jpg`;
       if (extractFrame(m.file, Math.max(0, span.end - 0.08), path.join(compDir, rel))) ctx.poster = rel;
     }
+    if (scene.type === 'MediaScene' && media(scene.props.media)?.kind === 'video') {
+      // The frame the video stops on (pauseAt), or its last frame if the scene outlasts it.
+      const m = media(scene.props.media);
+      const from = scene.props.mediaStart ?? 0;
+      const stop = scene.props.pauseAt !== undefined ? from + scene.props.pauseAt : Math.min(from + scene.duration, m.duration ?? from + scene.duration) - 0.08;
+      const at = Math.max(0, Math.min(stop, (m.duration ?? stop + 1) - 0.08));
+      const rel = `assets/${cls}-poster.jpg`;
+      if (extractFrame(m.file, at, path.join(compDir, rel))) ctx.poster = rel;
+    }
     const out = impl.render(scene, ctx);
     if (out.css) css.push(out.css);
     const tr = scene.transitionIn ?? 'cut';
     const trStyle = tr !== 'cut' ? `animation:eav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
-    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : ['UIDemoScene', 'MediaClipScene'].includes(scene.type) ? scene.props.media : null);
+    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : ['UIDemoScene', 'MediaClipScene', 'MediaScene'].includes(scene.type) ? scene.props.media : null);
     const simulated = scene.simulated || Boolean(sceneAsset?.simulated);
     const captured = !simulated && ['UIDemoScene', 'MediaClipScene'].includes(scene.type) && sceneAsset?.provenance === 'captured';
     const original = !simulated && !captured && scene.type === 'MediaClipScene' && ['user', 'downloaded'].includes(sceneAsset?.provenance);
@@ -253,11 +285,39 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
           ? `<div class="eav-badge eav-real">${esc(strings.original)}</div>`
           : '';
     const start = Math.round(t * 1000) / 1000;
+    // Background: the user's photo or video behind any scene, dimmed so the text stays readable.
+    let bg = '';
+    if (scene.background?.media && assetSrc.has(scene.background.media)) {
+      const b = scene.background;
+      const m = media(b.media) ?? {};
+      const dim = b.dim ?? 0.72;
+      let layer;
+      if (m.kind === 'video') {
+        const from = b.mediaStart ?? 0;
+        const play = Math.round(Math.max(0.1, Math.min(scene.duration, (m.duration ?? from + scene.duration) - from)) * 1000) / 1000;
+        const rel = `assets/${cls}-bg.jpg`;
+        const still = extractFrame(m.file, Math.max(0, from + play - 0.08), path.join(compDir, rel)) ? `<img src="${esc(rel)}" alt=""/>` : '';
+        layer = `${still}<video id="${cls}-bg" class="clip" src="${esc(assetSrc.get(b.media))}" muted playsinline data-start="${start}" data-duration="${play}" data-media-start="${from}" data-track-index="5"></video>`;
+      } else {
+        layer = `<img src="${esc(assetSrc.get(b.media))}" alt="" style="animation:${cls}-bgkb ${scene.duration}s linear 0s both"/>`;
+        css.push(`@keyframes ${cls}-bgkb{from{transform:scale(1.02)}to{transform:scale(1.09)}}`);
+      }
+      bg = `<div class="eav-bg"${trStyle ? ` style="${trStyle}"` : ''}>${layer}<div class="eav-bg-dim" style="opacity:${dim}"></div></div>\n`;
+    }
+    // Dive into a board node and back: the node's color covers the cut between the board and its detail.
+    const portals = [];
+    const cover = (color, end) => color && portals.push(end
+      ? `<div class="eav-portal" style="background:${color};animation:eav-portal-in ${PORTAL_FADE}s ease-in ${Math.max(0, scene.duration - PORTAL_FADE).toFixed(2)}s both"></div>`
+      : `<div class="eav-portal" style="background:${color};animation:eav-portal-out ${PORTAL_FADE + 0.1}s ease-out 0.1s both"></div>`);
+    if (flow.exit) cover(portalColor(boardRoot(scene, spec).id, flow.exit), true);
+    if (flow.enter) cover(portalColor(boardRoot(scene, spec).id, flow.enter), false);
+    if (flow.detailIn) cover(portalColor(flow.detailIn.board, flow.detailIn.node), false);
+    if (flow.detailOut) cover(portalColor(flow.detailOut.board, flow.detailOut.node), true);
     clips.push(`<div id="scene-${esc(scene.id)}" class="clip eav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
-<div class="eav-in" style="${trStyle}">
+${bg}<div class="eav-in" style="${trStyle}">
 ${out.html}
 </div>
-${badge}${evChip}
+${badge}${evChip}${portals.join('')}
 </div>`);
     for (const cue of captionCues(scene)) {
       cueN++;

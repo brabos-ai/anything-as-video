@@ -45,7 +45,7 @@
         "recipe": {
           "type": "string",
           "pattern": "^[a-z0-9-]+$",
-          "description": "Format chosen from direction/formats.md"
+          "description": "Format chosen from direction/formats.md, or \"mixed\" when the video combines several (each scene may name its own with recipe)"
         },
         "recipeReason": {
           "type": "string",
@@ -383,7 +383,7 @@
             "origin",
             "sha256"
           ],
-          "description": "Where the user media came from (eav ingest). Required for MediaClipScene with user or downloaded media.",
+          "description": "Where the user media came from (eav ingest). Required for user or downloaded media shown on screen.",
           "properties": {
             "origin": {
               "enum": [
@@ -419,6 +419,18 @@
               "type": "string"
             }
           }
+        },
+        "role": {
+          "enum": [
+            "quote",
+            "material"
+          ],
+          "description": "quote (default): media quoted as itself (MediaClipScene, with the original-clip badge); material: the user's own picture, logo, print or video used to explain (MediaScene, background, logo), with no badge"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "what the picture or video shows, in plain words, so the plan knows where it fits"
         }
       }
     },
@@ -515,6 +527,7 @@
             "ResultScene",
             "UIDemoScene",
             "MediaClipScene",
+            "MediaScene",
             "LogTimelineScene",
             "TerminalScene",
             "ChartScene",
@@ -530,7 +543,7 @@
         },
         "transitionIn": {
           "type": "string",
-          "description": "Vocabulary in direction/transitions.md"
+          "description": "Vocabulary in direction/transitions.md (cut, fade, push-left, push-right, zoom-in, zoom-out)"
         },
         "chapter": {
           "type": "boolean",
@@ -553,6 +566,55 @@
         },
         "props": {
           "type": "object"
+        },
+        "recipe": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Format this part of the video follows (direction/formats.md); a video may mix formats"
+        },
+        "detailOf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scene",
+            "node"
+          ],
+          "description": "This scene explains one node of a board (MindMapScene or GraphScene) in detail: the board before it dives into the node, and a board scene after it with props.continues comes back out of the node",
+          "properties": {
+            "scene": {
+              "type": "string",
+              "description": "id of the board scene"
+            },
+            "node": {
+              "type": "string",
+              "description": "id of the node on that board"
+            }
+          }
+        },
+        "background": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "media"
+          ],
+          "description": "The user's picture or video behind the scene, dimmed",
+          "properties": {
+            "media": {
+              "type": "string",
+              "description": "id of an image or video asset"
+            },
+            "dim": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "how much of the background color covers it (default 0.72; below 0.55 text gets hard to read)"
+            },
+            "mediaStart": {
+              "type": "number",
+              "minimum": 0,
+              "description": "second of the video where the background starts"
+            }
+          }
         }
       }
     },
@@ -736,6 +798,25 @@
           "if": {
             "properties": {
               "type": {
+                "const": "MediaScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MediaScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "LogTimelineScene"
               }
             },
@@ -866,6 +947,10 @@
           },
           "subtitle": {
             "type": "string"
+          },
+          "logo": {
+            "type": "string",
+            "description": "id of an image asset (the user's logo) shown above the title"
           }
         }
       },
@@ -1347,6 +1432,99 @@
           }
         }
       },
+      "MediaScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "The user's own material (photo, logo, print, short video) used to explain, not quoted: no badge, no quoted time. Steps zoom into parts of it; a video can stop on a frame (pauseAt) while the narration explains it.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id of an image (.png .jpg .webp .svg) or video (.mp4 .webm) asset, best with role material"
+          },
+          "fit": {
+            "enum": [
+              "contain",
+              "cover"
+            ],
+            "default": "contain",
+            "description": "contain: the whole picture; cover: fills the area, cropping the edges"
+          },
+          "frame": {
+            "type": "string",
+            "default": "none",
+            "description": "Vocabulary in direction/effects.md (none, auto, phone, window)"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "video: second where the scene starts"
+          },
+          "pauseAt": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "video: second of the scene where the video stops on its frame"
+          },
+          "motion": {
+            "enum": [
+              "drift",
+              "still"
+            ],
+            "default": "drift",
+            "description": "image without zoom steps: drift slowly (default) or stay still"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sentence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Narration sentence (1-based) this step goes with: the camera moves when that sentence starts"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Fixed start in seconds, relative to the scene"
+                },
+                "box": {
+                  "$ref": "#/$defs/box",
+                  "description": "part of the media to zoom into, in pixels of the original file; without box the camera shows the whole media again"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 1.1,
+                  "maximum": 4,
+                  "description": "zoom for the box; lowered when it is too big for the whole box to stay in view"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "short label shown under the media during the step (7 words or fewer)"
+                },
+                "mark": {
+                  "enum": [
+                    "box",
+                    "none"
+                  ],
+                  "description": "box (default): outline the zoomed part"
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      },
       "LogTimelineScene": {
         "type": "object",
         "additionalProperties": false,
@@ -1627,6 +1805,10 @@
             "items": {
               "$ref": "#/$defs/sketchStep"
             }
+          },
+          "continues": {
+            "type": "string",
+            "description": "id of an earlier MindMapScene: keep drawing the same board, with what it already showed (use instead of mermaid or layout)"
           }
         }
       },
@@ -1634,7 +1816,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "layout",
           "steps"
         ],
         "properties": {
@@ -1666,6 +1847,10 @@
             "items": {
               "$ref": "#/$defs/sketchStep"
             }
+          },
+          "continues": {
+            "type": "string",
+            "description": "id of an earlier GraphScene: keep drawing the same board, with what it already showed (use instead of layout)"
           }
         }
       }

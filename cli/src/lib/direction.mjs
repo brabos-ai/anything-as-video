@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { countWords, readJson } from './util.mjs';
 import { changeTimes, narrationSentences } from './timing.mjs';
-import { SKETCH_SCENES, boardRect, frameLayout, layoutFor, planSketch, stepTimes } from './sketch.mjs';
-import { specFormats } from './format.mjs';
+import { SKETCH_SCENES, boardRoot, layoutFor, planBoardScene, stepTimes } from './sketch.mjs';
+import { frameLayout, specFormats } from './format.mjs';
 import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
 import { mediaKind } from './media.mjs';
@@ -32,6 +32,8 @@ function supportItems(scene) {
       return (p.highlights ?? []).filter((h) => h.label).map((h) => ({ text: h.label, at: h.at }));
     case 'MediaClipScene':
       return (p.notes ?? []).map((n) => ({ text: n.text, at: n.at }));
+    case 'MediaScene':
+      return (p.steps ?? []).filter((st) => st.label).map((st) => ({ text: st.label, at: st.at }));
     case 'LogTimelineScene':
       return p.events.map((e) => ({ text: e.text, at: e.at }));
     default:
@@ -67,9 +69,55 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
   const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
   const last = spec.scenes.length - 1;
+  // The user's own material on screen (MediaScene, a background, a logo) needs a recorded origin.
+  const checkMaterial = (s, id, where) => {
+    const a = assets.get(id);
+    if (!a || a.simulated || s.simulated) return;
+    if (a.provenance === 'user' || a.provenance === 'downloaded') {
+      if (!a.source?.sha256) add('media-provenance', s, `${where} "${a.id}" has no source.sha256: add the file with eav ingest so its origin is recorded`);
+      if (a.provenance === 'downloaded' && (a.source?.rights !== 'confirmed' || !a.source?.url)) {
+        add('media-provenance', s, `${where} "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
+      }
+    }
+  };
+  const byId = new Map(spec.scenes.map((x) => [x.id, x]));
+  const boardOf = (id) => {
+    const target = byId.get(id);
+    return target && SKETCH_SCENES.has(target.type) ? boardRoot(target, spec) : null;
+  };
 
   spec.scenes.forEach((s, i) => {
     const p = s.props;
+    if (s.recipe !== undefined && !R.recipes[s.recipe]) add('recipe-known', s, `scene recipe "${s.recipe}" is not in direction/formats.md`);
+    if (s.background) {
+      const dim = s.background.dim ?? 0.72;
+      const min = rules['background-dim']?.min ?? 0.55;
+      if (dim < min) add('background-dim', s, `background dimmed ${dim} (min ${min}): the text over it gets hard to read`);
+      checkMaterial(s, s.background.media, 'background');
+    }
+    if (s.type === 'TitleScene' && p.logo) checkMaterial(s, p.logo, 'logo');
+    // a scene that explains one node of a board: the board dives into the node and comes back
+    if (s.detailOf) {
+      const root = boardOf(s.detailOf.scene);
+      if (root) {
+        let nodes = null;
+        try {
+          nodes = new Set(layoutFor(root, spec, { kit, runDir }).nodes.map((n) => n.id));
+        } catch {
+          nodes = null;
+        }
+        if (nodes && !nodes.has(s.detailOf.node)) add('board-detail', s, `detailOf points to node "${s.detailOf.node}", which is not on the board of "${s.detailOf.scene}" (nodes: ${[...nodes].slice(0, 12).join(', ')})`);
+        const prev = spec.scenes[i - 1];
+        const fromBoard = prev && SKETCH_SCENES.has(prev.type) && boardRoot(prev, spec).id === root.id;
+        const sameDetail = prev?.detailOf && boardOf(prev.detailOf.scene)?.id === root.id && prev.detailOf.node === s.detailOf.node;
+        if (!fromBoard && !sameDetail) add('board-detail', s, `a detail of "${s.detailOf.scene}" goes right after that board (or after another detail of the same node), so the camera can dive into the node`, 'warning');
+      }
+    }
+    if (SKETCH_SCENES.has(s.type) && p.continues) {
+      const prev = spec.scenes[i - 1];
+      const back = prev?.detailOf && boardOf(prev.detailOf.scene)?.id === boardRoot(s, spec).id;
+      if (!back && prev && !SKETCH_SCENES.has(prev.type)) add('board-detail', s, `continues "${p.continues}" after a scene that is not a detail of that board; the board comes back without a dive (mark the scenes in between with detailOf to come back out of a node)`, 'warning');
+    }
     const tr = s.transitionIn ?? 'cut';
     if (!R.transitions.vocabulary.includes(tr)) add('transition-vocabulary', s, `transition "${tr}" is not in the vocabulary (${R.transitions.vocabulary.join(', ')})`);
     if (tr === 'fade' && !(i === 0 || i === last || s.chapter)) add('fade-placement', s, 'fade only on the opening, the closing or a scene with chapter: true');
@@ -87,7 +135,7 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
     for (let k = 1; k < times.length; k++) gap = Math.max(gap, times[k] - times[k - 1]);
     // A screen recording changes on its own; the limit applies to a still screenshot.
     const kindOf = (id) => mediaKind(assets.get(id)?.path ?? '');
-    const playing = (s.type === 'UIDemoScene' && kindOf(p.media) === 'video') || (s.type === 'MediaClipScene' && ['video', 'audio'].includes(kindOf(p.media)));
+    const playing = (s.type === 'UIDemoScene' && kindOf(p.media) === 'video') || (s.type === 'MediaClipScene' && ['video', 'audio'].includes(kindOf(p.media))) || (s.type === 'MediaScene' && kindOf(p.media) === 'video' && p.pauseAt === undefined);
     if (!playing && s.duration > rules['change-interval'].max && gap > rules['change-interval'].max) {
       add('change-interval', s, `${Math.round(gap * 10) / 10}s with nothing changing on screen (max ${rules['change-interval'].max}s)`);
     }
@@ -177,11 +225,14 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
         if (z.until !== undefined && z.until <= z.at) add('step-inside-scene', s, `zoom has until (${z.until}s) before at (${z.at}s)`);
       }
       const a = assets.get(p.media);
+      // a print the user handed over (eav ingest) is a real screen too, with its origin recorded
+      const handed = a && ['user', 'downloaded'].includes(a.provenance) && a.source?.sha256;
       if (a && a.provenance === 'captured' && a.simulated) {
         add('capture-provenance', s, `asset "${a.id}" says provenance captured and simulated true at the same time; a real capture is not a simulation`);
-      } else if (a && a.provenance !== 'captured' && !a.simulated && !s.simulated) {
-        add('capture-provenance', s, `UIDemoScene shows "${a.id}" (provenance ${a.provenance}) as if it were a real screen; use eav capture or mark the asset with simulated: true`);
+      } else if (a && a.provenance !== 'captured' && !handed && !a.simulated && !s.simulated) {
+        add('capture-provenance', s, `UIDemoScene shows "${a.id}" (provenance ${a.provenance}) as if it were a real screen; use eav capture, add the user's print with eav ingest, or mark the asset with simulated: true`);
       }
+      if (handed) checkMaterial(s, p.media, 'screen');
     }
     if (s.type === 'MediaClipScene') {
       const frames = R.effects.mediaFrame ?? ['auto', 'phone', 'window', 'none'];
@@ -211,6 +262,25 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
         if (len > qmax) add('quote-length', s, `quoted clip is ${Math.round(len * 10) / 10}s (max ${qmax}s): cut it into shorter clips and explain between them`);
       }
       if (a?.simulated && !s.simulated) add('simulated-marked', s, `asset "${p.media}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
+    }
+    if (s.type === 'MediaScene') {
+      const frames = R.effects.mediaFrame ?? ['auto', 'phone', 'window', 'none'];
+      if (!frames.includes(p.frame ?? 'none')) add('effect-vocabulary', s, `frame "${p.frame}" is not in the vocabulary (${frames.join(', ')})`);
+      const marks = R.effects.mediaStep ?? ['box', 'none'];
+      const sentences = narrationSentences(s.narration).length;
+      const times = stepTimes(s);
+      (p.steps ?? []).forEach((st, k) => {
+        if (st.mark && !marks.includes(st.mark)) add('effect-vocabulary', s, `step mark "${st.mark}" is not in the vocabulary (${marks.join(', ')})`);
+        if (st.at !== undefined && st.at >= s.duration) add('step-inside-scene', s, `step ${k + 1} at ${st.at}s is after the end of the scene (${s.duration}s)`);
+        if (st.sentence !== undefined && st.sentence > sentences) add('step-inside-scene', s, `step ${k + 1} follows sentence ${st.sentence}, but the narration has ${sentences}`);
+        if (k > 0 && times[k] < times[k - 1]) add('step-inside-scene', s, `step ${k + 1} starts before step ${k}; steps go in narration order`);
+        const m = assets.get(p.media);
+        if (st.box && m?.width && m?.height && (st.box.x + st.box.w > m.width + 1 || st.box.y + st.box.h > m.height + 1)) {
+          add('step-inside-scene', s, `step ${k + 1} box goes past the media (${m.width}x${m.height} px)`);
+        }
+      });
+      checkMaterial(s, p.media, 'material');
+      if (assets.get(p.media)?.simulated && !s.simulated) add('simulated-marked', s, `asset "${p.media}" is simulated; mark the scene with simulated: true (the badge shows either way)`, 'warning');
     }
     // Evidence and simulation
     if (FACTUAL.has(s.type) && !s.simulated && !(s.evidenceIds ?? []).length) add('evidence-required', s, `${s.type} scene without evidenceIds`);
@@ -245,6 +315,16 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
   if (unlisted.length) add('cited-sources', null, `web sources used by the scenes but not shown in a SourcesScene: ${unlisted.join(', ')}`, topic ? 'error' : undefined);
   else if (topic && !listed.size) add('cited-sources', null, 'a researched topic (eav plan --topic) needs web evidence and a SourcesScene that lists it', 'error');
 
+  // Material the user handed over is there to be shown: say so when the plan leaves some out.
+  const used = new Set();
+  for (const s of spec.scenes) {
+    const p = s.props ?? {};
+    for (const id of [p.media, p.visual, p.asset, p.logo, p.layout, s.background?.media]) if (id) used.add(id);
+  }
+  for (const e of spec.evidence ?? []) if (e.ref?.material) used.add(e.ref.material);
+  const unused = (spec.assets ?? []).filter((a) => a.role === 'material' && !used.has(a.id)).map((a) => a.id);
+  if (unused.length) add('material-unused', null, `material the user handed over is not on screen: ${unused.join(', ')} (show it in a MediaScene, a background or a logo, or drop it from the spec on purpose)`);
+
   const total = totalDuration(spec);
   const recipe = R.recipes[spec.meta.recipe];
   if (!recipe) add('recipe-known', null, `format "${spec.meta.recipe}" is not in direction/formats.md`);
@@ -273,6 +353,7 @@ const round1 = (x) => Math.round(x * 10) / 10;
 function lintSketch(s, spec, { kit, runDir, rules, add, frames }) {
   const p = s.props;
   let layout;
+  const index = spec.scenes.indexOf(s);
   try {
     layout = layoutFor(s, spec, { kit, runDir });
   } catch (err) {
@@ -314,8 +395,10 @@ function lintSketch(s, spec, { kit, runDir, rules, add, frames }) {
   if (lg) {
     for (const frame of frames) {
       const tag = frames.length > 1 ? ` in ${frame.format.name}` : '';
-      const plan = planSketch(s, layout, boardRect(frame, Boolean(p.title)), frame.unit);
+      const plan = planBoardScene(spec, index, { kit, runDir, frame });
       plan.states.forEach((st, k) => {
+        // a dive into a node (into or out of a detail) is a pass, not a resting view
+        if (st.portal) return;
         const px = st.minFont / frame.unit;
         if (st.overview && px < lg.minOverview) add('diagram-legibility', s, `${k === 0 ? 'the opening view' : `step ${k}`} shows the whole board with ${round1(px)}px text${tag} (min ${lg.minOverview}px at 1080p); split the diagram or focus on a part`, 'warning');
         if (!st.overview && px < lg.minFocus) add('diagram-legibility', s, `step ${k} zooms to text of ${round1(px)}px${tag} (min ${lg.minFocus}px at 1080p); focus on fewer nodes at once`, 'error');
