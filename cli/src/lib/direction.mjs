@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { countWords, readJson } from './util.mjs';
-import { changeTimes } from './timing.mjs';
+import { changeTimes, narrationSentences } from './timing.mjs';
+import { SKETCH_SCENES, boardRect, frameLayout, layoutFor, planSketch, stepTimes } from './sketch.mjs';
 import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
 import { mediaKind } from './media.mjs';
@@ -37,7 +38,7 @@ function supportItems(scene) {
   }
 }
 
-const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene', 'LogTimelineScene', 'TerminalScene', 'ChartScene']);
+const FACTUAL = new Set(['BulletScene', 'CodeDiffScene', 'DiagramScene', 'DataFlowScene', 'MindMapScene', 'GraphScene', 'BeforeAfterScene', 'ResultScene', 'UIDemoScene', 'MediaClipScene', 'LogTimelineScene', 'TerminalScene', 'ChartScene']);
 // scenes with their own item limit (support-lines counts the rest)
 const OWN_LIMIT = new Set(['LogTimelineScene']);
 
@@ -105,6 +106,7 @@ export function lintDirection(spec, { kit, theme, runDir = null }) {
     if (s.type === 'DataFlowScene') {
       for (const n of p.nodes) if (countWords(n.label) > 4) add('words-per-line', s, `node "${n.label}" has more than 4 words`);
     }
+    if (SKETCH_SCENES.has(s.type)) lintSketch(s, spec, { kit, runDir, rules, add });
     // Code
     if (s.type === 'CodeDiffScene') {
       const max = rules['code-lines-visible'].max;
@@ -251,4 +253,73 @@ export function lintDirection(spec, { kit, theme, runDir = null }) {
     warnings: issues.filter((x) => x.level !== 'error'),
     totalSeconds: total,
   };
+}
+
+const round1 = (x) => Math.round(x * 10) / 10;
+
+/**
+ * MindMapScene / GraphScene: the steps point at real nodes and follow the narration, the camera
+ * stays long enough on each part, the text is big enough at every zoom, the board is not crowded.
+ * Uses the same camera plan as the render, so what is checked is what is drawn.
+ */
+function lintSketch(s, spec, { kit, runDir, rules, add }) {
+  const p = s.props;
+  let layout;
+  try {
+    layout = layoutFor(s, spec, { kit, runDir });
+  } catch (err) {
+    // without the run folder a graph layout cannot be read yet; validate reports a missing asset
+    if (runDir || s.type === 'MindMapScene') add('diagram-steps', s, err.message, 'error');
+    return;
+  }
+  const ids = new Set(layout.nodes.map((n) => n.id));
+  const sentences = narrationSentences(s.narration).length;
+  const steps = p.steps ?? [];
+  steps.forEach((st, k) => {
+    const focus = st.focus === 'all' ? [] : Array.isArray(st.focus) ? st.focus : [st.focus];
+    const reveal = Array.isArray(st.reveal) ? st.reveal : [];
+    for (const id of [...focus, ...reveal]) {
+      if (!ids.has(id)) add('diagram-steps', s, `step ${k + 1} points to "${id}", which is not a node (nodes: ${[...ids].slice(0, 12).join(', ')}${ids.size > 12 ? ', ...' : ''})`, 'error');
+    }
+    if (st.sentence !== undefined && st.sentence > sentences) add('diagram-steps', s, `step ${k + 1} follows sentence ${st.sentence}, but the narration has ${sentences}`, 'error');
+    if (st.at !== undefined && st.at >= s.duration) add('diagram-steps', s, `step ${k + 1} at ${st.at}s is after the end of the scene (${s.duration}s)`, 'error');
+  });
+  if (s.narration && steps.length && steps.every((st) => st.sentence === undefined)) {
+    add('diagram-steps', s, 'the scene has narration but no step follows a sentence; set "sentence" so the camera moves when the narration gets there', 'warning');
+  }
+  const times = stepTimes(s);
+  for (let k = 1; k < times.length; k++) {
+    if (times[k] < times[k - 1]) add('diagram-steps', s, `step ${k + 1} starts before step ${k}; steps go in narration order`, 'error');
+  }
+  // dwell: time the camera rests on each step before the next one (or the cut)
+  const dw = rules['focus-dwell'];
+  if (dw) {
+    const ends = [...times.slice(1), s.duration];
+    times.forEach((t0, k) => {
+      const dwell = ends[k] - t0;
+      if (dwell < dw.min) add('focus-dwell', s, `step ${k + 1} lasts ${round1(dwell)}s; the camera needs ${dw.min}s just to get there and settle`, 'error');
+      else if (dwell < dw.target) add('focus-dwell', s, `step ${k + 1} lasts ${round1(dwell)}s (target ${dw.target}s or more, so the viewer can read the part)`);
+    });
+  }
+  // legibility at every zoom
+  const lg = rules['diagram-legibility'];
+  if (lg) {
+    const frame = frameLayout(spec.format.preset);
+    const plan = planSketch(s, layout, boardRect(frame, Boolean(p.title)), frame.unit);
+    plan.states.forEach((st, k) => {
+      const px = st.minFont / frame.unit;
+      if (st.overview && px < lg.minOverview) add('diagram-legibility', s, `${k === 0 ? 'the opening view' : `step ${k}`} shows the whole board with ${round1(px)}px text (min ${lg.minOverview}px at 1080p); split the diagram or focus on a part`, 'warning');
+      if (!st.overview && px < lg.minFocus) add('diagram-legibility', s, `step ${k} zooms to text of ${round1(px)}px (min ${lg.minFocus}px at 1080p); focus on fewer nodes at once`, 'error');
+    });
+  }
+  // size of the board
+  const sz = rules['diagram-size'];
+  if (sz) {
+    const max = layout.kind === 'mindmap' ? sz.maxMindmapNodes : sz.maxGraphNodes;
+    if (layout.nodes.length > max) add('diagram-size', s, `${layout.nodes.length} nodes (max ${max}); split it into two scenes`);
+    if (layout.kind === 'mindmap') {
+      for (const n of layout.nodes) if ((n.children ?? []).length > sz.maxChildren) add('diagram-size', s, `"${n.label}" opens ${n.children.length} children (max ${sz.maxChildren})`);
+    }
+    for (const n of layout.nodes) if (countWords(n.label) > sz.maxLabelWords) add('diagram-size', s, `node "${n.label.slice(0, 40)}" has ${countWords(n.label)} words (max ${sz.maxLabelWords})`);
+  }
 }

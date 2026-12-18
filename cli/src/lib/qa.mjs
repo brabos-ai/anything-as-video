@@ -4,6 +4,7 @@ import { exists, readJson, run, writeJson } from './util.mjs';
 import { PRESETS, totalDuration } from './spec.mjs';
 import { findSecrets } from './secrets.mjs';
 import { defaultVoice, voiceInfo } from './voice.mjs';
+import { SKETCH_SCENES, sketchFrameTimes } from './sketch.mjs';
 
 export function probe(file) {
   const r = run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
@@ -30,27 +31,30 @@ function frameStats(png) {
   return { ymin: get('YMIN'), ymax: get('YMAX'), yavg: get('YAVG') };
 }
 
-/** Extracts one frame from each scene and builds the contact sheet. */
-export function framesAndSheet(video, spec, runDir) {
+/** Extracts one frame from each scene (one per step for whiteboard scenes) and builds the contact sheet. */
+export function framesAndSheet(video, spec, runDir, kit = null) {
   const dir = path.join(runDir, 'qa', 'frames');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const frames = [];
   let t = 0;
-  spec.scenes.forEach((s, i) => {
-    // Near the end of the scene, once everything is on screen
-    const at = t + Math.max(0.5, s.duration * 0.8);
-    const file = path.join(dir, `scene-${String(i + 1).padStart(2, '0')}.png`);
-    const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', file]);
-    const st = r.status === 0 && exists(file) ? frameStats(file) : null;
-    frames.push({ scene: s.id, at: Math.round(at * 100) / 100, file: path.relative(runDir, file), ...(st ?? {}), blank: !st || st.ymax - st.ymin < 12 });
+  spec.scenes.forEach((s) => {
+    // Near the end of the scene, once everything is on screen; a whiteboard scene once the camera settles on each step
+    const marks = (SKETCH_SCENES.has(s.type) && sketchFrameTimes(s, spec, { kit, runDir })) || [Math.max(0.5, s.duration * 0.8)];
+    for (const m of marks) {
+      const at = t + m;
+      const file = path.join(dir, `frame-${String(frames.length + 1).padStart(2, '0')}.png`);
+      const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', file]);
+      const st = r.status === 0 && exists(file) ? frameStats(file) : null;
+      frames.push({ scene: s.id, at: Math.round(at * 100) / 100, file: path.relative(runDir, file), ...(st ?? {}), blank: !st || st.ymax - st.ymin < 12 });
+    }
     t += s.duration;
   });
   const n = frames.length;
   const cols = Math.min(4, n);
   const rows = Math.ceil(n / cols);
   const sheet = path.join(runDir, 'qa', 'contact-sheet.png');
-  const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-start_number', '1', '-i', path.join(dir, 'scene-%02d.png'), '-vf', `tile=${cols}x${rows}:padding=8:margin=8:color=0x05070f`, '-frames:v', '1', sheet]);
+  const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-start_number', '1', '-i', path.join(dir, 'frame-%02d.png'), '-vf', `tile=${cols}x${rows}:padding=8:margin=8:color=0x05070f`, '-frames:v', '1', sheet]);
   return { frames, sheet: r.status === 0 && exists(sheet) ? path.relative(runDir, sheet) : null, sheetError: r.status === 0 ? null : r.stderr.trim() };
 }
 
@@ -131,9 +135,9 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
   }
   let frames = null;
   if (info && !info.error) {
-    frames = framesAndSheet(video, spec, runDir);
+    frames = framesAndSheet(video, spec, runDir, kit);
     const blank = frames.frames.filter((f) => f.blank);
-    add('frames-not-blank', blank.length === 0, blank.length ? `blank frame in scenes: ${blank.map((f) => f.scene).join(', ')}` : `${frames.frames.length} frames checked`);
+    add('frames-not-blank', blank.length === 0, blank.length ? `blank frame in scenes: ${[...new Set(blank.map((f) => f.scene))].join(', ')}` : `${frames.frames.length} frames checked`);
     add('contact-sheet', Boolean(frames.sheet), frames.sheet ?? frames.sheetError, 'warning');
   }
   const secrets = scanSecrets(runDir);

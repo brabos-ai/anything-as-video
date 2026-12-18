@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "How eav turns anything into a video",
+    "language": "en-US",
+    "recipe": "diagram-build-up",
+    "recipeReason": "Example of the whiteboard scenes: a mind map that opens node by node and a graph the camera walks through.",
+    "sources": [
+      {
+        "kind": "example",
+        "ref": "examples/specs/valid/whiteboard",
+        "note": "spec written by hand for tests; the graph layout comes from pipeline.mmd (eav diagram --sketch)"
+      }
+    ]
+  },
+  "format": {
+    "preset": "landscape",
+    "fps": 30
+  },
+  "theme": "default",
+  "voice": null,
+  "assets": [
+    {
+      "id": "pipeline",
+      "path": "assets/pipeline.sketch.json",
+      "provenance": "generated",
+      "note": "hand-drawn layout of pipeline.mmd (eav diagram --sketch)"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-parts",
+      "type": "code",
+      "claim": "eav has adapters for inputs, a spec with direction rules, a local render and a QA step.",
+      "ref": {
+        "path": "cli/src/lib/pipeline.mjs"
+      }
+    },
+    {
+      "id": "ev-flow",
+      "type": "code",
+      "claim": "The render validates the spec and runs the direction lint before composing, then checks the video.",
+      "ref": {
+        "path": "cli/src/lib/pipeline.mjs"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "parts",
+      "type": "MindMapScene",
+      "duration": 24,
+      "narration": "Everything as video has four parts. Inputs are what you want to explain. A diff, a log or a document. The plan turns them into a spec, checked by direction rules. The render draws the scenes and adds the voice. QA looks at the video before anyone else does. That is the whole map.",
+      "evidenceIds": [
+        "ev-parts"
+      ],
+      "props": {
+        "title": "The four parts",
+        "mermaid": "mindmap\n  root((everything as video))\n    inputs[Inputs]\n      Code diff\n      Logs\n      Documents\n    plan[Plan]\n      Spec JSON\n      Direction rules\n    render[Render]\n      HyperFrames\n      Kokoro voice\n    qa[QA]\n      Contact sheet\n      Checks",
+        "steps": [
+          {
+            "focus": "inputs",
+            "sentence": 2
+          },
+          {
+            "focus": [
+              "code-diff",
+              "logs",
+              "documents"
+            ],
+            "sentence": 3
+          },
+          {
+            "focus": "plan",
+            "sentence": 4
+          },
+          {
+            "focus": "render",
+            "sentence": 5
+          },
+          {
+            "focus": "qa",
+            "sentence": 6
+          },
+          {
+            "focus": "all",
+            "sentence": 7
+          }
+        ],
+        "layout": "pipeline"
+      }
+    },
+    {
+      "id": "flow",
+      "type": "GraphScene",
+      "duration": 22,
+      "narration": "Here is the path from input to video. The plan reads the input and writes a spec. Before anything is drawn, the direction lint checks it. Errors send it back to be fixed. When it passes, the render makes the video and QA checks it. Every run follows this loop.",
+      "evidenceIds": [
+        "ev-flow"
+      ],
+      "props": {
+        "title": "From input to video",
+        "layout": "pipeline",
+        "steps": [
+          {
+            "focus": [
+              "input",
+              "plan",
+              "spec"
+            ],
+            "sentence": 2
+          },
+          {
+            "focus": "lint",
+            "sentence": 3
+          },
+          {
+            "focus": [
+              "fix",
+              "spec"
+            ],
+            "sentence": 4
+          },
+          {
+            "focus": [
+              "render",
+              "qa"
+            ],
+            "sentence": 5
+          },
+          {
+            "focus": "all",
+            "sentence": 6
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -6,9 +6,11 @@
   "dependencies": {
     "@fontsource/inter": "5.3.2",
     "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/virgil": "5.2.2",
     "@mermaid-js/mermaid-cli": "12.2.0",
     "hyperframes": "0.10.46",
     "playwright-core": "1.66.0",
+    "roughjs": "4.6.6",
     "shiki": "4.6.1"
   }
 }

@@ -391,7 +391,9 @@
             "LogTimelineScene",
             "TerminalScene",
             "ChartScene",
-            "SourcesScene"
+            "SourcesScene",
+            "MindMapScene",
+            "GraphScene"
           ]
         },
         "duration": {
@@ -675,6 +677,44 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props/SourcesScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MindMapScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MindMapScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GraphScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/GraphScene"
               }
             }
           }
@@ -1427,6 +1467,80 @@
             }
           }
         }
+      },
+      "MindMapScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "mermaid": {
+            "type": "string",
+            "description": "Mermaid mindmap text (first line \"mindmap\"). Laid out by eav itself, no browser needed."
+          },
+          "layout": {
+            "type": "string",
+            "description": "id of a .sketch.json asset made by eav diagram --sketch (use instead of mermaid)"
+          },
+          "board": {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "Whiteboard color (default light)"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/sketchStep"
+            }
+          }
+        }
+      },
+      "GraphScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "layout",
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string",
+            "description": "id of a .sketch.json asset made by eav diagram <file.mmd> --sketch (Mermaid flowchart/graph laid out by Mermaid)"
+          },
+          "board": {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "Whiteboard color (default light)"
+          },
+          "reveal": {
+            "enum": [
+              "all",
+              "steps"
+            ],
+            "description": "all: the whole graph is drawn at the start (default); steps: nodes appear as the steps focus on them"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/sketchStep"
+            }
+          }
+        }
       }
     },
     "box": {
@@ -1455,6 +1569,55 @@
         "h": {
           "type": "number",
           "minimum": 0
+        }
+      }
+    },
+    "sketchStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "focus"
+      ],
+      "properties": {
+        "focus": {
+          "description": "Node id, list of node ids, or \"all\" (zoom back out to the whole board). In a MindMapScene, focusing a node also opens it (shows its children).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "sentence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Narration sentence (1-based) that talks about this step: the camera moves when that sentence starts (real voice timing after the voice pass)."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fixed start in seconds, relative to the scene (use sentence when there is narration)."
+        },
+        "reveal": {
+          "description": "Extra nodes to draw at this step (GraphScene with reveal \"steps\"), or \"all\".",
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       }
     }

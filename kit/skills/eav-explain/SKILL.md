@@ -23,7 +23,7 @@ You orchestrate two sessions. This one is the **planning session** (it may use t
 3. **Analyze** following the `eav-analyze` skill: `analysis.json` with every claim tied to proof.
    - If the video needs to show a working system (format `demo`, or a PR that changes a screen), capture the real screens following the `eav-capture` skill before planning.
    - If the person gave a video, reel, image or audio (file or link), bring it in following the `eav-ingest-media` skill before planning. Links only with their confirmation that they may use the content.
-4. **Plan** following the `eav-plan` skill: choose the format, write `plan.md` and `video.spec.json`.
+4. **Plan** following the `eav-plan` skill: choose the format, write `plan.md` and `video.spec.json`. To explain (not demonstrate) a topic, the parts of a system or a flow, draw it on a whiteboard following the `eav-whiteboard` skill.
 5. **Show the plan** to the person in a few lines (format, length, scenes). Go ahead if they already asked for the video directly.
 6. **Render** following the `eav-render` skill (isolated session, `eav render <run> --offline`).
 7. **Check** following the `eav-qa` skill and deliver: path to `video.mp4`, length, and what the video claims with which proof.

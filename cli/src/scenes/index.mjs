@@ -11,5 +11,7 @@ import * as LogTimelineScene from './log-timeline.mjs';
 import * as TerminalScene from './terminal.mjs';
 import * as ChartScene from './chart.mjs';
 import * as SourcesScene from './sources.mjs';
+import * as MindMapScene from './mindmap.mjs';
+import * as GraphScene from './graph.mjs';
 
-export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene, MediaClipScene, LogTimelineScene, TerminalScene, ChartScene, SourcesScene };
+export const SCENES = { TitleScene, BulletScene, CodeDiffScene, DiagramScene, DataFlowScene, BeforeAfterScene, ResultScene, UIDemoScene, MediaClipScene, LogTimelineScene, TerminalScene, ChartScene, SourcesScene, MindMapScene, GraphScene };

@@ -1,0 +1,8 @@
+flowchart LR
+  input[Any input] --> plan[eav plan]
+  plan --> spec[Spec JSON]
+  spec -->|validate| lint{Direction lint}
+  lint -- ok --> render[(Render MP4)]
+  lint -. errors .-> fix[Fix the spec]
+  fix --> spec
+  render --> qa((QA))

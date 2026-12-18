@@ -21,9 +21,9 @@ The content decides the format, not the input type. `eav-plan` starts here, pick
 
 - `pr-before-after`: `TitleScene`, `BeforeAfterScene`, `CodeDiffScene` (one per excerpt that matters), `DataFlowScene` when the flow changed, `ResultScene`.
 - `walkthrough`: `TitleScene`, `DiagramScene` or `DataFlowScene` with the map, `CodeDiffScene` with only `ctx` lines and highlight steps, `ResultScene`.
-- `diagram-build-up`: `TitleScene`, `DataFlowScene` (up to 6 blocks) or `DiagramScene` with a Mermaid SVG, `ResultScene`.
+- `diagram-build-up`: `TitleScene`, `GraphScene` (Mermaid flowchart drawn by hand, built node by node with zoom on the part that matters), `DataFlowScene` (up to 6 blocks) or `DiagramScene` with a static Mermaid SVG, `ResultScene`.
 - `timeline`: `TitleScene`, `LogTimelineScene` with the key events of the log (adapter `log`, up to 6, the error highlighted) or `BulletScene` with the events in order when there is no log, `CodeDiffScene` with the fix, `ResultScene`.
-- `explainer`: `TitleScene`, `BulletScene` with the intuition, `DataFlowScene` with the mechanism, `SourcesScene` with the sources the facts rest on, `ResultScene` with the summary. A researched topic (adapter `topic`) records each source with `eav source add` before the script is final.
+- `explainer`: `TitleScene`, `BulletScene` or `MindMapScene` (opens the topic branch by branch) with the intuition, `GraphScene` or `DataFlowScene` with the mechanism, `SourcesScene` with the sources the facts rest on, `ResultScene` with the summary. A researched topic (adapter `topic`) records each source with `eav source add` before the script is final.
 - `infographic`: `TitleScene`, `ChartScene` with the values of one table (`props.source` points to it, up to 8 bars or points), `BulletScene` with 3 to 5 supporting numbers, `ResultScene`.
 - `doc-summary`: `TitleScene`, `BulletScene` with the sections, `BulletScene` or `ChartScene` with the points that matter, `ResultScene`. The text and tables come from adapter `doc`.
 - `site-tour`: `TitleScene`, `UIDemoScene` with each screenshot from adapter `site` (highlight on the heading being described), `ResultScene`.

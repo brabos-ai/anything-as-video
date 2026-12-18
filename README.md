@@ -46,7 +46,7 @@ eav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDo
 eav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
 ```
 
-The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
+The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-whiteboard`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
 ## Usage
 

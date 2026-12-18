@@ -1,5 +1,7 @@
 /** Moments (relative to the scene, in seconds) when each part appears. Used by compose and by the pacing lint. */
 
+import { stepTimes } from './sketch.mjs';
+
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export function bulletTimes(scene) {
@@ -92,6 +94,10 @@ export function changeTimes(scene) {
       break;
     case 'DataFlowScene':
       t.push(...nodeTimes(scene));
+      break;
+    case 'MindMapScene':
+    case 'GraphScene':
+      t.push(...stepTimes(scene));
       break;
     case 'BeforeAfterScene':
       t.push(afterTime(scene));

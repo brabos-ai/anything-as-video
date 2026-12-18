@@ -20,3 +20,4 @@
 | `one-idea-per-scene` | warning | narration with "and also" (or its pt-BR form "e também") |
 | `quote-length` | warning | quoted clip (`mediaStart` to `mediaEnd`) longer than 20 s |
 | `clip-audio-narration` | error | `MediaClipScene` with `audio: original` and narration in the same scene |
+| `focus-dwell` | warning (error below 1.2 s) | time the camera stays on each whiteboard step (`MindMapScene`, `GraphScene`) before the next one: aim for 2.5 s, so the move ends and the viewer can read the node |

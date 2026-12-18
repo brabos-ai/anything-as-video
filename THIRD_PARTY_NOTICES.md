@@ -6,13 +6,15 @@ everything-as-video uses the packages below, with versions pinned in `package-lo
 |---|---|---|---|
 | hyperframes | 0.10.46 | Apache-2.0 | HTML composition and MP4 rendering |
 | shiki | 4.6.1 | MIT | syntax highlighting in code scenes |
-| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid to SVG) |
+| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid to SVG); its `mermaid` package also lays out flowcharts for `eav diagram --sketch` |
 | playwright-core | 1.66.0 | Apache-2.0 | `eav capture` (uses the HyperFrames Chromium; does not download its own browser or ffmpeg) |
 | ajv | 8.20.0 | MIT | spec validation |
 | ajv-formats | 3.0.1 | MIT | JSON Schema formats |
 | esbuild | 0.28.2 | MIT | build of `dist/eav.mjs` (development only) |
 | @fontsource/inter | 5.3.2 | OFL-1.1 | Inter font, embedded locally in the video |
 | @fontsource/jetbrains-mono | 5.3.1 | OFL-1.1 | JetBrains Mono font, embedded locally in the video |
+| roughjs | 4.6.6 | MIT | hand-drawn strokes and fills in `MindMapScene` and `GraphScene` |
+| @fontsource/virgil | 5.2.2 | OFL-1.1 | Virgil handwriting font (Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil), embedded locally in whiteboard scenes |
 | chrome-headless-shell | downloaded by HyperFrames | BSD-3-Clause and others (Chromium) | headless browser for rendering |
 
 Indirect dependencies with licenses that need attention, all used unmodified and not redistributed in the release zip:
