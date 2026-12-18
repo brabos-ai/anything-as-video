@@ -2,7 +2,8 @@ import { EavError } from './util.mjs';
 
 /**
  * Simple flag parser: --name value, --name=value, --bool, -x.
- * `spec` = { name: { type: 'string'|'boolean'|'list', short?, env? } }.
+ * `spec` = { name: { type: 'string'|'boolean'|'list'|'multi', short?, env? } }.
+ * list splits each value on commas; multi keeps each value whole (repeat the flag).
  * Environment variables (env) apply when the flag was not passed.
  */
 export function parseArgs(argv, spec) {
@@ -44,6 +45,7 @@ export function parseArgs(argv, spec) {
     const v = inline ?? argv[++i];
     if (v === undefined) throw new EavError(`The flag --${name} needs a value.`, { exit: 1 });
     if (s.type === 'list') values[key] = [...(values[key] ?? []), ...v.split(',').map((x) => x.trim()).filter(Boolean)];
+    else if (s.type === 'multi') values[key] = [...(values[key] ?? []), v];
     else values[key] = v;
   }
   for (const [key, s] of Object.entries(spec)) {

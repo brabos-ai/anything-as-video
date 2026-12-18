@@ -20,3 +20,25 @@ Every video, image or audio the user provides as input enters the spec with `sou
 | id | Level | What `eav qa` measures |
 |---|---|---|
 | `media-provenance` | error | `user` or `downloaded` media without `source.sha256`; `downloaded` without a URL or without confirmed rights; `generated` media quoted in a `MediaClipScene` |
+
+## Evidence from adapters
+
+Facts shown on screen must point to something the run recorded. The adapters record it, and `eav spec validate` and `eav qa` check it.
+
+| id | Level | What is measured |
+|---|---|---|
+| `log-provenance` | error | each `LogTimelineScene` event has a `line` of the source log, and that line says what the event says |
+| `terminal-provenance` | error | each `TerminalScene` line comes from `inputs/terminal/session.json`; anything else needs `"simulated": true` |
+| `chart-data-source` | error | each value in a `ChartScene` matches the table in `props.source`, within 0.5% |
+| `web-evidence` | warning | `web` evidence has an https url and the day it was read (`ref.accessed`) |
+| `cited-sources` | warning, error for a researched topic | a video resting on `web` evidence shows a `SourcesScene` |
+
+Web sources are recorded with `eav source add`: the quote must be the page's own words (checked with `--check`), at most 400 characters, and the video only paraphrases it or quotes a short part.
+
+## Tools used by the adapters
+
+| Tool | Used for | License | How it arrives |
+|---|---|---|---|
+| MarkItDown 0.1.10 (microsoft/markitdown) | PDF, Word, PowerPoint and Excel to Markdown | MIT | `eav setup --docs`, own virtual environment, pinned and hashed requirements |
+| VHS (charmbracelet/vhs), tested with 2.0.1 | recording a terminal tape | MIT | installed by the user; eav never runs `vhs publish` |
+| Playwright (playwright-core) | reading a site and its screenshots | Apache-2.0 | already installed by `eav setup` |

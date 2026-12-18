@@ -5,16 +5,18 @@ import { findInstall, locateSelf } from '../lib/paths.mjs';
 import { describeEngine, hyperframesEnv } from '../lib/engine.mjs';
 import { setupVoice } from '../lib/voice.mjs';
 import { setupTranscribe } from '../lib/transcribe.mjs';
+import { setupDocs } from '../lib/docs.mjs';
 import { kitDir } from '../lib/paths.mjs';
 
 export const summary = 'Downloads and pins the render dependencies (npm ci with lock + Chromium) in a local cache';
-export const usage = 'eav setup [--profile minimal|full] [--voice] [--transcribe] [--skip-browser] [--project] [--json]';
-export const details = 'Reads deps/deps.lock.json and refuses an engine/package-lock.json with a different hash. With --voice (or --profile full), also installs the Kokoro voice: Python with pinned hashes and the Kokoro model (kokoro-onnx release on GitHub; Hugging Face as an alternative). With --transcribe (or --profile full), installs local transcription for eav ingest: sherpa-onnx-node from the kit package-lock and the Whisper small ONNX model (sherpa-onnx asr-models release on GitHub, pinned sha256; EAV_TRANSCRIBE_MODEL=base downloads the smaller model). After setup, render, narration and transcription work offline.';
+export const usage = 'eav setup [--profile minimal|full] [--voice] [--transcribe] [--docs] [--skip-browser] [--project] [--json]';
+export const details = 'Reads deps/deps.lock.json and refuses an engine/package-lock.json with a different hash. With --voice (or --profile full), also installs the Kokoro voice: Python with pinned hashes and the Kokoro model (kokoro-onnx release on GitHub; Hugging Face as an alternative). With --transcribe (or --profile full), installs local transcription for eav ingest: sherpa-onnx-node from the kit package-lock and the Whisper small ONNX model (sherpa-onnx asr-models release on GitHub, pinned sha256; EAV_TRANSCRIBE_MODEL=base downloads the smaller model). With --docs (or --profile full), installs MarkItDown for eav plan (PDF, Word, PowerPoint and Excel to text and data tables), Python with pinned hashes. After setup, render, narration, transcription and document conversion work offline.';
 export const options = {
   profile: { type: 'string', env: 'EAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },
   voice: { type: 'boolean' },
   transcribe: { type: 'boolean' },
+  docs: { type: 'boolean' },
   project: { type: 'boolean' },
   global: { type: 'boolean' },
 };
@@ -86,6 +88,11 @@ export async function run(v) {
     const ts = setupTranscribe({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`eav setup: ${m}\n`) });
     steps.push(...ts.steps);
     state.transcribe = { dir: ts.dir, package: ts.state.package.version, model: ts.state.model.name };
+  }
+  if (profile === 'full' || v.docs) {
+    const ds = setupDocs({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`eav setup: ${m}\n`) });
+    steps.push(...ds.steps);
+    state.docs = { dir: ds.dir, markitdown: ds.state.markitdown };
   }
   writeJson(path.join(engineDir, '.setup.json'), state);
   const result = { status: 'done', profile, engine: engineDir, steps, versions: state.versions, browserPath };

@@ -5,6 +5,7 @@ import addFormats from 'ajv-formats';
 import { EavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
 import { checkNarrationLanguage, checkVoice } from './voice.mjs';
+import { parseMindmap } from './sketch.mjs';
 
 export const PRESETS = {
   landscape: { width: 1920, height: 1080 },
@@ -146,6 +147,30 @@ export function validateSpec(spec, { kit, runDir }) {
         if ((p.audio ?? 'original') === 'original' && kind !== 'image' && a.hasAudio === false) warnings.push({ code: 'media-no-audio', path: `${at}/audio`, message: `${a.id} has no audio; the clip will be silent` });
         for (const [k, c] of (p.transcript ?? []).entries()) {
           if (c.end < c.start) errors.push({ code: 'transcript-time', path: `${at}/transcript/${k}`, message: 'speech segment ends before it starts' });
+        }
+      }
+    }
+    if (s.type === 'SourcesScene') {
+      for (const [j, it] of s.props.items.entries()) {
+        const e = evidence.get(it.evidence);
+        if (!e) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/props/items/${j}/evidence`, message: `unknown evidence: ${it.evidence}` });
+        else if (e.type !== 'web') errors.push({ code: 'source-not-web', path: `/scenes/${i}/props/items/${j}/evidence`, message: `SourcesScene lists web evidence; "${it.evidence}" is ${e.type}` });
+      }
+    }
+    if (s.type === 'MindMapScene' || s.type === 'GraphScene') {
+      const p = s.props;
+      const at = `/scenes/${i}/props`;
+      if (s.type === 'MindMapScene' && !p.mermaid === !p.layout) errors.push({ code: 'sketch-source', path: at, message: 'MindMapScene needs either mermaid (mindmap text) or layout (a .sketch.json asset), not both' });
+      if (p.layout !== undefined) {
+        const a = assets.get(p.layout);
+        if (!a) errors.push({ code: 'asset-unknown', path: `${at}/layout`, message: `unknown asset: ${p.layout}` });
+        else if (!a.path.toLowerCase().endsWith('.sketch.json')) errors.push({ code: 'sketch-layout', path: `${at}/layout`, message: `layout must be a .sketch.json made by eav diagram --sketch (got ${a.path})` });
+      }
+      if (p.mermaid) {
+        try {
+          parseMindmap(p.mermaid);
+        } catch (err) {
+          errors.push({ code: 'sketch-mermaid', path: `${at}/mermaid`, message: err.message });
         }
       }
     }

@@ -15,8 +15,9 @@ import * as qa from './commands/qa.mjs';
 import * as diagram from './commands/diagram.mjs';
 import * as capture from './commands/capture.mjs';
 import * as ingest from './commands/ingest.mjs';
+import * as source from './commands/source.mjs';
 
-const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, diagram, capture, ingest };
+const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, diagram, capture, ingest, source };
 
 const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 

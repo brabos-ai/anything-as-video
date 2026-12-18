@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Five new kinds of input",
+    "language": "en-US",
+    "recipe": "explainer",
+    "recipeReason": "Example of the phase 6 scenes with the data the adapters collect (log, spreadsheet, terminal session, web sources).",
+    "sources": [
+      {
+        "kind": "log",
+        "ref": "inputs/log/log1/checkout.log"
+      },
+      {
+        "kind": "spreadsheet",
+        "ref": "inputs/doc/doc1/tables.json"
+      },
+      {
+        "kind": "terminal",
+        "ref": "inputs/terminal/session.json"
+      }
+    ]
+  },
+  "format": {
+    "preset": "landscape",
+    "fps": 30
+  },
+  "theme": "default",
+  "voice": null,
+  "assets": [],
+  "evidence": [
+    {
+      "id": "ev-log1-counts",
+      "type": "observed",
+      "claim": "checkout.log has 10 events: 1 debug, 3 info, 3 warn, 2 error, 1 fatal, over 19.9s.",
+      "ref": {
+        "material": "log1",
+        "path": "inputs/log/log1/checkout.log"
+      }
+    },
+    {
+      "id": "ev-log1-first-error",
+      "type": "observed",
+      "claim": "First error at 10:02:19: [api] POST /orders failed: timeout acquiring connection after 12000ms api_key=[REDACTED]",
+      "ref": {
+        "material": "log1",
+        "path": "inputs/log/log1/checkout.log",
+        "lines": "7-9"
+      }
+    },
+    {
+      "id": "ev-doc1-t1",
+      "type": "observed",
+      "claim": "Table \"orders-by-month\" has 6 rows; orders goes from 1180 (2026-07) to 1840 (2026-11).",
+      "ref": {
+        "material": "doc1",
+        "path": "inputs/doc/doc1/tables.json",
+        "label": "table 1: orders-by-month"
+      }
+    },
+    {
+      "id": "ev-terminal-1",
+      "type": "observed",
+      "claim": "`node cli/bin/eav.mjs plan examples/adapters/checkout.log` exits with code 0 in 0.18s; last line:   next step: Write analysis.json and video.spec.json (skills eav-analyze and eav-plan).",
+      "ref": {
+        "material": "terminal",
+        "path": "inputs/terminal/session.json",
+        "label": "command 1"
+      }
+    },
+    {
+      "id": "ev-src-1",
+      "type": "web",
+      "claim": "MarkItDown converts office documents to Markdown.",
+      "ref": {
+        "url": "https://raw.githubusercontent.com/microsoft/markitdown/main/README.md",
+        "label": "MarkItDown README",
+        "accessed": "2026-12-17",
+        "quote": "Python utility for converting various files to Markdown"
+      }
+    },
+    {
+      "id": "ev-src-2",
+      "type": "web",
+      "claim": "VHS writes terminal recordings from a script.",
+      "ref": {
+        "url": "https://raw.githubusercontent.com/charmbracelet/vhs/main/README.md",
+        "label": "VHS README",
+        "accessed": "2026-12-17",
+        "quote": "Write terminal GIFs as code for integration testing and demoing your CLI tools."
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "type": "TitleScene",
+      "duration": 5,
+      "transitionIn": "fade",
+      "narration": "Five new kinds of input, each one with real data.",
+      "props": {
+        "kicker": "Example",
+        "title": "Five new kinds of input",
+        "subtitle": "Logs, spreadsheets, terminal and sources"
+      }
+    },
+    {
+      "id": "log",
+      "type": "LogTimelineScene",
+      "duration": 11,
+      "narration": "The log becomes a timeline up to the crash.",
+      "evidenceIds": [
+        "ev-log1-counts",
+        "ev-log1-first-error"
+      ],
+      "props": {
+        "title": "A log becomes a timeline",
+        "source": "inputs/log/log1/checkout.log",
+        "events": [
+          {
+            "time": "10:02:01",
+            "level": "info",
+            "text": "[main] checkout-api starting on port 8080",
+            "line": 1
+          },
+          {
+            "time": "10:02:01",
+            "level": "info",
+            "text": "[db] connected to postgres://checkout:[REDACTED]@db:5432/shop",
+            "line": 2
+          },
+          {
+            "time": "10:02:05",
+            "level": "warn",
+            "text": "[pool] connection pool at 90% (18/20)",
+            "line": 4
+          },
+          {
+            "time": "10:02:06",
+            "level": "warn",
+            "text": "[pool] connection pool at 100% (20/20)",
+            "line": 6
+          },
+          {
+            "time": "10:02:19",
+            "level": "error",
+            "text": "[api] POST /orders failed: timeout acquiring connection after",
+            "line": 7,
+            "highlight": true
+          },
+          {
+            "time": "10:02:21",
+            "level": "fatal",
+            "text": "[main] health check failed, shutting down",
+            "line": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "chart",
+      "type": "ChartScene",
+      "duration": 9,
+      "narration": "Every number in the chart is checked against the file.",
+      "evidenceIds": [
+        "ev-doc1-t1"
+      ],
+      "props": {
+        "title": "Orders per month",
+        "kind": "line",
+        "source": {
+          "path": "inputs/doc/doc1/tables.json",
+          "table": 0,
+          "labelColumn": "month",
+          "valueColumn": "orders"
+        },
+        "items": [
+          {
+            "label": "2026-07",
+            "value": 1180
+          },
+          {
+            "label": "2026-08",
+            "value": 1325
+          },
+          {
+            "label": "2026-09",
+            "value": 1290
+          },
+          {
+            "label": "2026-10",
+            "value": 1512
+          },
+          {
+            "label": "2026-11",
+            "value": 1840,
+            "highlight": true
+          },
+          {
+            "label": "2026-12",
+            "value": 1395
+          }
+        ]
+      }
+    },
+    {
+      "id": "terminal",
+      "type": "TerminalScene",
+      "duration": 7,
+      "narration": "The command ran for real, and the scene types what it printed.",
+      "evidenceIds": [
+        "ev-terminal-1"
+      ],
+      "props": {
+        "title": "A real terminal session",
+        "source": "inputs/terminal/session.json",
+        "window": "everything-as-video",
+        "lines": [
+          {
+            "kind": "cmd",
+            "text": "node cli/bin/eav.mjs plan examples/adapters/checkout.log"
+          },
+          {
+            "kind": "out",
+            "text": "Run created: ./.eav/runs/20261217-231433-checkout-log",
+            "highlight": true
+          },
+          {
+            "kind": "out",
+            "text": "  1 materials, 4 initial claims, 2 secrets masked"
+          },
+          {
+            "kind": "out",
+            "text": "  no spec yet (use --draft for a draft)"
+          },
+          {
+            "kind": "out",
+            "text": "  next step: Write analysis.json and video.spec.json (skills eav-analyze and …"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sources",
+      "type": "SourcesScene",
+      "duration": 6,
+      "narration": "The sources, each quote checked against the page.",
+      "evidenceIds": [
+        "ev-src-1",
+        "ev-src-2"
+      ],
+      "props": {
+        "title": "Sources",
+        "items": [
+          {
+            "evidence": "ev-src-1"
+          },
+          {
+            "evidence": "ev-src-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "result",
+      "type": "ResultScene",
+      "duration": 6,
+      "transitionIn": "fade",
+      "narration": "Real data in every scene.",
+      "evidenceIds": [
+        "ev-log1-counts",
+        "ev-doc1-t1",
+        "ev-terminal-1",
+        "ev-src-1",
+        "ev-src-2"
+      ],
+      "props": {
+        "title": "What changed",
+        "points": [
+          "Five new adapters",
+          "Real data in every scene",
+          "Sources and numbers checked"
+        ]
+      }
+    }
+  ]
+}

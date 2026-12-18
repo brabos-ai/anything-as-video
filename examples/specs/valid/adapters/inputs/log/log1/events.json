@@ -1,0 +1,176 @@
+{
+  "source": "inputs/log/log1/checkout.log",
+  "summary": {
+    "lines": 12,
+    "events": 10,
+    "timedEvents": 10,
+    "first": {
+      "line": 1,
+      "clock": "10:02:01"
+    },
+    "last": {
+      "line": 12,
+      "clock": "10:02:21"
+    },
+    "spanSeconds": 19.9,
+    "counts": {
+      "debug": 1,
+      "info": 3,
+      "warn": 3,
+      "error": 2,
+      "fatal": 1
+    },
+    "firstWarn": {
+      "line": 4,
+      "clock": "10:02:05",
+      "message": "[pool] connection pool at 90% (18/20)"
+    },
+    "firstError": {
+      "line": 7,
+      "clock": "10:02:19",
+      "level": "error",
+      "message": "[api] POST /orders failed: timeout acquiring connection after 12000ms api_key=[REDACTED]",
+      "stackLines": 2
+    },
+    "repeated": [
+      {
+        "level": "warn",
+        "shape": "[pool] connection pool at #% (#/#)",
+        "count": 3,
+        "firstLine": 4,
+        "lastLine": 6
+      }
+    ],
+    "longestGap": {
+      "seconds": 12.6,
+      "afterLine": 6,
+      "beforeLine": 7
+    }
+  },
+  "keyEvents": [
+    {
+      "line": 1,
+      "clock": "10:02:01",
+      "level": "info",
+      "message": "[main] checkout-api starting on port 8080",
+      "highlight": false
+    },
+    {
+      "line": 2,
+      "clock": "10:02:01",
+      "level": "info",
+      "message": "[db] connected to postgres://checkout:[REDACTED]@db:5432/shop",
+      "highlight": false
+    },
+    {
+      "line": 4,
+      "clock": "10:02:05",
+      "level": "warn",
+      "message": "[pool] connection pool at 90% (18/20)",
+      "highlight": false
+    },
+    {
+      "line": 6,
+      "clock": "10:02:06",
+      "level": "warn",
+      "message": "[pool] connection pool at 100% (20/20)",
+      "highlight": false
+    },
+    {
+      "line": 7,
+      "clock": "10:02:19",
+      "level": "error",
+      "message": "[api] POST /orders failed: timeout acquiring connection after 12000ms api_key=[REDACTED]",
+      "highlight": true
+    },
+    {
+      "line": 12,
+      "clock": "10:02:21",
+      "level": "fatal",
+      "message": "[main] health check failed, shutting down",
+      "highlight": false
+    }
+  ],
+  "events": [
+    {
+      "line": 1,
+      "endLine": 1,
+      "clock": "10:02:01",
+      "t": 0,
+      "level": "info",
+      "message": "[main] checkout-api starting on port 8080"
+    },
+    {
+      "line": 2,
+      "endLine": 2,
+      "clock": "10:02:01",
+      "t": 0.4,
+      "level": "info",
+      "message": "[db] connected to postgres://checkout:[REDACTED]@db:5432/shop"
+    },
+    {
+      "line": 3,
+      "endLine": 3,
+      "clock": "10:02:02",
+      "t": 0.9,
+      "level": "debug",
+      "message": "[cache] warmup done in 512ms"
+    },
+    {
+      "line": 4,
+      "endLine": 4,
+      "clock": "10:02:05",
+      "t": 4.2,
+      "level": "warn",
+      "message": "[pool] connection pool at 90% (18/20)"
+    },
+    {
+      "line": 5,
+      "endLine": 5,
+      "clock": "10:02:05",
+      "t": 4.8,
+      "level": "warn",
+      "message": "[pool] connection pool at 95% (19/20)"
+    },
+    {
+      "line": 6,
+      "endLine": 6,
+      "clock": "10:02:06",
+      "t": 5.3,
+      "level": "warn",
+      "message": "[pool] connection pool at 100% (20/20)"
+    },
+    {
+      "line": 7,
+      "endLine": 9,
+      "clock": "10:02:19",
+      "t": 17.9,
+      "level": "error",
+      "message": "[api] POST /orders failed: timeout acquiring connection after 12000ms api_key=[REDACTED]"
+    },
+    {
+      "line": 10,
+      "endLine": 10,
+      "clock": "10:02:19",
+      "t": 18.4,
+      "level": "info",
+      "message": "[api] retrying POST /orders"
+    },
+    {
+      "line": 11,
+      "endLine": 11,
+      "clock": "10:02:20",
+      "t": 19,
+      "level": "error",
+      "message": "[api] POST /orders failed: timeout acquiring connection after 12000ms"
+    },
+    {
+      "line": 12,
+      "endLine": 12,
+      "clock": "10:02:21",
+      "t": 19.9,
+      "level": "fatal",
+      "message": "[main] health check failed, shutting down"
+    }
+  ]
+}

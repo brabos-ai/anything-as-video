@@ -1,5 +1,7 @@
 /** Moments (relative to the scene, in seconds) when each part appears. Used by compose and by the pacing lint. */
 
+import { stepTimes } from './sketch.mjs';
+
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export function bulletTimes(scene) {
@@ -17,6 +19,60 @@ export function nodeTimes(scene) {
 export function pointTimes(scene, points) {
   const span = Math.max(0.5, Math.min(1.4, (scene.duration - 2) / Math.max(1, points.length)));
   return points.map((_, i) => r2(0.7 + i * span));
+}
+
+/** LogTimelineScene: one event after the other, like bullets. */
+export function logEventTimes(scene) {
+  const items = scene.props.events;
+  const span = Math.max(0.6, Math.min(2.2, (scene.duration - 1.6) / Math.max(1, items.length)));
+  return items.map((e, i) => (e.at !== undefined ? e.at : r2(0.5 + i * span)));
+}
+
+/** ChartScene: bars (or points) grow one after the other. */
+export function chartTimes(scene) {
+  const items = scene.props.items;
+  const span = Math.max(0.25, Math.min(0.9, (scene.duration - 2.4) / Math.max(1, items.length)));
+  return items.map((_, i) => r2(0.7 + i * span));
+}
+
+/** SourcesScene: one source per beat. */
+export function sourceTimes(scene) {
+  const items = scene.props.items;
+  const span = Math.max(0.5, Math.min(1.6, (scene.duration - 1.6) / Math.max(1, items.length)));
+  return items.map((it, i) => (it.at !== undefined ? it.at : r2(0.6 + i * span)));
+}
+
+export const TYPE_SPEED = 0.045; // seconds per typed character in TerminalScene
+
+/**
+ * TerminalScene: each command is typed, then its output appears line by line. Returns, per line,
+ * when it starts and (for commands) how long the typing takes. Squeezes the timeline to fit the scene.
+ */
+export function terminalTimes(scene) {
+  const lines = scene.props.lines;
+  const out = [];
+  let t = 0.5;
+  for (const l of lines) {
+    if (l.at !== undefined) t = l.at;
+    if (l.kind === 'cmd') {
+      const typing = Math.min(1.8, Math.max(0.3, l.text.length * TYPE_SPEED));
+      out.push({ at: r2(t), typing: r2(typing) });
+      t += typing + 0.45;
+    } else {
+      out.push({ at: r2(t), typing: 0 });
+      t += 0.22;
+    }
+  }
+  const end = out.length ? out.at(-1).at + out.at(-1).typing : 0;
+  const room = scene.duration - 1.2;
+  if (end > room && end > 0 && lines.every((l) => l.at === undefined)) {
+    const k = Math.max(0.2, (room - 0.3) / (end - 0.5));
+    for (const o of out) {
+      o.at = r2(0.3 + (o.at - 0.5) * k);
+      o.typing = r2(o.typing * k);
+    }
+  }
+  return out;
 }
 
 export function afterTime(scene) {
@@ -39,6 +95,10 @@ export function changeTimes(scene) {
     case 'DataFlowScene':
       t.push(...nodeTimes(scene));
       break;
+    case 'MindMapScene':
+    case 'GraphScene':
+      t.push(...stepTimes(scene));
+      break;
     case 'BeforeAfterScene':
       t.push(afterTime(scene));
       break;
@@ -54,6 +114,18 @@ export function changeTimes(scene) {
       break;
     case 'MediaClipScene':
       for (const n of p.notes ?? []) t.push(n.at);
+      break;
+    case 'LogTimelineScene':
+      t.push(...logEventTimes(scene));
+      break;
+    case 'TerminalScene':
+      t.push(...terminalTimes(scene).map((x) => x.at));
+      break;
+    case 'ChartScene':
+      t.push(...chartTimes(scene));
+      break;
+    case 'SourcesScene':
+      t.push(...sourceTimes(scene));
       break;
   }
   return [...new Set(t.filter((x) => x <= scene.duration))].sort((a, b) => a - b);

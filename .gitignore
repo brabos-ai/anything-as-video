@@ -6,3 +6,7 @@ demo-out/
 *.log
 .DS_Store
 /.setup.json
+!/examples/**/*.log
+# example media drawn by scripts/make-fixtures.mjs (the repository holds no video, audio or raster images)
+/examples/specs/**/assets/reel.mp4
+/examples/specs/**/assets/screen-mock.png

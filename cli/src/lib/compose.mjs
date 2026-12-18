@@ -3,7 +3,8 @@ import path from 'node:path';
 import { EavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
 import { PRESETS, totalDuration } from './spec.mjs';
 import { loadTheme } from './theme.mjs';
-import { fontFiles, loadShiki } from './engine.mjs';
+import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
+import { SKETCH_SCENES, layoutFor } from './sketch.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
@@ -11,8 +12,8 @@ import { extractFrame, probeMedia } from './media.mjs';
 
 // On-screen labels per video language. The 'pt-BR' entry is rendered into pt-BR videos, so it stays Portuguese.
 const STRINGS = {
-  'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio' },
-  'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio' },
+  'pt-BR': { simulated: 'simulação', captured: 'captura real', original: 'trecho original', source: 'fonte', before: 'Antes', after: 'Depois', to: 'a', audio: 'áudio', accessed: 'acesso em' },
+  'en-US': { simulated: 'simulation', captured: 'real capture', original: 'original clip', source: 'source', before: 'Before', after: 'After', to: 'to', audio: 'audio', accessed: 'accessed' },
 };
 
 const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', cs: 'csharp', php: 'php', sh: 'bash', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', css: 'css', html: 'html', c: 'c', h: 'c', cpp: 'cpp', swift: 'swift' };
@@ -94,8 +95,9 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .eav-edge{fill:none;stroke:var(--muted);stroke-width:${u(4)}}
 .eav-edge-label{fill:var(--muted);font-size:${u(24)};font-family:'${theme.fonts.mono}',monospace}
 .eav-node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${u(10)};padding:${u(18)};border:${u(4)} solid;border-radius:${u(24)};background:var(--surface)}
-.eav-node-label{font-size:${u(38)};font-weight:700;line-height:1.15}
-.eav-node-sub{font-size:${u(24)};color:var(--muted);font-family:'${theme.fonts.mono}',monospace}
+.eav-node-label{max-width:100%;font-size:${u(38)};font-weight:700;line-height:1.15;overflow-wrap:normal}
+.eav-node-sub{max-width:100%;font-size:${u(24)};line-height:1.3;color:var(--muted);font-family:'${theme.fonts.mono}',monospace;overflow-wrap:normal}
+.eav-nb{white-space:nowrap}
 .eav-ba{flex:1;display:flex;flex-direction:column;border-radius:${u(24)};padding:${u(34)} ${u(38)};background:var(--surface);border-top:${u(8)} solid}
 .eav-ba-before{border-color:var(--bad)}.eav-ba-after{border-color:var(--good)}
 .eav-ba-label{font-size:${u(30)};font-weight:800;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:${u(22)}}
@@ -158,6 +160,18 @@ export async function compose({ spec, runDir, kit, engine }) {
     }
   }
 
+  // Whiteboard scenes: hand-drawn font and roughjs, only when the video has one
+  const sketchy = spec.scenes.some((s) => SKETCH_SCENES.has(s.type));
+  let rough = null;
+  if (sketchy) {
+    rough = await loadRough(engine);
+    const hand = handFontFile(engine);
+    if (hand) {
+      copyFile(hand, path.join(compDir, 'fonts', path.basename(hand)));
+      faces.push(`@font-face{font-family:'Virgil';font-style:normal;font-weight:400;font-display:block;src:url('fonts/${path.basename(hand)}') format('woff2')}`);
+    }
+  }
+
   // Assets in use
   const assetSrc = new Map();
   for (const a of spec.assets ?? []) {
@@ -198,11 +212,17 @@ export async function compose({ spec, runDir, kit, engine }) {
       area,
       theme,
       strings,
+      language: spec.meta.language,
+      evidence: (id) => evidence.get(id) ?? null,
       assetSrc: (id) => assetSrc.get(id),
       code: scene.type === 'CodeDiffScene' ? await codeTokens(engine, scene, theme) : null,
       start: Math.round(t * 1000) / 1000,
       media,
       poster: null,
+      kit,
+      rough,
+      handFont: "'Virgil', 'Segoe Print', 'Comic Sans MS', cursive",
+      sketchLayout: SKETCH_SCENES.has(scene.type) ? layoutFor(scene, spec, { kit, runDir }) : null,
     };
     if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
       // Fallback frame under the video, in case the scene lasts longer than the recording (long narration).
