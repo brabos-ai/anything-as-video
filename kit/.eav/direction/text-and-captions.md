@@ -4,10 +4,11 @@
 
 - **Short support text:** up to 4 items per scene, about 7 words each. The text sums up the speech, it never repeats the whole sentence.
 - **Title with up to 8 words.**
-- **Readable code:** at most 15 visible lines, ideally up to 80 characters per line (60 in vertical). Trim the excerpt to show only what the narration quotes.
+- **Readable code:** at most 15 visible lines, ideally up to 80 characters per line (60 in a narrow frame: 9:16, 4:5, 3:4; the lint checks every size in `format.variants`). Trim the excerpt to show only what the narration quotes.
 - **Hierarchy:** one main element per frame; the accent color goes only on what the narration is quoting.
 - **Contrast:** at least WCAG AA (4.5:1) between text and the theme background.
-- **Captions always generated** from the narration, split by sentence, in their own band at the bottom, outside the code area. Also written to `captions.srt`.
+- **Captions always generated** from the narration, split by sentence, in their own band at the bottom, outside the code area. Also written to `captions.srt`. In a taller frame the band moves up, and with a placement (Reels, Shorts, TikTok) it sits above the area the app covers with its own caption and buttons.
+- **Safe area:** a placement (`format.placement`) keeps the content, the chips and the captions out of the parts of the frame the app's interface covers; QA fails any text found there (`text-fit`). See skill `eav-social`.
 
 ## Measured rules
 
