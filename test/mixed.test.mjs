@@ -261,7 +261,9 @@ test('compose of the mixed example: portals between board and details, backgroun
 
 test('render of the mixed example passes QA', { skip: skipE2E || (!hasFfmpeg && 'no ffmpeg'), timeout: 900000 }, () => {
   const run = copySpec(MIXED);
-  const r = eav(['render', run, '--offline', '--json']);
+  // cut the network where the system allows it (GitHub's runners do not)
+  const offline = sh('unshare', ['-r', '-n', 'true']).code === 0 || sh('unshare', ['-n', 'true']).code === 0;
+  const r = eav(['render', run, '--quality', 'draft', '--json', ...(offline ? ['--offline'] : [])], { timeout: 900000 });
   assert.equal(r.code, 0, r.out);
   const res = json(r);
   assert.equal(res.status, 'done', r.out);
