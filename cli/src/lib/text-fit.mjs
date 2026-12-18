@@ -50,6 +50,7 @@ export async function textFit({ runDir, engine, minGap = 6 }) {
     });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => document.fonts.ready);
+    await page.addScriptTag({ content: measureSketch.toString() });
     return await page.evaluate(measure, { minGap });
   } catch (err) {
     return { skipped: `could not open the composition in Chromium: ${err.message.split('\n')[0]}` };
@@ -86,7 +87,7 @@ function measure({ minGap }) {
   let skippedMoving = 0;
   for (const el of root.querySelectorAll('*')) {
     const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-    if (!texts.length || hidden(el)) continue;
+    if (!texts.length || el.closest('.sk-board') || hidden(el)) continue;
     const rects = [];
     for (const n of texts) {
       const range = document.createRange();
@@ -157,7 +158,96 @@ function measure({ minGap }) {
       bottom: b.bottom - px(cs.borderBottomWidth) + 1,
     }, box.className && typeof box.className === 'string' ? `.${box.className.trim().split(/\s+/)[0]}` : box.tagName.toLowerCase());
   }
-  return { checked, moving: skippedMoving, issues };
+  const sketch = measureSketch({ root, unit, issues });
+  return { checked: checked + sketch, moving: skippedMoving, issues };
+}
+
+/**
+ * Runs inside the page. Whiteboard scenes (MindMapScene, GraphScene): each node's text has to stay
+ * inside the node's own shape (a rectangle, an ellipse, a diamond...), each edge label inside its
+ * patch, each group label inside its group. Then the camera is put at every step where it rests,
+ * and every text the narration is on at that step (the nodes in focus and the labels between them,
+ * or everything drawn so far when the whole board shows) has to be inside the board.
+ * Returns the number of texts checked.
+ */
+function measureSketch({ root, unit, issues }) {
+  let checked = 0;
+  const gap = 6 * unit;
+  for (const board of root.querySelectorAll('.sk-board')) {
+    const cam = board.querySelector('.sk-cam[data-sk-states]');
+    if (!cam) continue;
+    const scene = board.closest('.eav-scene')?.id?.replace(/^scene-/, '') ?? null;
+    const states = JSON.parse(cam.getAttribute('data-sk-states'));
+    const label = (t) => t.textContent.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const items = [];
+    for (const g of cam.querySelectorAll('[data-sk-box]')) {
+      const text = g.querySelector('text');
+      if (!text || !text.textContent.trim()) continue;
+      const [cx, cy, w, h] = g.getAttribute('data-sk-box').split(',').map(Number);
+      const shape = g.getAttribute('data-sk-shape');
+      items.push({ g, text, cx, cy, w, h, shape, id: g.getAttribute('data-n'), at: Number(g.getAttribute('data-sk-at') ?? 0) });
+    }
+    for (const g of cam.querySelectorAll('[data-e][data-sk-from]')) {
+      const text = g.querySelector('text');
+      if (text?.textContent.trim()) items.push({ g, text, shape: 'edge', from: g.getAttribute('data-sk-from'), to: g.getAttribute('data-sk-to'), at: Number(g.getAttribute('data-sk-at')) });
+    }
+    // 1. Inside its own shape (layout coordinates: the camera does not change this).
+    for (const it of items) {
+      checked++;
+      if (it.shape === 'edge') continue; // the patch behind an edge label is sized from the same text
+      const b = it.text.getBBox();
+      // The glyph box of a line is taller than the letters; use the font size for the height.
+      const size = parseFloat(it.text.getAttribute('font-size')) || 20;
+      const rows = it.text.querySelectorAll('tspan').length || 1;
+      const inkH = Math.min(b.height, rows * size * 1.25);
+      const t = { left: b.x, right: b.x + b.width, top: b.y + (b.height - inkH) / 2, bottom: b.y + (b.height + inkH) / 2 };
+      const where = it.shape === 'group' ? 'group' : `${it.shape} node`;
+      const a = it.w / 2;
+      const c = it.h / 2;
+      let over = null;
+      if (['ellipse', 'circle', 'doublecircle', 'bang', 'cloud', 'diamond'].includes(it.shape)) {
+        const xs = [t.left - it.cx, t.right - it.cx].map(Math.abs);
+        const ys = [t.top - it.cy, t.bottom - it.cy].map(Math.abs);
+        const dx = Math.max(...xs);
+        const dy = Math.max(...ys);
+        const v = it.shape === 'diamond' ? dx / a + dy / c : Math.hypot(dx / a, dy / c);
+        if (v > 1.02) over = { outside: Math.round((v - 1) * Math.min(a, c)) };
+      } else {
+        const inset = it.shape === 'hexagon' ? Math.min(it.w * 0.2, c) / 2 : it.shape === 'group' ? 2 : 4;
+        const lim = { left: it.cx - a + inset, right: it.cx + a - inset, top: it.cy - c - 1, bottom: it.cy + c + 1 };
+        const o = { left: lim.left - t.left, right: t.right - lim.right, top: lim.top - t.top, bottom: t.bottom - lim.bottom };
+        const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0.5).map(([k, v]) => [k, Math.round(v)]));
+        if (Object.keys(out).length) over = out;
+      }
+      if (over) issues.push({ scene, text: label(it.text), where, over, level: 'error' });
+    }
+    // 2. Inside the board, with the camera at each step.
+    const B = board.getBoundingClientRect();
+    const lim = { left: B.left + gap, right: B.right - gap, top: B.top + gap, bottom: B.bottom - gap };
+    const before = cam.style.transform;
+    const seen = new Set();
+    states.forEach((st, i) => {
+      cam.style.transform = `translate(${st.bw / 2}px,${st.bh / 2}px) scale(${st.s}) translate(${-st.cx}px,${-st.cy}px)`;
+      const until = states[i + 1]?.at ?? Infinity;
+      const focus = st.focus ? new Set(st.focus) : null;
+      for (const it of items) {
+        if (!(it.at < until) || seen.has(it)) continue;
+        if (it.shape === 'group') {
+          if (focus) continue; // a group's label is only read when the whole board shows
+        } else if (it.shape === 'edge') {
+          if (focus && !(focus.has(it.from) && focus.has(it.to))) continue;
+        } else if (focus && !focus.has(it.id)) continue;
+        const r = it.text.getBoundingClientRect();
+        const o = { left: lim.left - r.left, right: r.right - lim.right, top: lim.top - r.top, bottom: r.bottom - lim.bottom };
+        const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0.5).map(([k, v]) => [k, Math.round(v)]));
+        if (!Object.keys(out).length) continue;
+        seen.add(it);
+        issues.push({ scene, text: label(it.text), where: `board at step ${i + 1}`, over: out, level: 'error' });
+      }
+    });
+    cam.style.transform = before;
+  }
+  return checked;
 }
 
 /** Text for the QA report. */

@@ -3,7 +3,8 @@ import path from 'node:path';
 import { EavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
 import { PRESETS, totalDuration } from './spec.mjs';
 import { loadTheme } from './theme.mjs';
-import { fontFiles, loadShiki } from './engine.mjs';
+import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
+import { SKETCH_SCENES, layoutFor } from './sketch.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
@@ -159,6 +160,18 @@ export async function compose({ spec, runDir, kit, engine }) {
     }
   }
 
+  // Whiteboard scenes: hand-drawn font and roughjs, only when the video has one
+  const sketchy = spec.scenes.some((s) => SKETCH_SCENES.has(s.type));
+  let rough = null;
+  if (sketchy) {
+    rough = await loadRough(engine);
+    const hand = handFontFile(engine);
+    if (hand) {
+      copyFile(hand, path.join(compDir, 'fonts', path.basename(hand)));
+      faces.push(`@font-face{font-family:'Virgil';font-style:normal;font-weight:400;font-display:block;src:url('fonts/${path.basename(hand)}') format('woff2')}`);
+    }
+  }
+
   // Assets in use
   const assetSrc = new Map();
   for (const a of spec.assets ?? []) {
@@ -206,6 +219,10 @@ export async function compose({ spec, runDir, kit, engine }) {
       start: Math.round(t * 1000) / 1000,
       media,
       poster: null,
+      kit,
+      rough,
+      handFont: "'Virgil', 'Segoe Print', 'Comic Sans MS', cursive",
+      sketchLayout: SKETCH_SCENES.has(scene.type) ? layoutFor(scene, spec, { kit, runDir }) : null,
     };
     if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
       // Fallback frame under the video, in case the scene lasts longer than the recording (long narration).

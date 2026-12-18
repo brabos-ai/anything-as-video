@@ -1,0 +1,421 @@
+{
+  "kind": "graph",
+  "version": 1,
+  "source": {
+    "type": "mermaid",
+    "diagram": "flowchart",
+    "file": "pipeline.mmd"
+  },
+  "fontSize": 20,
+  "nodes": [
+    {
+      "id": "input",
+      "label": "Any input",
+      "lines": [
+        "Any input"
+      ],
+      "fontSize": 20,
+      "shape": "rect",
+      "x": 108,
+      "y": 160.8,
+      "w": 192,
+      "h": 63
+    },
+    {
+      "id": "plan",
+      "label": "eav plan",
+      "lines": [
+        "eav plan"
+      ],
+      "fontSize": 20,
+      "shape": "rect",
+      "x": 340,
+      "y": 160.8,
+      "w": 192,
+      "h": 62
+    },
+    {
+      "id": "spec",
+      "label": "Spec JSON",
+      "lines": [
+        "Spec JSON"
+      ],
+      "fontSize": 20,
+      "shape": "rect",
+      "x": 572,
+      "y": 160.8,
+      "w": 192,
+      "h": 62
+    },
+    {
+      "id": "lint",
+      "label": "Direction lint",
+      "lines": [
+        "Direction lint"
+      ],
+      "fontSize": 20,
+      "shape": "diamond",
+      "x": 924,
+      "y": 104.5,
+      "w": 185,
+      "h": 185
+    },
+    {
+      "id": "render",
+      "label": "Render MP4",
+      "lines": [
+        "Render MP4"
+      ],
+      "fontSize": 20,
+      "shape": "cylinder",
+      "x": 1257,
+      "y": 77,
+      "w": 138,
+      "h": 82.4
+    },
+    {
+      "id": "fix",
+      "label": "Fix the spec",
+      "lines": [
+        "Fix the spec"
+      ],
+      "fontSize": 20,
+      "shape": "rect",
+      "x": 1257,
+      "y": 199.6,
+      "w": 192,
+      "h": 62
+    },
+    {
+      "id": "qa",
+      "label": "QA",
+      "lines": [
+        "QA"
+      ],
+      "fontSize": 20,
+      "shape": "circle",
+      "x": 1420.4,
+      "y": 77,
+      "w": 54.8,
+      "h": 54.8
+    }
+  ],
+  "edges": [
+    {
+      "id": "L_input_plan_0",
+      "from": "input",
+      "to": "plan",
+      "label": null,
+      "labelAt": null,
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          204,
+          160.8
+        ],
+        [
+          222,
+          160.8
+        ],
+        [
+          240,
+          160.8
+        ]
+      ]
+    },
+    {
+      "id": "L_plan_spec_0",
+      "from": "plan",
+      "to": "spec",
+      "label": null,
+      "labelAt": null,
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          436,
+          160.8
+        ],
+        [
+          454,
+          160.8
+        ],
+        [
+          472,
+          160.8
+        ]
+      ]
+    },
+    {
+      "id": "L_spec_lint_0",
+      "from": "spec",
+      "to": "lint",
+      "label": "validate",
+      "labelAt": [
+        749.3,
+        104
+      ],
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          668,
+          153.8
+        ],
+        [
+          688,
+          142.1
+        ],
+        [
+          688,
+          113.1
+        ],
+        [
+          711,
+          104.5
+        ],
+        [
+          740,
+          104.5
+        ],
+        [
+          769,
+          104.5
+        ],
+        [
+          798,
+          104.5
+        ],
+        [
+          827,
+          104.5
+        ]
+      ]
+    },
+    {
+      "id": "L_lint_render_0",
+      "from": "lint",
+      "to": "render",
+      "label": "ok",
+      "labelAt": [
+        1088.5,
+        76.5
+      ],
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          988.5,
+          77
+        ],
+        [
+          1016.4,
+          77
+        ],
+        [
+          1044.4,
+          77
+        ],
+        [
+          1072.3,
+          77
+        ],
+        [
+          1100.2,
+          77
+        ],
+        [
+          1128.1,
+          77
+        ],
+        [
+          1156.1,
+          77
+        ],
+        [
+          1184,
+          77
+        ]
+      ]
+    },
+    {
+      "id": "L_lint_fix_0",
+      "from": "lint",
+      "to": "fix",
+      "label": "errors",
+      "labelAt": [
+        1088.5,
+        156.6
+      ],
+      "stroke": "dotted",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          988.5,
+          132
+        ],
+        [
+          1015.8,
+          132
+        ],
+        [
+          1036,
+          141.8
+        ],
+        [
+          1050.7,
+          157.1
+        ],
+        [
+          1078,
+          157.1
+        ],
+        [
+          1105.3,
+          157.1
+        ],
+        [
+          1132.6,
+          157.1
+        ],
+        [
+          1141,
+          178.6
+        ],
+        [
+          1157,
+          192.6
+        ]
+      ]
+    },
+    {
+      "id": "L_fix_spec_0",
+      "from": "fix",
+      "to": "spec",
+      "label": null,
+      "labelAt": null,
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          1161,
+          206.6
+        ],
+        [
+          1133.5,
+          206.6
+        ],
+        [
+          1106,
+          206.6
+        ],
+        [
+          1078.5,
+          206.6
+        ],
+        [
+          1051,
+          206.6
+        ],
+        [
+          1023.5,
+          206.6
+        ],
+        [
+          996,
+          206.6
+        ],
+        [
+          968.5,
+          206.6
+        ],
+        [
+          941,
+          206.6
+        ],
+        [
+          913.5,
+          206.6
+        ],
+        [
+          886,
+          206.6
+        ],
+        [
+          858.5,
+          206.6
+        ],
+        [
+          831,
+          206.6
+        ],
+        [
+          803.5,
+          206.6
+        ],
+        [
+          776,
+          206.6
+        ],
+        [
+          748.5,
+          206.6
+        ],
+        [
+          721,
+          206.6
+        ],
+        [
+          693.5,
+          206.5
+        ],
+        [
+          688,
+          181.9
+        ],
+        [
+          672,
+          167.8
+        ]
+      ]
+    },
+    {
+      "id": "L_render_qa_0",
+      "from": "render",
+      "to": "qa",
+      "label": null,
+      "labelAt": null,
+      "stroke": "normal",
+      "arrowEnd": true,
+      "arrowStart": false,
+      "points": [
+        [
+          1326,
+          77
+        ],
+        [
+          1357.5,
+          77
+        ],
+        [
+          1389,
+          77
+        ]
+      ]
+    }
+  ],
+  "groups": [],
+  "bounds": {
+    "x": 12,
+    "y": 12,
+    "w": 1435.8,
+    "h": 218.6
+  }
+}
