@@ -74,6 +74,21 @@ eav diagram flow.mmd --sketch --run <run> --id pipeline
 - `GraphScene` `reveal`: `all` (default) draws the graph during the first sentence; `steps` draws each node only when a step reaches it, for a graph that should grow with the story. `reveal` on a step adds nodes without focusing them.
 - `board`: `light` (default, a white board on the theme) or `dark`.
 
+## Dive into a node and come back
+
+The board does not have to hold the whole video. When one node needs more than a sentence (photos, a paused video, a list, a chart), take the viewer into it:
+
+```json
+{ "id": "map", "type": "MindMapScene", "props": { "mermaid": "...", "steps": [...] } },
+{ "id": "logo-detail", "type": "MediaScene", "detailOf": { "scene": "map", "node": "logo" }, "props": { "media": "logo-photo" } },
+{ "id": "logo-text", "type": "BulletScene", "detailOf": { "scene": "map", "node": "logo" }, "props": { "items": ["..."] } },
+{ "id": "map-back", "type": "MindMapScene", "props": { "continues": "map", "steps": [{ "focus": "colors", "sentence": 1 }, { "focus": "all", "sentence": 3 }] } }
+```
+
+- At the end of `map` the camera flies into `logo` and its color fills the screen; `logo-detail` opens out of that color.
+- `map-back` reuses the board of `map` (no `mermaid` or `layout`), opens inside `logo`, pulls back to the node and the board, and goes on. Its steps can dive again (another `detailOf` after it).
+- Detail scenes can be any scene type. Keep them right after the board or after another detail of the same node (rule `board-detail`).
+
 ## Check
 
 ```

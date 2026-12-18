@@ -83,6 +83,7 @@ eav plan --pr main..my-branch --repo . --draft   # creates the run with the diff
 eav diagram flow.mmd --run <run-folder> --id flow  # turns a Mermaid diagram into a local SVG
 eav capture script.json --run <run-folder> --add-to-spec  # starts the app, follows the clicks, records and takes screenshots
 eav ingest my-reel.mp4 --run <run-folder> --add-to-spec  # brings in video, image or audio with source, transcript and cuts
+eav ingest my-assets/ --run <run-folder> --role material --add-to-spec  # your logo, photos, prints and videos as material
 eav spec validate <run-folder>                    # schema, evidence and direction rules
 eav render <run-folder> --offline                 # composes, renders without network and runs QA
 ```
@@ -126,6 +127,19 @@ eav render <run-folder> --formats tiktok,1:1      # only these sizes
 
 The table is `kit/.eav/formats/placements.json`, with the date it was checked and its sources; platforms change these often. The `eav-social` skill guides the agent (hook in the first seconds, captions for muted feeds, length per placement).
 
+### One video, many forms
+
+A format (`kit/.eav/direction/formats.md`) is a starting point, not a mold. Each scene can take the form that explains its part best, and `"recipe": "mixed"` says the video mixes them: a mind map that dives into one node and comes back, a photo with a zoom on a detail, a video paused on a frame, a chart, text over a dimmed picture.
+
+```jsonc
+{ "id": "map", "type": "MindMapScene", "props": { "mermaid": "mindmap ...", "steps": [...] } },
+{ "id": "inside", "type": "MediaScene", "detailOf": { "scene": "map", "node": "logo" },   // the camera flies into the node
+  "props": { "media": "logo-photo", "steps": [{ "sentence": 2, "box": [40, 60, 300, 200], "label": "the mark" }] } },
+{ "id": "back", "type": "MindMapScene", "props": { "continues": "map", "steps": [...] } }  // opens in the node and zooms out
+```
+
+The person's own material comes in with `eav ingest --role material` (several files, a folder or `--list` with one file per line and what it shows). It keeps its source and sha256 but is not quoted: the plan puts it in a `MediaScene` (zoom and label on a detail, a video paused on a keyframe with `pauseAt`), as the `TitleScene` logo, as a scene `background`, or as the screen of a `UIDemoScene` without running a capture. `examples/specs/valid/mixed` shows all of it.
+
 ### Screen capture
 
 `eav capture` opens the system in a local Chromium with Playwright, follows a script of steps (open, click, type, wait, take a screenshot) and records the whole flow as MP4, with a fixed viewport. The script follows `kit/.eav/schemas/capture.schema.json`; the full example is `examples/demo-app/capture.json`. By default the browser only talks to the app itself and blocks everything else. Password fields, `[data-eav-mask]` and steps with `"secret": true` are masked in screenshots and in the recording, and the value never goes into the run files. Use test data; for a value that cannot live in the script, use `"valueEnv"`.
@@ -162,7 +176,7 @@ The technical specification of the agent is in [docs/code-to-video-agent-spec.md
 
 ## Status
 
-Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill), phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill), phase 5 (voice and captions: with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio; the same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings) and phase 6 (adapters for logs, documents and spreadsheets, websites, terminal sessions and researched topics, with the `LogTimelineScene`, `ChartScene`, `TerminalScene` and `SourcesScene` scenes, `eav source` and the `eav-research` and `eav-terminal` skills).
+Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill), phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill), phase 5 (voice and captions: with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio; the same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings) and phase 6 (adapters for logs, documents and spreadsheets, websites, terminal sessions and researched topics, with the `LogTimelineScene`, `ChartScene`, `TerminalScene` and `SourcesScene` scenes, `eav source` and the `eav-research` and `eav-terminal` skills). Since then: whiteboard scenes, sizes for social media, and videos that mix forms (`mixed`, diving into a board node and back, `MediaScene`, backgrounds, logo, the person's material).
 
 ### Wishlist
 

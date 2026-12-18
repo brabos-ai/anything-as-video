@@ -17,9 +17,11 @@ Before copying any excerpt from a reference, check the license again at the pinn
 
 Every video, image or audio the user provides as input enters the spec with `source`: where it came from (`file` or `url`), the sha256 of the received file, when and with which tool. A link is only downloaded with `eav ingest --rights-confirmed`, after the user says they may use that content, and through the `yt-dlp` they installed themselves; the URL is stored without tracking parameters. The final video quotes only short clips, with the source timestamp on screen.
 
+Media has one of two roles. A **quote** (default) is a source the video analyzes: it appears in a `MediaClipScene` with the "original clip" badge and the timestamp, and its claims are evidence. **Material** (`eav ingest --role material`, `"role": "material"` on the asset) is the user's own logo, photos, prints or short videos used to illustrate: it appears in a `MediaScene`, a `TitleScene` logo or a scene `background`, with no badge and no evidence. Both keep the same provenance (`source` with origin, sha256 and date), and a print ingested this way can replace a capture in a `UIDemoScene` without running Playwright.
+
 | id | Level | What `eav qa` measures |
 |---|---|---|
-| `media-provenance` | error | `user` or `downloaded` media without `source.sha256`; `downloaded` without a URL or without confirmed rights; `generated` media quoted in a `MediaClipScene` |
+| `media-provenance` | error | `user` or `downloaded` media without `source.sha256`; `downloaded` without a URL or without confirmed rights; `generated` media quoted in a `MediaClipScene`; the same checks for material in a `MediaScene`, logo or background |
 
 ## Evidence from adapters
 

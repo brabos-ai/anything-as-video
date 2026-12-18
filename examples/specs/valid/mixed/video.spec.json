@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Lumen Coffee in one minute",
+    "language": "en-US",
+    "recipe": "mixed",
+    "recipeReason": "Test example: a mind map gives the overview, dives into two nodes (a logo with zoomed details, a short video paused on a frame) and comes back out, with the user's own material.",
+    "sources": [{ "kind": "example", "ref": "examples/specs/valid/mixed", "note": "spec written by hand for tests; Lumen Coffee is made up and its logo, shop photo and app clip are drawn with ffmpeg (scripts/make-fixtures.mjs)" }]
+  },
+  "format": { "preset": "landscape", "fps": 30 },
+  "theme": "default",
+  "voice": null,
+  "assets": [
+    {
+      "id": "logo",
+      "path": "assets/logo.png",
+      "provenance": "user",
+      "simulated": false,
+      "width": 480,
+      "height": 240,
+      "role": "material",
+      "description": "The Lumen Coffee logo: an orange square mark and the wordmark",
+      "source": { "origin": "file", "name": "logo.png", "sha256": "9b1f0c2d1e6a4b3f8c7d5e2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "note": "provided by the user: logo.png"
+    },
+    {
+      "id": "shop",
+      "path": "assets/shop.png",
+      "provenance": "user",
+      "simulated": false,
+      "width": 960,
+      "height": 640,
+      "role": "material",
+      "description": "Front of the first Lumen Coffee shop",
+      "source": { "origin": "file", "name": "shop.png", "sha256": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "note": "provided by the user: shop.png"
+    },
+    {
+      "id": "app-clip",
+      "path": "assets/app-clip.mp4",
+      "provenance": "user",
+      "simulated": false,
+      "width": 320,
+      "height": 180,
+      "duration": 4,
+      "hasAudio": false,
+      "role": "material",
+      "description": "Short recording of the ordering app: the order card appears at 2 s",
+      "source": { "origin": "file", "name": "app-clip.mp4", "sha256": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "note": "provided by the user: app-clip.mp4"
+    }
+  ],
+  "evidence": [
+    { "id": "ev-brief", "type": "observed", "claim": "Lumen Coffee has a brand, a shop and an ordering app.", "ref": { "material": "examples/specs/valid/mixed", "label": "the brief" } },
+    { "id": "ev-brand", "type": "observed", "claim": "The logo pairs an orange square mark with a plain wordmark.", "ref": { "material": "logo", "label": "logo.png" } },
+    { "id": "ev-app", "type": "observed", "claim": "In the app, the order card appears two seconds after opening.", "ref": { "material": "app-clip", "time": "0-4", "label": "app-clip.mp4" } }
+  ],
+  "scenes": [
+    { "id": "opening", "type": "TitleScene", "duration": 3, "transitionIn": "fade", "background": { "media": "shop", "dim": 0.78 }, "props": { "kicker": "one minute", "title": "Lumen Coffee", "logo": "logo" } },
+    {
+      "id": "map",
+      "type": "MindMapScene",
+      "duration": 14,
+      "narration": "Lumen Coffee has three parts. The brand is how people know it. The shop is where they meet it. The app is how they order. Let us start with the brand.",
+      "evidenceIds": ["ev-brief"],
+      "props": {
+        "title": "Three parts",
+        "mermaid": "mindmap\n  root((Lumen Coffee))\n    brand[Brand]\n      Logo\n      Colors\n    shop[Shop]\n      Counter\n    app[App]\n      Orders",
+        "steps": [
+          { "focus": "brand", "sentence": 2 },
+          { "focus": "shop", "sentence": 3 },
+          { "focus": "app", "sentence": 4 },
+          { "focus": "brand", "sentence": 5 }
+        ]
+      }
+    },
+    {
+      "id": "brand-logo",
+      "type": "MediaScene",
+      "duration": 7,
+      "detailOf": { "scene": "map", "node": "brand" },
+      "narration": "Here is the logo. The orange square is the mark. The wordmark stays plain.",
+      "props": {
+        "title": "The logo",
+        "media": "logo",
+        "steps": [
+          { "sentence": 2, "box": { "x": 30, "y": 50, "w": 140, "h": 140 }, "scale": 1.8, "label": "The orange mark" },
+          { "sentence": 3, "box": { "x": 180, "y": 70, "w": 260, "h": 100 }, "scale": 1.6, "label": "A plain wordmark" }
+        ]
+      }
+    },
+    {
+      "id": "brand-why",
+      "type": "BulletScene",
+      "duration": 6,
+      "detailOf": { "scene": "map", "node": "brand" },
+      "background": { "media": "shop", "dim": 0.8 },
+      "narration": "The mark works small, on a cup or an app icon.",
+      "evidenceIds": ["ev-brand"],
+      "props": { "title": "Why it works", "bullets": ["Reads at any size", "One warm color"] }
+    },
+    {
+      "id": "map-back",
+      "type": "MindMapScene",
+      "duration": 6,
+      "narration": "Back on the map, the next part is the app.",
+      "evidenceIds": ["ev-brief"],
+      "props": { "continues": "map", "steps": [{ "focus": "app", "sentence": 1 }] }
+    },
+    {
+      "id": "app-pause",
+      "type": "MediaScene",
+      "duration": 8,
+      "detailOf": { "scene": "map-back", "node": "app" },
+      "narration": "Open the app and the order card shows up right away. That card is the whole ordering flow.",
+      "props": { "title": "Ordering", "media": "app-clip", "mediaStart": 0, "pauseAt": 2.6, "frame": "window" }
+    },
+    {
+      "id": "map-end",
+      "type": "MindMapScene",
+      "duration": 6,
+      "narration": "Brand, shop and app, one picture.",
+      "evidenceIds": ["ev-brief", "ev-app"],
+      "props": { "continues": "map-back", "steps": [{ "focus": "all", "sentence": 1 }] }
+    },
+    { "id": "closing", "type": "ResultScene", "duration": 4, "transitionIn": "fade", "evidenceIds": ["ev-brand", "ev-app"], "props": { "title": "Mix forms when the story needs it", "points": ["Map for the overview", "Media for the detail"] } }
+  ]
+}

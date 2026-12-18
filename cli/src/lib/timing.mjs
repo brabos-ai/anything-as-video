@@ -97,7 +97,9 @@ export function changeTimes(scene) {
       break;
     case 'MindMapScene':
     case 'GraphScene':
+    case 'MediaScene':
       t.push(...stepTimes(scene));
+      if (scene.type === 'MediaScene' && p.pauseAt !== undefined) t.push(p.pauseAt);
       break;
     case 'BeforeAfterScene':
       t.push(afterTime(scene));

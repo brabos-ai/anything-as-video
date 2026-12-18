@@ -214,7 +214,8 @@ function waveform(audio, out) {
  * Ingests a local file or a URL into the run.
  * Returns the summary (also written to ingest/<name>/media.json) with suggested assets, evidence and scenes.
  */
-export function ingestMedia({ input, runDir, kit, name, language = 'en-US', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, opts = {}, log = () => {} }) {
+export function ingestMedia({ input, runDir, kit, name, language = 'en-US', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, role = 'quote', description = null, opts = {}, log = () => {} }) {
+  if (!ROLES.includes(role)) throw new EavError(`role "${role}": use ${ROLES.join(' or ')}.`);
   const started = Date.now();
   let origin = 'file';
   let url = null;
@@ -328,6 +329,8 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
     keyframes: frames,
     contactSheet: sheet,
     waveform: wave,
+    role,
+    ...(description ? { description: String(description).slice(0, 300) } : {}),
     passages: parts,
     warnings,
     seconds: r1((Date.now() - started) / 1000),
@@ -357,12 +360,15 @@ export function suggest(m, { language = 'en-US' } = {}) {
     ...(m.kind !== 'image' ? { hasAudio: a.hasAudio } : {}),
     source: m.source,
     note: `${m.source.origin === 'url' ? 'downloaded' : 'provided by the user'}: ${m.source.name}`,
+    ...(m.role === 'material' ? { role: 'material' } : {}),
+    ...(m.description ? { description: m.description } : {}),
   };
   const assets = [asset];
   if (m.waveform) assets.push({ id: m.waveform.id, path: m.waveform.path, provenance: 'generated', simulated: false, note: `waveform of ${a.id} (eav ingest)` });
   const evidence = [];
   const scenes = [];
   const label = m.source.name.replace(/\.[^.]+$/, '');
+  if (m.role === 'material') return { assets, evidence, scenes: materialScenes(m) };
   if (m.kind === 'image') {
     evidence.push({ id: `ev-${a.id}`, type: 'observed', claim: pt ? `Imagem ${m.source.name} enviada pelo usuário` : `Image ${m.source.name} provided by the user`, ref: { material: a.id, label } });
     scenes.push({ id: `clip-${m.name}`, type: 'MediaClipScene', duration: 5, evidenceIds: [`ev-${a.id}`], props: { media: a.id, frame: 'auto' } });
@@ -395,12 +401,72 @@ export function suggest(m, { language = 'en-US' } = {}) {
   return { assets, evidence, scenes };
 }
 
+/**
+ * Material (the user's photos, logo, prints, short videos) explains instead of being quoted:
+ * a MediaScene for a picture, and for a video one MediaScene per keyframe that plays the shot and
+ * stops on that frame (pauseAt), so the narration can explain what is on screen.
+ */
+function materialScenes(m) {
+  const a = m.asset;
+  if (m.kind === 'image') return [{ id: `show-${m.name}`, type: 'MediaScene', duration: 5, narration: null, props: { media: a.id, fit: 'contain' } }];
+  if (m.kind === 'audio') return [];
+  return (m.keyframes ?? []).slice(0, 6).map((f, k) => {
+    const pauseAt = r2(Math.max(0.4, f.at - f.start));
+    return {
+      id: `show-${m.name}-${k + 1}`,
+      type: 'MediaScene',
+      duration: r2(Math.min(30, pauseAt + 4)),
+      narration: null,
+      props: { media: a.id, mediaStart: r2(f.start), pauseAt, fit: 'contain' },
+    };
+  });
+}
+
+export const ROLES = ['quote', 'material'];
+
+/** Files a folder holds that eav ingest reads (video, image, audio), sorted by name. */
+export function folderInputs(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isFile() && inputKind(d.name))
+    .map((d) => path.join(dir, d.name))
+    .sort((x, y) => x.localeCompare(y));
+}
+
+/**
+ * Reads a list of files to ingest: JSON ([{ file, name?, role?, description? }] or { items: [...] })
+ * or text, one path per line, with an optional description after "#". Paths are relative to the list.
+ */
+export function readInputList(file) {
+  const dir = path.dirname(path.resolve(file));
+  const raw = fs.readFileSync(file, 'utf8');
+  const abs = (f) => (isUrl(f) || path.isAbsolute(f) ? f : path.join(dir, f));
+  let items;
+  if (/^\s*[[{]/.test(raw)) {
+    const json = JSON.parse(raw);
+    const list = Array.isArray(json) ? json : json.items;
+    if (!Array.isArray(list)) throw new EavError(`${file}: expected a list of { file, role, description }.`);
+    items = list.map((x, i) => {
+      const f = typeof x === 'string' ? x : x.file ?? x.path;
+      if (!f) throw new EavError(`${file}: item ${i + 1} has no file.`);
+      return { input: abs(f), name: x.name, role: x.role, description: x.description ?? x.note };
+    });
+  } else {
+    items = raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => {
+      const k = l.indexOf(' #');
+      const f = (k >= 0 ? l.slice(0, k) : l).trim();
+      return { input: abs(f), description: k >= 0 ? l.slice(k + 2).trim() || undefined : undefined };
+    });
+  }
+  for (const it of items) if (it.role !== undefined && !ROLES.includes(it.role)) throw new EavError(`${file}: role "${it.role}" for ${it.input}: use ${ROLES.join(' or ')}.`);
+  return items;
+}
+
 export function addMaterial(runDir, m) {
   const file = path.join(runDir, 'materials.json');
   const list = readJson(file) ?? [];
   const id = `ingest-${m.name}`;
   const next = list.filter((x) => x.id !== id);
-  next.push({ id, kind: 'media', path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcript with ${m.transcript.segments} segment(s)` : ''}` });
+  next.push({ id, kind: 'media', ...(m.role === 'material' ? { role: 'material' } : {}), path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcript with ${m.transcript.segments} segment(s)` : ''}${m.description ? `: ${m.description}` : ''}` });
   writeJson(file, next);
 }
 
