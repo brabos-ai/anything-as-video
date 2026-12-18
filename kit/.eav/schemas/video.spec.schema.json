@@ -1502,7 +1502,8 @@
                 "scale": {
                   "type": "number",
                   "minimum": 1.1,
-                  "maximum": 4
+                  "maximum": 4,
+                  "description": "zoom for the box; lowered when it is too big for the whole box to stay in view"
                 },
                 "label": {
                   "type": "string",

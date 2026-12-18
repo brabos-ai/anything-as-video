@@ -20,13 +20,17 @@ export function mediaRect(viewW, viewH, mw, mh, fit = 'contain') {
   return { x: (viewW - w) / 2, y: (viewH - h) / 2, w, h, k };
 }
 
-/** Zoom (transform origin 0 0) that centers a box of the media in the view without showing past its edges. */
+/**
+ * Zoom (transform origin 0 0) that centers a box of the media in the view without showing past its edges.
+ * A scale too big for the box is lowered so the whole box stays in view (never below 1).
+ */
 export function boxZoom(box, rect, viewW, viewH, scale) {
   const bx = rect.x + box.x * rect.k;
   const by = rect.y + box.y * rect.k;
   const bw = Math.max(1, box.w * rect.k);
   const bh = Math.max(1, box.h * rect.k);
-  const s = scale ?? Math.max(1.2, Math.min(2.6, 0.62 / Math.max(bw / viewW, bh / viewH)));
+  const fill = Math.max(bw / viewW, bh / viewH);
+  const s = Math.max(1, Math.min(scale ?? Math.max(1.2, Math.min(2.6, 0.62 / fill)), 0.92 / fill));
   // keep the zoomed media covering the view where it covered it before
   const minX = Math.min(0, viewW - (rect.x + rect.w) * s);
   const maxX = Math.max(0, -rect.x * s);

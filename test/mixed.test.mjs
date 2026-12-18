@@ -78,10 +78,14 @@ test('a media scene fits the picture and zooms a box into the view', () => {
   assert.ok(Math.abs(tall.h - 450) < 0.01 && tall.x > 0, 'a portrait picture is centred, full height');
   const cover = mediaRect(800, 450, 300, 600, 'cover');
   assert.ok(Math.abs(cover.w - 800) < 0.01 && cover.y < 0, 'cover crops top and bottom');
-  const z = boxZoom({ x: 0, y: 0, w: 400, h: 225 }, r, 800, 450, 2);
+  const z = boxZoom({ x: 0, y: 0, w: 200, h: 112 }, r, 800, 450, 2);
   assert.equal(z.s, 2);
   // the zoomed box stays inside the view
   assert.ok(z.tx <= 0 && z.ty <= 0 && z.tx >= -800 && z.ty >= -450);
+  // a scale too big for a wide box is lowered, so the whole line stays in view
+  const wide = boxZoom({ x: 80, y: 200, w: 1400, h: 90 }, r, 800, 450, 1.6);
+  assert.ok(wide.s < 1.6 && wide.s >= 1, `scale ${wide.s}`);
+  assert.ok(700 * wide.s <= 800, 'the zoomed box fits the view width');
 });
 
 test('the mixed example validates and passes the direction lint', () => {
