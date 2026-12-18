@@ -9,20 +9,26 @@ The input can be almost any content: a Pull Request, a feature, a log analysis, 
 Three short videos, all made with eav itself (narrated in English, with captions).
 
 <!-- DEMO VIDEOS: the video files are not kept in this repository. For each one, drag the MP4 into a GitHub issue or
-     PR comment box, copy the https://github.com/user-attachments/assets/... address it gives you, and paste it alone
-     on the line of its placeholder (replacing the comment). GitHub then shows an inline player. -->
+     PR comment box, copy the https://github.com/user-attachments/assets/... address it gives you, and put it alone
+     on the line under its placeholder, in place of the old one. GitHub then shows an inline player. -->
 
 **A 2 minute tour of the project:** what eav is and the inputs it takes.
 
 <!-- VIDEO tour: rebuild it with `npm run demo:readme`. -->
 
+https://github.com/user-attachments/assets/02fcf6a2-6ee1-4b64-9d2e-fcf271f216c9
+
 **How it works, on a whiteboard:** the parts of eav and one run end to end, with the camera zooming into each step.
 
 <!-- VIDEO how-it-works: the whiteboard explainer (MindMapScene and GraphScene). -->
 
+https://github.com/user-attachments/assets/dac61bad-368e-49eb-8c9d-26ab42302fff
+
 **How and when to use it:** the scenarios where a video helps, the path from install to video, and which command fits each input.
 
 <!-- VIDEO how-to-use: the didactic guide (whiteboard scenes and a real terminal check). -->
+
+https://github.com/user-attachments/assets/b3d06f3c-e93b-4b7c-bb54-196ef82b61b6
 
 ## How it works
 
