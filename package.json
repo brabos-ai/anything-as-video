@@ -23,6 +23,7 @@
     "demo:ui": "node scripts/make-ui-demo.mjs demo-out/ui-demo",
     "demo:media": "node scripts/make-media-demo.mjs demo-out/media-demo",
     "demo:adapters": "node scripts/make-adapters-demo.mjs demo-out/adapters-demo",
+    "demo:readme": "node scripts/make-readme-demo.mjs demo-out/readme-demo",
     "test:fast": "EAV_SKIP_E2E=1 node --test --test-concurrency=1 \"test/*.test.mjs\""
   },
   "dependencies": {
