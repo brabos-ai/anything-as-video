@@ -12,11 +12,12 @@ import { collectTopic, topicDraft } from '../adapters/topic.mjs';
 import { collectSite, siteDraft } from '../adapters/site.mjs';
 import { requireEngine } from '../lib/engine.mjs';
 import { schemaValidator } from '../lib/spec.mjs';
+import { parseEntry, specFormats } from '../lib/format.mjs';
 
 export const summary = 'Creates the run folder with the materials (any input); adapters read PRs, logs, documents, sites, terminal sessions and topics; --draft writes a draft spec';
 export const usage = `eav plan [files | folders | URLs | "text"...] [--pr base..head --repo <folder>] [--log <file>] [--doc <file>]
          [--site <url>] [--terminal "command" ... --cwd <folder> --timeout <s>] [--tape <file.tape>] [--topic "question"]
-         [--title "..."] [--lang en-US|pt-BR] [--draft] [--out <folder>] [--json]`;
+         [--title "..."] [--lang en-US|pt-BR] [--draft] [--format 9:16|instagram-reels|1080x1620] [--variants a,b] [--out <folder>] [--json]`;
 export const details = `This is part of the planning session (with network). The agent reads materials.json and analysis.json,
 completes the analysis with evidence, picks the format in direction/formats.md and writes video.spec.json.
 The render later reads only the run folder.
@@ -28,7 +29,10 @@ Adapters (each one only improves an input that the generic path already accepts)
   --site <url>         opens the page in the local Chromium (read only): text, headings and up to 3 screenshots
   --terminal "cmd"     runs the command (repeat the flag for several, in order) in --cwd and records its real output
   --tape <file.tape>   records a VHS tape with the VHS you installed (eav never runs "vhs publish")
-  --topic "question"   a theme or theory to research; record each source with eav source add`;
+  --topic "question"   a theme or theory to research; record each source with eav source add
+
+Size (with --draft): --format sets the draft's size (an aspect like 9:16, a placement like instagram-reels, or WxH);
+--variants adds more sizes rendered from the same spec. eav formats lists them all.`;
 export const options = {
   pr: { type: 'string' },
   repo: { type: 'string' },
@@ -44,6 +48,8 @@ export const options = {
   timeout: { type: 'string' },
   tape: { type: 'string' },
   topic: { type: 'string' },
+  format: { type: 'string' },
+  variants: { type: 'string' },
   project: { type: 'boolean' },
   global: { type: 'boolean' },
 };
@@ -151,6 +157,18 @@ export async function run(v, inputs) {
     else if (extra.doc) draft = docDraft({ title, language, collected: extra.doc });
     else if (extra.topic) draft = topicDraft({ title, language, collected: extra.topic });
     else draft = genericDraft({ title, language, materials, runDir });
+    if (v.format || v.variants) {
+      // the size the person asked for; the adapters draft 16:9
+      const fps = draft.format?.fps ?? 30;
+      const main = v.format ? parseEntry(v.format) : { preset: '16:9' };
+      const variants = v.variants ? v.variants.split(',').map((x) => x.trim()).filter(Boolean) : [];
+      draft.format = { ...main, fps, ...(variants.length ? { variants } : {}) };
+      try {
+        specFormats(draft, kit);
+      } catch (err) {
+        throw new EavError(err.message, { hint: err.hint ?? 'eav formats lists the sizes.' });
+      }
+    }
     writeJson(path.join(runDir, 'video.spec.json'), draft);
   }
   writeText(

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, readJson, run, writeJson } from './util.mjs';
-import { PRESETS, totalDuration } from './spec.mjs';
+import { totalDuration } from './spec.mjs';
+import { resolveFormat } from './format.mjs';
 import { findSecrets } from './secrets.mjs';
 import { defaultVoice, voiceInfo } from './voice.mjs';
 import { SKETCH_SCENES, sketchFrameTimes } from './sketch.mjs';
@@ -32,36 +33,45 @@ function frameStats(png) {
   return { ymin: get('YMIN'), ymax: get('YMAX'), yavg: get('YAVG') };
 }
 
-/** Extracts one frame from each scene (one per step for whiteboard scenes) and builds the contact sheet. */
-export function framesAndSheet(video, spec, runDir, kit = null) {
-  const dir = path.join(runDir, 'qa', 'frames');
+/**
+ * Extracts one frame from each scene (one per step for whiteboard scenes) and builds the contact sheet.
+ * `workDir` is where this format's qa/ folder goes (the run folder, or formats/<name>/ for another size).
+ */
+export function framesAndSheet(video, spec, runDir, kit = null, { workDir = runDir, format = null } = {}) {
+  const dir = path.join(workDir, 'qa', 'frames');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const frames = [];
+  // Thumbnails 480 px on the long side keep a 9:16 sheet as readable as a 16:9 one.
+  const tall = format ? format.height > format.width : false;
+  const thumb = tall ? 'scale=-2:480' : 'scale=480:-2';
   let t = 0;
   spec.scenes.forEach((s) => {
     // Near the end of the scene, once everything is on screen; a whiteboard scene once the camera settles on each step
-    const marks = (SKETCH_SCENES.has(s.type) && sketchFrameTimes(s, spec, { kit, runDir })) || [Math.max(0.5, s.duration * 0.8)];
+    const marks = (SKETCH_SCENES.has(s.type) && sketchFrameTimes(s, spec, { kit, runDir, format })) || [Math.max(0.5, s.duration * 0.8)];
     for (const m of marks) {
       const at = t + m;
       const file = path.join(dir, `frame-${String(frames.length + 1).padStart(2, '0')}.png`);
-      const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', file]);
+      const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', thumb, file]);
       const st = r.status === 0 && exists(file) ? frameStats(file) : null;
-      frames.push({ scene: s.id, at: Math.round(at * 100) / 100, file: path.relative(runDir, file), ...(st ?? {}), blank: !st || st.ymax - st.ymin < 12 });
+      frames.push({ scene: s.id, at: Math.round(at * 100) / 100, file: path.relative(workDir, file), ...(st ?? {}), blank: !st || st.ymax - st.ymin < 12 });
     }
     t += s.duration;
   });
   const n = frames.length;
-  const cols = Math.min(4, n);
+  const cols = Math.min(tall ? 6 : 4, n);
   const rows = Math.ceil(n / cols);
-  const sheet = path.join(runDir, 'qa', 'contact-sheet.png');
+  const sheet = path.join(workDir, 'qa', 'contact-sheet.png');
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-start_number', '1', '-i', path.join(dir, 'frame-%02d.png'), '-vf', `tile=${cols}x${rows}:padding=8:margin=8:color=0x05070f`, '-frames:v', '1', sheet]);
-  return { frames, sheet: r.status === 0 && exists(sheet) ? path.relative(runDir, sheet) : null, sheetError: r.status === 0 ? null : r.stderr.trim() };
+  return { frames, sheet: r.status === 0 && exists(sheet) ? path.relative(workDir, sheet) : null, sheetError: r.status === 0 ? null : r.stderr.trim() };
 }
 
 /** Looks for secrets in everything that ends up on screen, in captions or in logs. */
-export function scanSecrets(runDir) {
+export function scanSecrets(runDir, workDir = runDir) {
   const files = ['video.spec.json', 'composition/index.html', 'captions.srt', 'logs/render.log', 'analysis.json', 'plan.md'];
+  // another size of the same video has its own composition, captions and render log
+  const sub = path.relative(runDir, workDir);
+  if (sub) for (const f of ['composition/index.html', 'captions.srt', 'logs/render.log']) files.push(path.join(sub, f));
   // screen captures: the summary and the app log of each script
   const capDir = path.join(runDir, 'capture');
   if (exists(capDir)) {
@@ -100,10 +110,11 @@ function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
  * Full video QA: file, decoding, frames and secrets.
  * The direction lint is included too (result already computed by the caller).
  */
-export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null, textFit = null }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null, textFit = null, format = null, outDir = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
-  const expected = PRESETS[spec.format.preset];
+  const expected = format ?? resolveFormat(spec.format, kit);
+  const workDir = outDir ?? runDir;
   const want = totalDuration(spec);
   let info = null;
   if (!exists(video)) add('file-exists', false, `does not exist: ${video}`);
@@ -119,6 +130,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
       add('pixel-format', v?.pix_fmt === 'yuv420p', `${v?.pix_fmt} (expected yuv420p)`);
       add('dimensions', v?.width === expected.width && v?.height === expected.height, `${v?.width}x${v?.height} (expected ${expected.width}x${expected.height})`);
       add('duration', Math.abs(dur - want) <= 0.5, `${dur.toFixed(2)}s (spec ${want}s)`);
+      if (expected.maxSeconds) add('placement-length', dur <= expected.maxSeconds + 0.5, dur <= expected.maxSeconds + 0.5 ? `${dur.toFixed(1)}s fits ${expected.label} (up to ${expected.maxSeconds}s)` : `${dur.toFixed(1)}s is longer than ${expected.label} takes (${expected.maxSeconds}s): the platform cuts it or posts it somewhere else`, 'warning');
       if ((spec.voice && voice) || clips.length) {
         add('audio', a?.codec_name === 'aac', a ? `audio ${a.codec_name}, ${Number(a.duration ?? dur).toFixed(2)}s${clips.length ? `, ${clips.length} clip(s) with original sound` : ''}` : voice ? 'the spec asks for a voice and the video came out without audio' : 'the spec has a clip with original sound and the video came out without audio');
         if (a) {
@@ -136,7 +148,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
   }
   let frames = null;
   if (info && !info.error) {
-    frames = framesAndSheet(video, spec, runDir, kit);
+    frames = framesAndSheet(video, spec, runDir, kit, { workDir, format: expected });
     const blank = frames.frames.filter((f) => f.blank);
     add('frames-not-blank', blank.length === 0, blank.length ? `blank frame in scenes: ${[...new Set(blank.map((f) => f.scene))].join(', ')}` : `${frames.frames.length} frames checked`);
     add('contact-sheet', Boolean(frames.sheet), frames.sheet ?? frames.sheetError, 'warning');
@@ -147,13 +159,14 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     const level = textFit.skipped ? 'warning' : errors.length ? 'error' : textFit.issues.length ? 'warning' : 'error';
     add('text-fit', !textFit.skipped && textFit.issues.length === 0, describeTextFit(textFit), level);
   }
-  const secrets = scanSecrets(runDir);
+  const secrets = scanSecrets(runDir, workDir);
   add('secrets', secrets.length === 0, secrets.length ? `possible secret in: ${[...new Set(secrets.map((s) => `${s.file} (${s.pattern})`))].join(', ')}` : 'no secret pattern');
   if (direction) add('direction', direction.ok, direction.ok ? `${direction.warnings.length} direction warnings` : `${direction.errors.length} direction errors`);
   const ok = checks.every((c) => c.ok || c.level !== 'error');
   const report = {
     status: ok ? 'passed' : 'failed',
-    video: exists(video) ? path.relative(runDir, video) : null,
+    video: exists(video) ? path.relative(workDir, video) : null,
+    format: { name: expected.name, label: expected.label, width: expected.width, height: expected.height, aspect: expected.aspect, placement: expected.placement, safeArea: expected.safe },
     checks,
     direction: direction ?? null,
     frames: frames?.frames ?? [],
@@ -163,6 +176,6 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     probe: info && !info.error ? { duration: Number(info.format.duration), size: Number(info.format.size), streams: info.streams.map((s) => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height, pix_fmt: s.pix_fmt, fps: s.avg_frame_rate })) } : null,
     at: new Date().toISOString(),
   };
-  writeJson(path.join(runDir, 'qa', 'qa-report.json'), report);
+  writeJson(path.join(workDir, 'qa', 'qa-report.json'), report);
   return report;
 }

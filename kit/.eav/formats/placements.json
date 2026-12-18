@@ -1,0 +1,116 @@
+{
+  "$comment": "Where a video is shown decides its size, not the network: Instagram alone has Reels, Stories and three feed shapes. Each placement maps a name to a frame size, the length the platform accepts, and the area its own interface covers (safeArea, in pixels of that frame: text there is hidden under buttons, the profile name or the caption). warnZones are softer: parts that a preview crops (the profile grid). Platforms change these often: check the sources and update 'checked' when you do.",
+  "checked": "2026-12-18",
+  "sources": {
+    "linkedin-specs": { "title": "LinkedIn video ads specifications (business.linkedin.com)", "url": "https://business.linkedin.com/advertise/ads/sponsored-content/video-ads/specs", "accessed": "2026-12-18", "says": "16:9 up to 1920x1080, 1:1 up to 1920x1920, 4:5 up to 1080x1350, 9:16 up to 1080x1920; 3 s to 30 min" },
+    "youtube-shorts": { "title": "Understand three-minute YouTube Shorts (YouTube Help)", "url": "https://support.google.com/youtube/answer/15424877", "accessed": "2026-12-18", "says": "Shorts up to 3 minutes, square or vertical" },
+    "buffer-instagram": { "title": "Instagram Image Size Guide 2026 (Buffer, March 2026)", "url": "https://buffer.com/resources/instagram-image-size/", "accessed": "2026-12-18", "says": "feed 4:5 1080x1350 recommended, 3:4 1080x1440 and 1:1 also; the profile grid previews in 3:4; Reels and Stories 9:16 1080x1920; leave about 250 px free at the top and bottom of a Story" },
+    "kapwing-2026": { "title": "Social Media Video Aspect Ratios and Sizes, The 2026 Guide (Kapwing, January 2026)", "url": "https://www.kapwing.com/resources/social-media-video-aspect-ratios-and-sizes-the-2025-guide/", "accessed": "2026-12-18", "says": "Reels 180 s; Stories 60 s per card; Shorts 3 min; X 140 s; Pinterest video pins 2:3" },
+    "meta-safe-zone": { "title": "Meta Ads Safe Zones, 2026 unified creative updates (Billo, November 2026)", "url": "https://billo.app/blog/meta-ads-safe-zones", "accessed": "2026-12-18", "says": "9:16 Reels: keep text out of the top 14%, the bottom 20 to 35% and 6% on each side; Stories only: 14% top and bottom" },
+    "strike-safe-zones": { "title": "Safe zone templates for TikTok, YouTube Shorts and Reels (Strike Social, updated November 2026)", "url": "https://strikesocial.com/blog/maximize-ad-visibility-and-cut-through-the-noise-with-safe-zone-guides", "accessed": "2026-12-18", "says": "1080x1920: Shorts top 288, bottom 672, left 48, right 192; Reels top 269, bottom 672, sides 65" },
+    "tiktok-template": { "title": "TikTok ad sizes and specs for 2026, measured on TikTok's In-Feed template (ManyPixels, November 2026)", "url": "https://www.manypixels.co/blog/social-media-design/tiktok-ad-specs", "accessed": "2026-12-18", "says": "1080x1920: top 240, bottom 660, sides 120, and a 180 px column on the lower right for the buttons" }
+  },
+  "aspects": {
+    "16:9": { "width": 1920, "height": 1080, "label": "landscape", "aliases": ["landscape"] },
+    "9:16": { "width": 1080, "height": 1920, "label": "vertical, full screen", "aliases": ["vertical"] },
+    "4:5": { "width": 1080, "height": 1350, "label": "portrait feed", "aliases": ["portrait"] },
+    "1:1": { "width": 1080, "height": 1080, "label": "square", "aliases": ["square"] },
+    "3:4": { "width": 1080, "height": 1440, "label": "tall feed (Instagram grid)", "aliases": [] }
+  },
+  "placements": {
+    "instagram-reels": {
+      "label": "Instagram Reels", "aspect": "9:16", "width": 1080, "height": 1920, "maxSeconds": 180, "suggestedSeconds": [15, 90],
+      "safeArea": { "top": 269, "right": 65, "bottom": 672, "left": 65 },
+      "notes": "The bottom holds the profile name, the caption and the audio line; the right side the like and share buttons. The profile grid shows the middle 3:4, which the safe area already keeps.",
+      "sources": ["buffer-instagram", "kapwing-2026", "meta-safe-zone", "strike-safe-zones"]
+    },
+    "instagram-stories": {
+      "label": "Instagram Stories", "aspect": "9:16", "width": 1080, "height": 1920, "maxSeconds": 60, "suggestedSeconds": [5, 15],
+      "safeArea": { "top": 269, "right": 65, "bottom": 269, "left": 65 },
+      "notes": "Each Story card plays up to 60 s; a longer video is split into cards. The top holds the progress bars and the profile, the bottom the reply box.",
+      "sources": ["buffer-instagram", "kapwing-2026", "meta-safe-zone"]
+    },
+    "instagram-feed": {
+      "label": "Instagram feed (portrait 4:5)", "aspect": "4:5", "width": 1080, "height": 1350, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "warnZones": [
+        { "id": "grid-crop-left", "x": 0, "y": 0, "w": 34, "h": 1350, "why": "the profile grid shows the middle 3:4" },
+        { "id": "grid-crop-right", "x": 1046, "y": 0, "w": 34, "h": 1350, "why": "the profile grid shows the middle 3:4" }
+      ],
+      "notes": "Takes the most room in the feed. No interface over the video.",
+      "sources": ["buffer-instagram"]
+    },
+    "instagram-feed-3x4": {
+      "label": "Instagram feed (tall 3:4)", "aspect": "3:4", "width": 1080, "height": 1440, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "notes": "Same shape as the profile grid, so nothing is cropped there.",
+      "sources": ["buffer-instagram"]
+    },
+    "instagram-feed-square": {
+      "label": "Instagram feed (square 1:1)", "aspect": "1:1", "width": 1080, "height": 1080, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "warnZones": [
+        { "id": "grid-crop-left", "x": 0, "y": 0, "w": 135, "h": 1080, "why": "the profile grid shows the middle 3:4" },
+        { "id": "grid-crop-right", "x": 945, "y": 0, "w": 135, "h": 1080, "why": "the profile grid shows the middle 3:4" }
+      ],
+      "sources": ["buffer-instagram"]
+    },
+    "facebook-reels": {
+      "label": "Facebook Reels", "aspect": "9:16", "width": 1080, "height": 1920, "maxSeconds": 180, "suggestedSeconds": [15, 90],
+      "safeArea": { "top": 269, "right": 65, "bottom": 672, "left": 65 },
+      "sources": ["meta-safe-zone", "strike-safe-zones"]
+    },
+    "facebook-feed": {
+      "label": "Facebook feed (portrait 4:5)", "aspect": "4:5", "width": 1080, "height": 1350, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["meta-safe-zone"]
+    },
+    "tiktok": {
+      "label": "TikTok", "aspect": "9:16", "width": 1080, "height": 1920, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 240, "right": 180, "bottom": 660, "left": 120 },
+      "notes": "The buttons sit in a 180 px column on the lower right; the safe area keeps that whole column free. A long caption or an ad's call to action can cover more of the bottom.",
+      "sources": ["tiktok-template", "strike-safe-zones"]
+    },
+    "youtube-shorts": {
+      "label": "YouTube Shorts", "aspect": "9:16", "width": 1080, "height": 1920, "maxSeconds": 180, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 288, "right": 192, "bottom": 672, "left": 48 },
+      "sources": ["youtube-shorts", "strike-safe-zones"]
+    },
+    "youtube": {
+      "label": "YouTube (long form)", "aspect": "16:9", "width": 1920, "height": 1080,
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["kapwing-2026"]
+    },
+    "linkedin-feed": {
+      "label": "LinkedIn feed (portrait 4:5)", "aspect": "4:5", "width": 1080, "height": 1350, "maxSeconds": 1800, "suggestedSeconds": [30, 90],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "notes": "The largest size LinkedIn takes in the feed for 4:5.",
+      "sources": ["linkedin-specs"]
+    },
+    "linkedin-feed-square": {
+      "label": "LinkedIn feed (square 1:1)", "aspect": "1:1", "width": 1080, "height": 1080, "maxSeconds": 1800, "suggestedSeconds": [30, 90],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["linkedin-specs"]
+    },
+    "linkedin-landscape": {
+      "label": "LinkedIn (landscape 16:9)", "aspect": "16:9", "width": 1920, "height": 1080, "maxSeconds": 1800, "suggestedSeconds": [30, 120],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["linkedin-specs"]
+    },
+    "linkedin-vertical": {
+      "label": "LinkedIn (vertical 9:16)", "aspect": "9:16", "width": 1080, "height": 1920, "maxSeconds": 1800, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["linkedin-specs"]
+    },
+    "x-feed": {
+      "label": "X (landscape 16:9)", "aspect": "16:9", "width": 1920, "height": 1080, "maxSeconds": 140, "suggestedSeconds": [15, 60],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["kapwing-2026"]
+    },
+    "pinterest-video": {
+      "label": "Pinterest video pin (2:3)", "aspect": "2:3", "width": 1080, "height": 1620, "suggestedSeconds": [6, 30],
+      "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+      "sources": ["kapwing-2026"]
+    }
+  }
+}

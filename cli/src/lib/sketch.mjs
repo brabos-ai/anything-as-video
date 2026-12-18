@@ -11,7 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { EavError, exists, readJson, slugify } from './util.mjs';
-import { PRESETS } from './spec.mjs';
+import { frameLayout } from './format.mjs';
+
+export { frameLayout };
 import { captionCues, narrationSentences } from './timing.mjs';
 
 export const SKETCH_SCENES = new Set(['MindMapScene', 'GraphScene']);
@@ -334,16 +336,6 @@ export function sceneLayout(scene, { kit, assetFile }) {
 // ---------------------------------------------------------------------------------------------
 // Frame, board and camera
 
-/** Same frame layout compose uses (pixels of the video). */
-export function frameLayout(preset) {
-  const { width: W, height: H } = PRESETS[preset];
-  const unit = Math.min(W, H) / 1080;
-  const vertical = preset === 'vertical';
-  const layout = { padX: (vertical ? 72 : 110) * unit, padTop: (vertical ? 170 : 110) * unit, captionBand: (vertical ? 400 : 190) * unit };
-  const area = { x: layout.padX, y: layout.padTop, w: W - 2 * layout.padX, h: H - layout.padTop - layout.captionBand };
-  return { W, H, unit, vertical, layout, area };
-}
-
 /** Where the board sits in the frame (below the title, if any). */
 export function boardRect(frame, hasTitle) {
   const { area, unit } = frame;
@@ -501,7 +493,7 @@ export function sketchFrameTimes(scene, spec, opts) {
   } catch {
     return null;
   }
-  const frame = frameLayout(spec.format.preset);
+  const frame = frameLayout(opts.format ?? spec.format, opts.kit);
   const b = boardRect(frame, Boolean(scene.props.title));
   const plan = planSketch(scene, layout, b, frame.unit);
   const marks = plan.states.map((s, i) => {

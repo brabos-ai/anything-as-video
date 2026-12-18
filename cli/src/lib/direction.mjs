@@ -2,6 +2,7 @@ import path from 'node:path';
 import { countWords, readJson } from './util.mjs';
 import { changeTimes, narrationSentences } from './timing.mjs';
 import { SKETCH_SCENES, boardRect, frameLayout, layoutFor, planSketch, stepTimes } from './sketch.mjs';
+import { specFormats } from './format.mjs';
 import { checkContrast } from './theme.mjs';
 import { totalDuration } from './spec.mjs';
 import { mediaKind } from './media.mjs';
@@ -46,7 +47,7 @@ const OWN_LIMIT = new Set(['LogTimelineScene']);
  * Applies the measurable rules from the direction guides.
  * Each issue carries the rule, the guide and the scene so the agent can fix it.
  */
-export function lintDirection(spec, { kit, theme, runDir = null }) {
+export function lintDirection(spec, { kit, theme, runDir = null, formats = null }) {
   const R = loadRules(kit);
   const rules = R.rules;
   const issues = [];
@@ -55,7 +56,14 @@ export function lintDirection(spec, { kit, theme, runDir = null }) {
     if (!r || r.level === 'off') return;
     issues.push({ rule: id, guide: `direction/${r.guide}`, level: level ?? r.level, scene: scene?.id ?? null, message });
   };
-  const vertical = spec.format.preset === 'vertical';
+  // every size the spec renders to (main + variants): a rule that depends on the frame checks each one
+  let frames = [];
+  try {
+    frames = (formats ?? specFormats(spec, kit)).map((f) => frameLayout(f, kit));
+  } catch {
+    frames = [];
+  }
+  const vertical = frames.some((f) => f.vertical);
   const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
   const last = spec.scenes.length - 1;
@@ -106,14 +114,14 @@ export function lintDirection(spec, { kit, theme, runDir = null }) {
     if (s.type === 'DataFlowScene') {
       for (const n of p.nodes) if (countWords(n.label) > 4) add('words-per-line', s, `node "${n.label}" has more than 4 words`);
     }
-    if (SKETCH_SCENES.has(s.type)) lintSketch(s, spec, { kit, runDir, rules, add });
+    if (SKETCH_SCENES.has(s.type)) lintSketch(s, spec, { kit, runDir, rules, add, frames });
     // Code
     if (s.type === 'CodeDiffScene') {
       const max = rules['code-lines-visible'].max;
       if (p.lines.length > max) add('code-lines-visible', s, `${p.lines.length} lines of code (max ${max})`);
       const ll = vertical ? rules['code-line-length'].maxVertical : rules['code-line-length'].max;
       const longest = Math.max(...p.lines.map((l) => l.text.length));
-      if (longest > ll) add('code-line-length', s, `code line has ${longest} characters (max ${ll}${vertical ? ' in vertical' : ''})`);
+      if (longest > ll) add('code-line-length', s, `code line has ${longest} characters (max ${ll}${vertical ? ' in a narrow frame' : ''})`);
       const reveal = p.reveal ?? 'none';
       if (!R.effects.codeReveal.includes(reveal)) add('effect-vocabulary', s, `reveal "${reveal}" is not in the vocabulary (${R.effects.codeReveal.join(', ')})`);
       for (const st of p.steps ?? []) {
@@ -139,7 +147,7 @@ export function lintDirection(spec, { kit, theme, runDir = null }) {
       if (shown > max) add('code-lines-visible', s, `${shown} terminal lines (max ${max})`);
       const ll = vertical ? rules['code-line-length'].maxVertical : rules['code-line-length'].max;
       const longest = Math.max(...p.lines.map((l) => l.text.length + (l.kind === 'cmd' ? 2 : 0)));
-      if (longest > ll) add('code-line-length', s, `terminal line has ${longest} characters (max ${ll}${vertical ? ' in vertical' : ''}); cut the output or use a skip line`);
+      if (longest > ll) add('code-line-length', s, `terminal line has ${longest} characters (max ${ll}${vertical ? ' in a narrow frame' : ''}); cut the output or use a skip line`);
       for (const l of p.lines) if (l.at !== undefined && l.at >= s.duration) add('step-inside-scene', s, `terminal line at ${l.at}s is after the end of the scene (${s.duration}s)`);
       if (!s.simulated) {
         if (!runDir) {
@@ -262,7 +270,7 @@ const round1 = (x) => Math.round(x * 10) / 10;
  * stays long enough on each part, the text is big enough at every zoom, the board is not crowded.
  * Uses the same camera plan as the render, so what is checked is what is drawn.
  */
-function lintSketch(s, spec, { kit, runDir, rules, add }) {
+function lintSketch(s, spec, { kit, runDir, rules, add, frames }) {
   const p = s.props;
   let layout;
   try {
@@ -304,13 +312,15 @@ function lintSketch(s, spec, { kit, runDir, rules, add }) {
   // legibility at every zoom
   const lg = rules['diagram-legibility'];
   if (lg) {
-    const frame = frameLayout(spec.format.preset);
-    const plan = planSketch(s, layout, boardRect(frame, Boolean(p.title)), frame.unit);
-    plan.states.forEach((st, k) => {
-      const px = st.minFont / frame.unit;
-      if (st.overview && px < lg.minOverview) add('diagram-legibility', s, `${k === 0 ? 'the opening view' : `step ${k}`} shows the whole board with ${round1(px)}px text (min ${lg.minOverview}px at 1080p); split the diagram or focus on a part`, 'warning');
-      if (!st.overview && px < lg.minFocus) add('diagram-legibility', s, `step ${k} zooms to text of ${round1(px)}px (min ${lg.minFocus}px at 1080p); focus on fewer nodes at once`, 'error');
-    });
+    for (const frame of frames) {
+      const tag = frames.length > 1 ? ` in ${frame.format.name}` : '';
+      const plan = planSketch(s, layout, boardRect(frame, Boolean(p.title)), frame.unit);
+      plan.states.forEach((st, k) => {
+        const px = st.minFont / frame.unit;
+        if (st.overview && px < lg.minOverview) add('diagram-legibility', s, `${k === 0 ? 'the opening view' : `step ${k}`} shows the whole board with ${round1(px)}px text${tag} (min ${lg.minOverview}px at 1080p); split the diagram or focus on a part`, 'warning');
+        if (!st.overview && px < lg.minFocus) add('diagram-legibility', s, `step ${k} zooms to text of ${round1(px)}px${tag} (min ${lg.minFocus}px at 1080p); focus on fewer nodes at once`, 'error');
+      });
+    }
   }
   // size of the board
   const sz = rules['diagram-size'];

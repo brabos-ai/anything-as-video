@@ -6,12 +6,9 @@ import { EavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
 import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 import { parseMindmap } from './sketch.mjs';
+import { resolveFormat } from './format.mjs';
 
-export const PRESETS = {
-  landscape: { width: 1920, height: 1080 },
-  vertical: { width: 1080, height: 1920 },
-  square: { width: 1080, height: 1080 },
-};
+export { PRESETS } from './format.mjs';
 
 const cache = new Map();
 export function schemaValidator(kit, name) {
@@ -179,6 +176,17 @@ export function validateSpec(spec, { kit, runDir }) {
       for (const [j, e] of (s.props.edges ?? []).entries()) {
         if (!nodes.has(e.from) || !nodes.has(e.to)) errors.push({ code: 'edge-unknown-node', path: `/scenes/${i}/props/edges/${j}`, message: `edge links an unknown node (${e.from} -> ${e.to})` });
       }
+    }
+  }
+  // size: the main format and every variant must resolve (known placement, sane width and height)
+  const names = new Map();
+  for (const [at, entry] of [['/format', spec.format], ...(spec.format.variants ?? []).map((v, i) => [`/format/variants/${i}`, v])]) {
+    try {
+      const f = resolveFormat(entry, kit);
+      if (names.has(f.name)) errors.push({ code: 'format-duplicate', path: at, message: `size ${f.name} is already listed at ${names.get(f.name)}` });
+      names.set(f.name, at);
+    } catch (err) {
+      errors.push({ code: 'format', path: at, message: err.hint ? `${err.message} ${err.hint}` : err.message });
     }
   }
   const voice = checkVoice(spec, kit);
