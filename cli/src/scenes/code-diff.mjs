@@ -24,10 +24,13 @@ export function render(scene, ctx) {
   // and the notes move below, so the font does not shrink.
   const sideNotes = hasNotes && !ctx.vertical && ctx.W / ctx.H > 1.2 && longest <= 46;
   const codeW = sideNotes ? area.w * 0.64 : area.w;
-  const titleH = (p.title ? 92 : 0) * ctx.unit;
+  // Heights as the CSS lays them out: title (font 60 x 1.1 + margin 36), file bar, notes below with the
+  // 32 gap, the body's own padding (14 top and bottom) and a small margin. If the sum is short, the
+  // window shrinks and clips the last line.
+  const titleH = (p.title ? 104 : 0) * ctx.unit;
   const headH = 64 * ctx.unit;
   const notesH = hasNotes && !sideNotes ? 190 * ctx.unit : 0;
-  const availH = area.h - titleH - headH - notesH - 40 * ctx.unit;
+  const availH = area.h - titleH - headH - (notesH ? notesH + 32 * ctx.unit : 0) - (28 + 12) * ctx.unit;
   // Long lines wrap (like GitHub's "wrap") instead of shrinking the font of the whole block.
   const wrapCols = Math.min(longest, ctx.vertical ? 44 : 64);
   const visualRows = p.lines.reduce((a, l) => a + Math.max(1, Math.ceil(l.text.length / wrapCols)), 0);

@@ -1,6 +1,6 @@
 ---
 name: eav-qa
-description: Checks an everything-as-video video before delivery (file, frames, contact sheet, secrets and direction rules) and decides whether to deliver or fix the spec. Use after eav render.
+description: Checks an everything-as-video video before delivery (file, frames, text that fits its boxes, contact sheet, secrets and direction rules) and decides whether to deliver or fix the spec. Use after eav render.
 ---
 
 # eav-qa: check before delivering
@@ -10,6 +10,7 @@ description: Checks an everything-as-video video before delivery (file, frames, 
 3. Read `qa/qa-report.json`:
    - `codec`, `pixel-format`, `dimensions`, `duration`, `decode`: the file is correct.
    - `frames-not-blank`: no scene came out empty.
+   - `text-fit`: every text stays inside its box (a node, a card, a caption, a badge) with a small gap to the border, and inside the frame. Measured in Chromium on the composition, with the real fonts. An error names the scene, the text and how many pixels it runs past each side: shorten the text, break a file name at a dot or slash, or use fewer nodes, then render again. A text cut with an ellipsis on purpose is only a warning. Texts on a moving camera layer are checked against their own box, not the frame, so still look at those frames on the contact sheet.
    - `secrets`: no token, password or key pattern in the spec, the composition, the captions or the log.
    - `direction`: the rules from the guides (each problem cites a rule and a guide). Adapter rules compare the scenes with what the run recorded: `log-provenance` (log lines), `terminal-provenance` (session output), `chart-data-source` (table values), `cited-sources` (sources shown). Fix the scene, never the recorded file.
    - `voice-language`: the voice that spoke matches the video language (catalog in `.eav/voice/catalog.json`). If it fails, change `voice.voice` to a voice for the `meta.language` language and render again.

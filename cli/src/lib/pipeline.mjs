@@ -8,6 +8,7 @@ import { compose } from './compose.mjs';
 import { hyperframesEnv, requireEngine } from './engine.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { qaVideo } from './qa.mjs';
+import { textFit } from './text-fit.mjs';
 import { mixNarration, muxAudio, prepareClipAudio, prepareNarration } from './voice.mjs';
 import { totalDuration } from './spec.mjs';
 import fs from 'node:fs';
@@ -124,7 +125,8 @@ export async function renderRun(target, opts = {}) {
       return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'The video without audio was left at logs/video-no-audio.mp4.' });
     }
   }
-  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit });
+  const fit = await textFit({ runDir, engine });
+  const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit, textFit: fit });
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   const result = {
     ...base,

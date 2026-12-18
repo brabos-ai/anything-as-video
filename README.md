@@ -4,6 +4,32 @@ A set of skills and tools that lets an LLM explain anything and, at the end, del
 
 The input can be almost any content: a Pull Request, a feature, a log analysis, a theory, an Instagram reel, or whatever else the user wants to understand.
 
+## Demo
+
+Three short videos, all made with eav itself, narrated in English with captions.
+
+<!-- The video files are not kept in this repository. For each placeholder below, drag the MP4 into a GitHub issue or
+     PR comment box, copy the https://github.com/user-attachments/assets/... address it gives you, and paste it alone
+     on its own line in place of the comment. GitHub then shows an inline player (videos up to 10 MB on free plans). -->
+
+### How eav works, on a whiteboard
+
+One minute on whiteboard scenes: a mind map that opens branch by branch and a graph the camera zooms into, one step per sentence of the narration.
+
+<!-- VIDEO how-it-works: the whiteboard explainer. -->
+
+### How to use it
+
+When a video explains something better than text, and how to ask for one, step by step.
+
+<!-- VIDEO how-to-use: the usage guide. -->
+
+### A two minute tour
+
+Every input eav reads (a README, a pull request, a log, a spreadsheet, a terminal session, a running app) turned into one video. Rebuild it with `npm run demo:readme`.
+
+<!-- VIDEO tour: the README demo. -->
+
 ## How it works
 
 1. **Request:** the user asks for a video explaining some content.
@@ -101,6 +127,8 @@ npm run demo          # builds the example PR video in demo-out/pr-demo
 npm run demo:ui       # captures the example app and builds the video in demo-out/ui-demo
 npm run demo:media    # example reel ingested and explained in demo-out/media-demo (needs voice and transcription)
 npm run demo:adapters # log, spreadsheet, site, terminal and sources in demo-out/adapters-demo
+npm run demo:readme   # the README demo video in demo-out/readme-demo (needs voice)
+npm run fixtures      # draws the sample media the example specs use (the repository holds no media)
 npm run build         # dist/eav.mjs
 npm run pack:release  # release zip with SHA256SUMS
 ```

@@ -11,7 +11,7 @@ export function render(scene, ctx) {
   const top = area.y + titleH;
   const h = area.h - titleH;
   const row = !ctx.vertical && ctx.W / ctx.H > 1.2 ? true : !ctx.vertical && n <= 3;
-  const gap = (row ? (n > 4 ? 120 : 150) : 64) * unit;
+  const gap = (row ? (n > 4 ? 100 : 150) : 64) * unit;
   let boxes;
   if (row) {
     const w = (area.w - gap * (n - 1)) / n;
@@ -23,13 +23,14 @@ export function render(scene, ctx) {
     const total = n * bh + (n - 1) * gap;
     boxes = nodes.map((_, i) => ({ x: area.x + (area.w - w) / 2, y: top + (h - total) / 2 + i * (bh + gap), w, h: bh }));
   }
+  const fit = fitNodeText(nodes, Math.min(...boxes.map((b) => b.w)), unit);
   const idx = new Map(nodes.map((nd, i) => [nd.id, i]));
   const tone = { default: 'var(--muted)', accent: 'var(--accent)', good: 'var(--good)', bad: 'var(--bad)' };
   const nodeHtml = nodes
     .map((nd, i) => {
       const b = boxes[i];
       return `<div class="eav-node" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;border-color:${tone[nd.tone ?? 'default']};${anim('eav-pop', times[i], 0.5)}">
-  <div class="eav-node-label">${esc(nd.label)}</div>${nd.sub ? `<div class="eav-node-sub">${esc(nd.sub)}</div>` : ''}</div>`;
+  <div class="eav-node-label">${esc(nd.label)}</div>${nd.sub ? `<div class="eav-node-sub">${breakable(nd.sub)}</div>` : ''}</div>`;
     })
     .join('\n');
   const edges = (p.edges ?? [])
@@ -78,6 +79,47 @@ export function render(scene, ctx) {
   const svg = `<svg class="eav-edges" width="${ctx.W}" height="${ctx.H}" viewBox="0 0 ${ctx.W} ${ctx.H}"><defs><marker id="${ctx.cls}-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${(10 * unit).toFixed(1)}" markerHeight="${(10 * unit).toFixed(1)}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${edges}</svg>`;
   return {
     html: `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}${svg}${nodeHtml}`,
-    css: '',
+    css: `.${ctx.cls} .eav-node-label{font-size:${fit.label.toFixed(1)}px}
+.${ctx.cls} .eav-node-sub{font-size:${fit.sub.toFixed(1)}px}`,
   };
+}
+
+// Average advance of the node fonts, in em: Inter bold stays under 0.58 for ordinary words,
+// JetBrains Mono is exactly 0.6. QA (text-fit) measures the real text afterwards.
+const LABEL_EM = 0.58;
+const MONO_EM = 0.6;
+
+/**
+ * Pieces of a file name or path that may sit on separate lines: before a dot ("video" / ".spec" / ".json"),
+ * after a slash or a hyphen, after an underscore. A word is never cut anywhere else.
+ */
+export function segments(word) {
+  return word.split(/(?<=[^/\s]\/)(?=.)|(?<=\w-)(?=\w)|(?<=\w_)(?=\w)|(?<=\w)(?=\.\w)/);
+}
+
+function breakable(text) {
+  return text
+    .split(/(\s+)/)
+    .map((w) => (/^\s+$/.test(w) ? w : segments(w).map((s) => `<span class="eav-nb">${esc(s)}</span>`).join('<wbr>')))
+    .join('');
+}
+
+/**
+ * One font size for every label and one for every sub-line of the scene, so that the longest word fits
+ * the narrowest box. A sub-line (mono) keeps whole words when they fit at 20 px (1080p); otherwise it
+ * breaks at the dots and slashes above and keeps its size.
+ */
+export function fitNodeText(nodes, boxW, unit) {
+  const inner = boxW - (2 * (18 + 4) + 8) * unit; // padding and border on both sides, plus a margin
+  const longest = (words) => Math.max(1, ...words.map((w) => w.length));
+  let label = 38 * unit;
+  let sub = 24 * unit;
+  for (const nd of nodes) {
+    label = Math.min(label, inner / (longest(String(nd.label).split(/\s+/)) * LABEL_EM));
+    if (!nd.sub) continue;
+    const words = String(nd.sub).split(/\s+/);
+    const whole = inner / (longest(words) * MONO_EM);
+    sub = Math.min(sub, whole >= 20 * unit ? whole : inner / (longest(words.flatMap(segments)) * MONO_EM));
+  }
+  return { label: Math.max(label, 22 * unit), sub: Math.max(sub, 16 * unit) };
 }
