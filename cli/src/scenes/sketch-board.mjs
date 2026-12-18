@@ -162,7 +162,7 @@ export function renderBoard(scene, ctx, layout) {
     const at = Math.max(0, Math.min(...ts) - 0.2);
     const { strokes } = toSvg(gen, [gen.rectangle(g.x, g.y, g.w, g.h, { seed: hash(`g${g.id}`), roughness: 0.8, stroke: pal.muted, strokeWidth: 1.6, strokeLineDash: [10, 8] })], { stroke: pal.muted, width: 1.6 });
     const label = g.label ? `<text x="${(g.x + 14).toFixed(1)}" y="${(g.y + 26).toFixed(1)}" font-family="${family}" font-size="18" fill="${pal.muted}">${esc(g.label)}</text>` : '';
-    parts.push(`<g data-g="${esc(g.id)}" style="${fade(at, 0.5)}">${strokes.map((s) => `${s}/>`).join('')}${label}</g>`);
+    parts.push(`<g data-g="${esc(g.id)}"${g.label ? ` data-sk-box="${[g.x + g.w / 2, g.y + g.h / 2, g.w, g.h].map((v) => +v.toFixed(1)).join(',')}" data-sk-shape="group"` : ''} style="${fade(at, 0.5)}">${strokes.map((s) => `${s}/>`).join('')}${label}</g>`);
     void gi;
   }
   // edges
@@ -196,7 +196,8 @@ export function renderBoard(scene, ctx, layout) {
     }
     const dim = dimCss(`${cls}-e${ei}`, scene.duration, level([e.from, e.to]), times);
     if (dim) css.push(dim);
-    parts.push(`<g data-e="${esc(e.id)}"${dim ? ` style="animation:${cls}-e${ei} ${scene.duration}s linear ${t2(0)}s both"` : ''}>${line.join('')}${headSvg}${lab}</g>`);
+    const meta = lab ? ` data-sk-from="${esc(e.from)}" data-sk-to="${esc(e.to)}" data-sk-at="${+at.toFixed(2)}"` : '';
+    parts.push(`<g data-e="${esc(e.id)}"${meta}${dim ? ` style="animation:${cls}-e${ei} ${scene.duration}s linear ${t2(0)}s both"` : ''}>${line.join('')}${headSvg}${lab}</g>`);
   }
   // nodes
   for (const [ni, n] of layout.nodes.entries()) {
@@ -214,7 +215,8 @@ export function renderBoard(scene, ctx, layout) {
     ].join('');
     const dim = dimCss(`${cls}-n${ni}`, scene.duration, level([n.id]), times);
     if (dim) css.push(dim);
-    parts.push(`<g data-n="${esc(n.id)}"${dim ? ` style="animation:${cls}-n${ni} ${scene.duration}s linear ${t2(0)}s both"` : ''}>${body}</g>`);
+    const meta = ` data-sk-box="${[n.x, n.y, n.w, n.h].map((v) => +v.toFixed(1)).join(',')}" data-sk-shape="${esc(n.shape ?? 'rect')}" data-sk-at="${+at.toFixed(2)}"`;
+    parts.push(`<g data-n="${esc(n.id)}"${meta}${dim ? ` style="animation:${cls}-n${ni} ${scene.duration}s linear ${t2(0)}s both"` : ''}>${body}</g>`);
   }
   // rings around what the narration is talking about
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
@@ -235,12 +237,14 @@ export function renderBoard(scene, ctx, layout) {
     for (const x of gen.toPaths(ring)) parts.push(`<path d="${slim(x.d)}" fill="none" stroke="${pal.ring}" stroke-width="3" stroke-linecap="round" pathLength="1" style="stroke-dasharray:1;animation:${anim.join(',')}"/>`);
   });
 
+  // Where the camera rests at each step and what is in focus there, for the QA text-fit check.
+  const checkStates = states.map((st) => ({ at: +st.at.toFixed(2), s: st.cam.s, cx: +st.cam.cx.toFixed(1), cy: +st.cam.cy.toFixed(1), bw: +board.w.toFixed(1), bh: +board.h.toFixed(1), focus: st.focus ? [...st.focus] : null }));
   css.push(cameraCss(`${cls}-cam`, scene.duration, states, board.w, board.h));
   css.push(`.${cls} .sk-board{position:absolute;left:${board.x.toFixed(1)}px;top:${board.y.toFixed(1)}px;width:${board.w.toFixed(1)}px;height:${board.h.toFixed(1)}px;border-radius:${ctx.u(22)};background:${pal.board};overflow:hidden;box-shadow:0 ${ctx.u(20)} ${ctx.u(60)} rgba(0,0,0,0.35)}
 .${cls} .sk-board svg{position:absolute;left:0;top:0}
 @keyframes sk-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes sk-out{from{opacity:1}to{opacity:0}}`);
-  const svg = `<svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}"><g class="sk-cam" style="animation:${cls}-cam ${scene.duration}s linear ${t2(0)}s both">${parts.join('\n')}</g></svg>`;
+  const svg = `<svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}"><g class="sk-cam" data-sk-states="${esc(JSON.stringify(checkStates))}" style="animation:${cls}-cam ${scene.duration}s linear ${t2(0)}s both">${parts.join('\n')}</g></svg>`;
   return {
     html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:eav-fade .4s ease-out 0s both">${svg}</div>`,
     css: css.join('\n'),

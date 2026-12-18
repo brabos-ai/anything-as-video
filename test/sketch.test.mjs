@@ -134,3 +134,44 @@ test('eav diagram --sketch lays out a Mermaid flowchart for GraphScene', { skip:
   const bad = eav(['diagram', path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard', 'pipeline.mmd'), '--sketch', '--out', path.join(dir, 'x.svg')]);
   assert.equal(bad.code, 1);
 });
+
+test('text-fit: whiteboard node texts stay inside their shapes and on the board at every camera step', { skip: !hasEngine() && 'render dependencies missing', timeout: 180000 }, async () => {
+  const { textFit } = await import('../cli/src/lib/text-fit.mjs');
+  const { resolveEngine } = await import('../cli/src/lib/engine.mjs');
+  const engine = resolveEngine();
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard'));
+  assert.equal(eav(['compose', run]).code, 0);
+  const clean = await textFit({ runDir: run, engine });
+  assert.ok(!clean.skipped, clean.skipped);
+  assert.deepEqual(clean.issues, []);
+  assert.ok(clean.checked >= 25, `only ${clean.checked} texts checked`);
+
+  // a node narrower than its label: the text runs past the node's own border
+  const file = path.join(run, 'assets', 'pipeline.sketch.json');
+  const layout = JSON.parse(fs.readFileSync(file, 'utf8'));
+  layout.nodes.find((n) => n.id === 'plan').w = 60;
+  fs.writeFileSync(file, JSON.stringify(layout, null, 2));
+  assert.equal(eav(['compose', run]).code, 0);
+  const narrow = await textFit({ runDir: run, engine });
+  const box = narrow.issues.filter((i) => i.level === 'error' && i.where === 'rect node');
+  assert.ok(box.some((i) => i.scene === 'flow' && i.text === 'eav plan'), JSON.stringify(narrow.issues));
+  assert.ok(box.every((i) => i.text === 'eav plan'), JSON.stringify(narrow.issues));
+
+  // a camera step that leaves a node in focus half off the board
+  layout.nodes.find((n) => n.id === 'plan').w = 192;
+  fs.writeFileSync(file, JSON.stringify(layout, null, 2));
+  assert.equal(eav(['compose', run]).code, 0);
+  const index = path.join(run, 'composition', 'index.html');
+  const html = fs.readFileSync(index, 'utf8');
+  const shifted = html.replace(/data-sk-states="([^"]*)"/g, (m, raw) => {
+    const states = JSON.parse(raw.replace(/&quot;/g, '"'));
+    const st = states.find((s) => s.focus?.length);
+    if (!st) return m;
+    st.cx += st.bw / st.s / 2;
+    return `data-sk-states="${JSON.stringify(states).replace(/"/g, '&quot;')}"`;
+  });
+  assert.notEqual(shifted, html);
+  fs.writeFileSync(index, shifted);
+  const cropped = await textFit({ runDir: run, engine });
+  assert.ok(cropped.issues.some((i) => i.level === 'error' && /^board at step \d+$/.test(i.where)), JSON.stringify(cropped.issues));
+});
