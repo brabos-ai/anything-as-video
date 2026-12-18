@@ -4,7 +4,18 @@ export const esc = escapeHtml;
 
 /** Escapes and prevents line breaks at the hyphen in words like "e-mail" (the browser would break it into "e-" / "mail"). */
 export function textNoBreak(s) {
-  return esc(s).replace(/[^\s<>]+-[^\s<>]+/g, (w) => `<span style="white-space:nowrap">${w}</span>`);
+  // keep "signup-validation" on one line, but let a path break after a slash so it never runs past its box
+  return esc(s).replace(/[^\s<>]+-[^\s<>]+/g, (w) =>
+    w
+      .split(/(?<=[^/]\/)(?=.)/)
+      .map((part) => `<span style="white-space:nowrap">${part}</span>`)
+      .join('<wbr>'),
+  );
+}
+
+/** Longest run of characters a line can't break inside (see textNoBreak). */
+export function longestUnbreakable(s) {
+  return Math.max(0, ...String(s ?? '').split(/\s+|(?<=[^/\s]\/)/).map((w) => w.length));
 }
 
 /** CSS animation with a delay relative to the start of the scene (HyperFrames uses the clip's local time). */

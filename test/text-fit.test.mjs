@@ -128,3 +128,20 @@ test('text-fit on any scene: a box, an ellipsis, the frame, and a camera layer t
   assert.equal(by('Far right on the board'), undefined, 'a camera layer has no resting place to judge');
   assert.equal(r.moving, 1);
 });
+
+test('text-fit: a branch name as the title fits a square frame (the e2e PR video)', { skip, timeout: 120000 }, async () => {
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'tour'));
+  const file = path.join(run, 'video.spec.json');
+  const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const title = spec.scenes.find((s) => s.type === 'TitleScene');
+  title.id = 'opening';
+  title.props = { ...title.props, title: 'feature/signup-validation-with-a-much-longer-name' };
+  spec.scenes = [title];
+  spec.format = { preset: 'square', fps: 24 };
+  fs.writeFileSync(file, JSON.stringify(spec, null, 2));
+  const c = eav(['compose', run, '--json']);
+  assert.equal(c.code, 0, c.out);
+  const r = await textFit({ runDir: run, engine: resolveEngine() });
+  assert.ok(!r.skipped, r.skipped);
+  assert.deepEqual(r.issues, []);
+});
