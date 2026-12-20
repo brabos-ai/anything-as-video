@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, copyFile, exists, readJson, run, sha256File, slugify, which, writeJson, writeText } from './util.mjs';
+import { AavError, copyFile, exists, readJson, run, sha256File, slugify, which, writeJson, writeText } from './util.mjs';
 import { INGEST_VIDEO_EXT, IMAGE_EXT, AUDIO_EXT, extractFrame, probeMedia } from './media.mjs';
 import { extractWav, readTranscript, transcribeStatus, transcribeWav } from './transcribe.mjs';
 import { findSecrets } from './secrets.mjs';
@@ -15,7 +15,7 @@ export { clock };
  * isolated and only sees files inside the run.
  *
  * A local file is the preferred path. A URL only goes through the user's own yt-dlp (on PATH) and
- * only with --rights-confirmed: eav does not decide whether someone may reuse a video.
+ * only with --rights-confirmed: aav does not decide whether someone may reuse a video.
  */
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -48,15 +48,15 @@ export function inputKind(file) {
 
 function ff(args, what) {
   const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...args]);
-  if (r.status !== 0) throw new EavError(`ffmpeg failed to ${what}: ${(r.stderr || '').trim().slice(-600)}`);
+  if (r.status !== 0) throw new AavError(`ffmpeg failed to ${what}: ${(r.stderr || '').trim().slice(-600)}`);
   return r;
 }
 
 /** Downloads with the user's yt-dlp. Only reached with --rights-confirmed. */
 function downloadWithYtDlp(url, dir, log) {
-  const bin = process.env.EAV_YTDLP || which('yt-dlp');
+  const bin = process.env.AAV_YTDLP || which('yt-dlp');
   if (!bin) {
-    throw new EavError('To use a URL, yt-dlp must be installed and on PATH (eav neither installs nor bundles yt-dlp).', {
+    throw new AavError('To use a URL, yt-dlp must be installed and on PATH (aav neither installs nor bundles yt-dlp).', {
       hint: 'Prefer downloading the video yourself and passing the local file, or install yt-dlp from its official site (github.com/yt-dlp/yt-dlp).',
     });
   }
@@ -71,10 +71,10 @@ function downloadWithYtDlp(url, dir, log) {
     '--', url,
   ]);
   writeText(path.join(dir, 'yt-dlp.log'), `${r.stdout}\n${r.stderr}`);
-  if (r.status !== 0) throw new EavError(`yt-dlp failed (exit code ${r.status}): ${(r.stderr || r.stdout).trim().slice(-500)}`, { hint: 'See yt-dlp.log in the ingest folder.' });
+  if (r.status !== 0) throw new AavError(`yt-dlp failed (exit code ${r.status}): ${(r.stderr || r.stdout).trim().slice(-500)}`, { hint: 'See yt-dlp.log in the ingest folder.' });
   const printed = r.stdout.trim().split('\n').filter(Boolean).pop();
   const file = printed && exists(printed) ? printed : fs.readdirSync(dir).filter((f) => f.startsWith('original.')).map((f) => path.join(dir, f))[0];
-  if (!file || !exists(file)) throw new EavError('yt-dlp finished, but the downloaded file was not found.');
+  if (!file || !exists(file)) throw new AavError('yt-dlp finished, but the downloaded file was not found.');
   return file;
 }
 
@@ -214,7 +214,8 @@ function waveform(audio, out) {
  * Ingests a local file or a URL into the run.
  * Returns the summary (also written to ingest/<name>/media.json) with suggested assets, evidence and scenes.
  */
-export function ingestMedia({ input, runDir, kit, name, language = 'en-US', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, opts = {}, log = () => {} }) {
+export function ingestMedia({ input, runDir, kit, name, language = 'en-US', transcript = null, transcribe = true, rightsConfirmed = false, threshold = 0.3, role = 'quote', description = null, opts = {}, log = () => {} }) {
+  if (!ROLES.includes(role)) throw new AavError(`role "${role}": use ${ROLES.join(' or ')}.`);
   const started = Date.now();
   let origin = 'file';
   let url = null;
@@ -225,7 +226,7 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
   fs.mkdirSync(ingestDir, { recursive: true });
   if (fromUrl) {
     if (!rightsConfirmed) {
-      throw new EavError('A URL is only accepted with --rights-confirmed: confirm that you have the right to reuse this video (it is yours, licensed or authorized).', {
+      throw new AavError('A URL is only accepted with --rights-confirmed: confirm that you have the right to reuse this video (it is yours, licensed or authorized).', {
         hint: 'The preferred path is to download the video yourself and pass the local file.',
       });
     }
@@ -234,22 +235,22 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
     original = downloadWithYtDlp(input, path.join(ingestDir, 'download'), log);
   } else {
     original = path.resolve(input);
-    if (!exists(original) || !fs.statSync(original).isFile()) throw new EavError(`File not found: ${input}`);
+    if (!exists(original) || !fs.statSync(original).isFile()) throw new AavError(`File not found: ${input}`);
   }
   const kind = inputKind(original);
-  if (!kind) throw new EavError(`Unsupported format: ${path.extname(original) || '(no extension)'}. Use video (.mp4 .mov .webm .mkv), image (.png .jpg .webp) or audio (.mp3 .wav .m4a .ogg).`);
+  if (!kind) throw new AavError(`Unsupported format: ${path.extname(original) || '(no extension)'}. Use video (.mp4 .mov .webm .mkv), image (.png .jpg .webp) or audio (.mp3 .wav .m4a .ogg).`);
   const sha256 = sha256File(original);
   const assetsDir = path.join(runDir, 'assets', 'ingest');
   fs.mkdirSync(assetsDir, { recursive: true });
   const srcProbe = probeMedia(original);
   let assetFile;
   if (kind === 'video') {
-    if (!srcProbe.width) throw new EavError(`no video stream found in ${path.basename(original)}.`);
+    if (!srcProbe.width) throw new AavError(`no video stream found in ${path.basename(original)}.`);
     assetFile = path.join(assetsDir, `${base}.mp4`);
     log('normalizing the video (MP4 H.264, 30 fps)');
     normalizeVideo(original, assetFile, srcProbe.hasAudio);
   } else if (kind === 'audio') {
-    if (!srcProbe.hasAudio) throw new EavError(`no audio track found in ${path.basename(original)}.`);
+    if (!srcProbe.hasAudio) throw new AavError(`no audio track found in ${path.basename(original)}.`);
     assetFile = path.join(assetsDir, `${base}.m4a`);
     log('normalizing the audio (AAC)');
     normalizeAudio(original, assetFile);
@@ -274,7 +275,7 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
     } else if (transcribe) {
       const status = transcribeStatus(opts);
       if (!status.ready) {
-        warnings.push(`no transcript: ${status.detail}. Run "eav setup --transcribe" once (with network access) or pass --transcript <file.srt>.`);
+        warnings.push(`no transcript: ${status.detail}. Run "aav setup --transcribe" once (with network access) or pass --transcript <file.srt>.`);
       } else {
         const wav = path.join(ingestDir, 'audio-16k.wav');
         if (extractWav(assetFile, wav)) {
@@ -314,7 +315,7 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
     sha256,
     rights: rightsConfirmed ? 'confirmed' : 'user-provided',
     ingestedAt,
-    tool: origin === 'url' ? 'yt-dlp' : 'eav ingest',
+    tool: origin === 'url' ? 'yt-dlp' : 'aav ingest',
   };
   const summary = {
     schemaVersion: 1,
@@ -328,6 +329,8 @@ export function ingestMedia({ input, runDir, kit, name, language = 'en-US', tran
     keyframes: frames,
     contactSheet: sheet,
     waveform: wave,
+    role,
+    ...(description ? { description: String(description).slice(0, 300) } : {}),
     passages: parts,
     warnings,
     seconds: r1((Date.now() - started) / 1000),
@@ -357,12 +360,15 @@ export function suggest(m, { language = 'en-US' } = {}) {
     ...(m.kind !== 'image' ? { hasAudio: a.hasAudio } : {}),
     source: m.source,
     note: `${m.source.origin === 'url' ? 'downloaded' : 'provided by the user'}: ${m.source.name}`,
+    ...(m.role === 'material' ? { role: 'material' } : {}),
+    ...(m.description ? { description: m.description } : {}),
   };
   const assets = [asset];
-  if (m.waveform) assets.push({ id: m.waveform.id, path: m.waveform.path, provenance: 'generated', simulated: false, note: `waveform of ${a.id} (eav ingest)` });
+  if (m.waveform) assets.push({ id: m.waveform.id, path: m.waveform.path, provenance: 'generated', simulated: false, note: `waveform of ${a.id} (aav ingest)` });
   const evidence = [];
   const scenes = [];
   const label = m.source.name.replace(/\.[^.]+$/, '');
+  if (m.role === 'material') return { assets, evidence, scenes: materialScenes(m) };
   if (m.kind === 'image') {
     evidence.push({ id: `ev-${a.id}`, type: 'observed', claim: pt ? `Imagem ${m.source.name} enviada pelo usuário` : `Image ${m.source.name} provided by the user`, ref: { material: a.id, label } });
     scenes.push({ id: `clip-${m.name}`, type: 'MediaClipScene', duration: 5, evidenceIds: [`ev-${a.id}`], props: { media: a.id, frame: 'auto' } });
@@ -395,19 +401,79 @@ export function suggest(m, { language = 'en-US' } = {}) {
   return { assets, evidence, scenes };
 }
 
+/**
+ * Material (the user's photos, logo, prints, short videos) explains instead of being quoted:
+ * a MediaScene for a picture, and for a video one MediaScene per keyframe that plays the shot and
+ * stops on that frame (pauseAt), so the narration can explain what is on screen.
+ */
+function materialScenes(m) {
+  const a = m.asset;
+  if (m.kind === 'image') return [{ id: `show-${m.name}`, type: 'MediaScene', duration: 5, narration: null, props: { media: a.id, fit: 'contain' } }];
+  if (m.kind === 'audio') return [];
+  return (m.keyframes ?? []).slice(0, 6).map((f, k) => {
+    const pauseAt = r2(Math.max(0.4, f.at - f.start));
+    return {
+      id: `show-${m.name}-${k + 1}`,
+      type: 'MediaScene',
+      duration: r2(Math.min(30, pauseAt + 4)),
+      narration: null,
+      props: { media: a.id, mediaStart: r2(f.start), pauseAt, fit: 'contain' },
+    };
+  });
+}
+
+export const ROLES = ['quote', 'material'];
+
+/** Files a folder holds that aav ingest reads (video, image, audio), sorted by name. */
+export function folderInputs(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isFile() && inputKind(d.name))
+    .map((d) => path.join(dir, d.name))
+    .sort((x, y) => x.localeCompare(y));
+}
+
+/**
+ * Reads a list of files to ingest: JSON ([{ file, name?, role?, description? }] or { items: [...] })
+ * or text, one path per line, with an optional description after "#". Paths are relative to the list.
+ */
+export function readInputList(file) {
+  const dir = path.dirname(path.resolve(file));
+  const raw = fs.readFileSync(file, 'utf8');
+  const abs = (f) => (isUrl(f) || path.isAbsolute(f) ? f : path.join(dir, f));
+  let items;
+  if (/^\s*[[{]/.test(raw)) {
+    const json = JSON.parse(raw);
+    const list = Array.isArray(json) ? json : json.items;
+    if (!Array.isArray(list)) throw new AavError(`${file}: expected a list of { file, role, description }.`);
+    items = list.map((x, i) => {
+      const f = typeof x === 'string' ? x : x.file ?? x.path;
+      if (!f) throw new AavError(`${file}: item ${i + 1} has no file.`);
+      return { input: abs(f), name: x.name, role: x.role, description: x.description ?? x.note };
+    });
+  } else {
+    items = raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => {
+      const k = l.indexOf(' #');
+      const f = (k >= 0 ? l.slice(0, k) : l).trim();
+      return { input: abs(f), description: k >= 0 ? l.slice(k + 2).trim() || undefined : undefined };
+    });
+  }
+  for (const it of items) if (it.role !== undefined && !ROLES.includes(it.role)) throw new AavError(`${file}: role "${it.role}" for ${it.input}: use ${ROLES.join(' or ')}.`);
+  return items;
+}
+
 export function addMaterial(runDir, m) {
   const file = path.join(runDir, 'materials.json');
   const list = readJson(file) ?? [];
   const id = `ingest-${m.name}`;
   const next = list.filter((x) => x.id !== id);
-  next.push({ id, kind: 'media', path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcript with ${m.transcript.segments} segment(s)` : ''}` });
+  next.push({ id, kind: 'media', ...(m.role === 'material' ? { role: 'material' } : {}), path: m.file, note: `${m.kind} ${m.source.name}${m.asset.duration ? ` (${m.asset.duration}s)` : ''}${m.transcript ? `, transcript with ${m.transcript.segments} segment(s)` : ''}${m.description ? `: ${m.description}` : ''}` });
   writeJson(file, next);
 }
 
 /** Merges the suggested assets and evidence into the run's spec (replacing those with the same id). Scenes are left to the agent. */
 export function mergeIntoSpec(specFile, suggested) {
   const spec = readJson(specFile);
-  if (!spec) throw new EavError(`Spec not found at ${specFile}.`);
+  if (!spec) throw new AavError(`Spec not found at ${specFile}.`);
   const merge = (list = [], add) => {
     const ids = new Set(add.map((x) => x.id));
     return [...list.filter((x) => !ids.has(x.id)), ...add];

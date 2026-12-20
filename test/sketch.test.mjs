@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, hasEngine, json, tmpDir } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, hasEngine, json, tmpDir } from './helpers/run.mjs';
 import {
   boardRect,
   checkLayout,
@@ -16,7 +16,7 @@ import {
   handWidths,
 } from '../cli/src/lib/sketch.mjs';
 
-const KIT = path.join(ROOT, 'kit', '.eav');
+const KIT = path.join(ROOT, 'kit', '.aav');
 const MAP = 'mindmap\n  root((Topic))\n    a[Alpha]\n      Child one\n      Child two\n    b(Beta)\n      ))Bang((\n    c{{Gamma}}\n';
 
 test('parseMindmap reads shapes, explicit ids and ids from labels', () => {
@@ -93,7 +93,7 @@ test('steps follow the narration sentences, and the camera zooms on the focused 
 
 test('an unknown node in a step is a direction error that names the nodes', () => {
   const dir = path.join(ROOT, 'examples', 'specs', 'bad-direction', 'whiteboard-unknown-node');
-  const r = eav(['qa', dir, '--spec-only', '--json']);
+  const r = aav(['qa', dir, '--spec-only', '--json']);
   assert.equal(r.code, 1, r.out);
   const hit = json(r).direction.errors.find((e) => e.rule === 'diagram-steps');
   assert.match(hit.message, /"deploy".*nodes: input, plan/);
@@ -101,7 +101,7 @@ test('an unknown node in a step is a direction error that names the nodes', () =
 
 test('the whiteboard example passes the direction lint with no warnings', () => {
   const dir = path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard');
-  const r = eav(['qa', dir, '--spec-only', '--json']);
+  const r = aav(['qa', dir, '--spec-only', '--json']);
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(json(r).direction.warnings, []);
   const layout = JSON.parse(fs.readFileSync(path.join(dir, 'assets', 'pipeline.sketch.json'), 'utf8'));
@@ -110,7 +110,7 @@ test('the whiteboard example passes the direction lint with no warnings', () => 
 
 test('compose: whiteboard scenes become a hand-drawn SVG with the local Virgil font and no network address', { skip: !hasEngine() && 'render dependencies missing' }, () => {
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard'));
-  const r = eav(['compose', run]);
+  const r = aav(['compose', run]);
   assert.equal(r.code, 0, r.out);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   for (const cls of ['sk-board', 'sk-cam', 'sk-draw']) assert.ok(html.includes(cls), `missing ${cls}`);
@@ -120,10 +120,10 @@ test('compose: whiteboard scenes become a hand-drawn SVG with the local Virgil f
   assert.deepEqual(urls, []);
 });
 
-test('eav diagram --sketch lays out a Mermaid flowchart for GraphScene', { skip: process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() && 'render dependencies missing', timeout: 120000 }, () => {
+test('aav diagram --sketch lays out a Mermaid flowchart for GraphScene', { skip: process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() && 'render dependencies missing', timeout: 120000 }, () => {
   const dir = tmpDir();
   const out = path.join(dir, 'flow.sketch.json');
-  const r = eav(['diagram', path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard', 'pipeline.mmd'), '--sketch', '--out', out, '--json']);
+  const r = aav(['diagram', path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard', 'pipeline.mmd'), '--sketch', '--out', out, '--json']);
   assert.equal(r.code, 0, r.out);
   const layout = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.deepEqual(checkLayout(layout), []);
@@ -131,7 +131,7 @@ test('eav diagram --sketch lays out a Mermaid flowchart for GraphScene', { skip:
   assert.deepEqual(layout.nodes.map((n) => n.id).sort(), ['fix', 'input', 'lint', 'plan', 'qa', 'render', 'spec']);
   assert.equal(layout.nodes.find((n) => n.id === 'lint').shape, 'diamond');
   assert.ok(layout.edges.some((e) => e.label === 'errors' && e.stroke === 'dotted'));
-  const bad = eav(['diagram', path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard', 'pipeline.mmd'), '--sketch', '--out', path.join(dir, 'x.svg')]);
+  const bad = aav(['diagram', path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard', 'pipeline.mmd'), '--sketch', '--out', path.join(dir, 'x.svg')]);
   assert.equal(bad.code, 1);
 });
 
@@ -140,7 +140,7 @@ test('text-fit: whiteboard node texts stay inside their shapes and on the board 
   const { resolveEngine } = await import('../cli/src/lib/engine.mjs');
   const engine = resolveEngine();
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard'));
-  assert.equal(eav(['compose', run]).code, 0);
+  assert.equal(aav(['compose', run]).code, 0);
   const clean = await textFit({ runDir: run, engine });
   assert.ok(!clean.skipped, clean.skipped);
   assert.deepEqual(clean.issues, []);
@@ -151,16 +151,16 @@ test('text-fit: whiteboard node texts stay inside their shapes and on the board 
   const layout = JSON.parse(fs.readFileSync(file, 'utf8'));
   layout.nodes.find((n) => n.id === 'plan').w = 60;
   fs.writeFileSync(file, JSON.stringify(layout, null, 2));
-  assert.equal(eav(['compose', run]).code, 0);
+  assert.equal(aav(['compose', run]).code, 0);
   const narrow = await textFit({ runDir: run, engine });
   const box = narrow.issues.filter((i) => i.level === 'error' && i.where === 'rect node');
-  assert.ok(box.some((i) => i.scene === 'flow' && i.text === 'eav plan'), JSON.stringify(narrow.issues));
-  assert.ok(box.every((i) => i.text === 'eav plan'), JSON.stringify(narrow.issues));
+  assert.ok(box.some((i) => i.scene === 'flow' && i.text === 'aav plan'), JSON.stringify(narrow.issues));
+  assert.ok(box.every((i) => i.text === 'aav plan'), JSON.stringify(narrow.issues));
 
   // a camera step that leaves a node in focus half off the board
   layout.nodes.find((n) => n.id === 'plan').w = 192;
   fs.writeFileSync(file, JSON.stringify(layout, null, 2));
-  assert.equal(eav(['compose', run]).code, 0);
+  assert.equal(aav(['compose', run]).code, 0);
   const index = path.join(run, 'composition', 'index.html');
   const html = fs.readFileSync(index, 'utf8');
   const shifted = html.replace(/data-sk-states="([^"]*)"/g, (m, raw) => {

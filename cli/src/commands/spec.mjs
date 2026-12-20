@@ -1,8 +1,8 @@
-import { EavError } from '../lib/util.mjs';
+import { AavError } from '../lib/util.mjs';
 import { check } from '../lib/pipeline.mjs';
 
 export const summary = 'Validates a video.spec.json (schema, ids, local files, voice and direction rules)';
-export const usage = 'eav spec validate <run-folder|video.spec.json> [--json]';
+export const usage = 'aav spec validate <run-folder|video.spec.json> [--json]';
 export const options = { project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export function formatIssues(c) {
@@ -18,7 +18,7 @@ export function formatIssues(c) {
 
 export async function run(v, pos) {
   const [sub, target] = pos;
-  if (sub !== 'validate' || !target) throw new EavError('Usage: eav spec validate <run-folder|video.spec.json>');
+  if (sub !== 'validate' || !target) throw new AavError('Usage: aav spec validate <run-folder|video.spec.json>');
   const c = check(target, v);
   const ok = c.validation.ok && c.direction?.ok;
   const result = {

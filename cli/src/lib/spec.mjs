@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { EavError, exists, readJson } from './util.mjs';
+import { AavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
 import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 import { parseMindmap } from './sketch.mjs';
@@ -15,7 +15,7 @@ export function schemaValidator(kit, name) {
   const file = path.join(kit, 'schemas', `${name}.schema.json`);
   if (cache.has(file)) return cache.get(file);
   const schema = readJson(file);
-  if (!schema) throw new EavError(`Schema ${name} not found at ${file}.`);
+  if (!schema) throw new AavError(`Schema ${name} not found at ${file}.`);
   const ajv = new Ajv2020({ allErrors: true, strict: false, useDefaults: true });
   addFormats(ajv);
   const v = ajv.compile(schema);
@@ -47,7 +47,7 @@ export function loadSpec(target) {
   const abs = path.resolve(target);
   let specFile = abs;
   if (exists(abs) && fs.statSync(abs).isDirectory()) specFile = path.join(abs, 'video.spec.json');
-  if (!exists(specFile)) throw new EavError(`Spec not found at ${specFile}.`, { hint: 'Pass the run folder or the path to video.spec.json.' });
+  if (!exists(specFile)) throw new AavError(`Spec not found at ${specFile}.`, { hint: 'Pass the run folder or the path to video.spec.json.' });
   const spec = readJson(specFile);
   return { spec, specFile, runDir: path.dirname(specFile) };
 }
@@ -85,7 +85,7 @@ export function validateSpec(spec, { kit, runDir }) {
       if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `symbolic link points outside the run: ${a.path}` });
     }
   }
-  // materials registered in the run (eav plan, eav capture, eav ingest) also count as sources
+  // materials registered in the run (aav plan, aav capture, aav ingest) also count as sources
   let runMaterials = new Set();
   try {
     const mf = runDir ? path.join(runDir, 'materials.json') : null;
@@ -147,6 +147,40 @@ export function validateSpec(spec, { kit, runDir }) {
         }
       }
     }
+    if (s.type === 'MediaScene') {
+      const p = s.props;
+      const a = assets.get(p.media);
+      const kind = a ? mediaKind(a.path) : null;
+      const at = `/scenes/${i}/props`;
+      if (!a) errors.push({ code: 'asset-unknown', path: `${at}/media`, message: `unknown asset: ${p.media}` });
+      else if (!['image', 'video'].includes(kind)) errors.push({ code: 'media-kind', path: `${at}/media`, message: `MediaScene shows an image (.png .jpg .webp .svg) or a video (got ${a.path}); for audio use MediaClipScene` });
+      else if (kind === 'image') {
+        if (p.mediaStart !== undefined || p.pauseAt !== undefined) warnings.push({ code: 'media-image-time', path: `${at}/mediaStart`, message: 'mediaStart and pauseAt only apply to a video' });
+      } else {
+        const start = p.mediaStart ?? 0;
+        if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s is past the end of the video (${a.duration}s)` });
+        else if (a.duration && p.pauseAt !== undefined && start + p.pauseAt > a.duration + 0.05) errors.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${p.pauseAt}s falls past the end of the video (${a.duration}s from mediaStart ${start}s)` });
+        if (p.pauseAt !== undefined && p.pauseAt >= s.duration) warnings.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${p.pauseAt}s is at or after the end of the scene (${s.duration}s); the video never stops` });
+      }
+    }
+    if (s.background !== undefined) {
+      const a = assets.get(s.background.media);
+      const at = `/scenes/${i}/background/media`;
+      if (!a) errors.push({ code: 'asset-unknown', path: at, message: `unknown asset: ${s.background.media}` });
+      else if (!['image', 'video'].includes(mediaKind(a.path))) errors.push({ code: 'media-kind', path: at, message: `a background is an image or a video (got ${a.path})` });
+      else if (mediaKind(a.path) === 'video' && a.duration && (s.background.mediaStart ?? 0) >= a.duration) errors.push({ code: 'media-start', path: `/scenes/${i}/background/mediaStart`, message: `mediaStart ${s.background.mediaStart}s is past the end of the video (${a.duration}s)` });
+    }
+    if (s.type === 'TitleScene' && s.props.logo !== undefined) {
+      const a = assets.get(s.props.logo);
+      if (!a) errors.push({ code: 'asset-unknown', path: `/scenes/${i}/props/logo`, message: `unknown asset: ${s.props.logo}` });
+      else if (mediaKind(a.path) !== 'image') errors.push({ code: 'media-kind', path: `/scenes/${i}/props/logo`, message: `logo must be an image (got ${a.path})` });
+    }
+    if (s.detailOf !== undefined) {
+      const target = spec.scenes.find((x) => x.id === s.detailOf.scene);
+      if (!target || !['MindMapScene', 'GraphScene'].includes(target.type)) {
+        errors.push({ code: 'detail-of', path: `/scenes/${i}/detailOf/scene`, message: `detailOf points to "${s.detailOf.scene}", which is not a MindMapScene or GraphScene of this video` });
+      }
+    }
     if (s.type === 'SourcesScene') {
       for (const [j, it] of s.props.items.entries()) {
         const e = evidence.get(it.evidence);
@@ -157,11 +191,19 @@ export function validateSpec(spec, { kit, runDir }) {
     if (s.type === 'MindMapScene' || s.type === 'GraphScene') {
       const p = s.props;
       const at = `/scenes/${i}/props`;
-      if (s.type === 'MindMapScene' && !p.mermaid === !p.layout) errors.push({ code: 'sketch-source', path: at, message: 'MindMapScene needs either mermaid (mindmap text) or layout (a .sketch.json asset), not both' });
+      const sources = [p.mermaid, p.layout, p.continues].filter((x) => x !== undefined).length;
+      if (s.type === 'MindMapScene' && sources !== 1) errors.push({ code: 'sketch-source', path: at, message: 'MindMapScene needs one of mermaid (mindmap text), layout (a .sketch.json asset) or continues (the id of an earlier MindMapScene), not both or none' });
+      if (s.type === 'GraphScene' && sources !== 1) errors.push({ code: 'sketch-source', path: at, message: 'GraphScene needs one of layout (a .sketch.json asset) or continues (the id of an earlier GraphScene), not both or none' });
+      if (p.continues !== undefined) {
+        const k = spec.scenes.findIndex((x) => x.id === p.continues);
+        if (k < 0 || k >= i || spec.scenes[k].type !== s.type) {
+          errors.push({ code: 'sketch-continues', path: `${at}/continues`, message: `continues must name an earlier ${s.type} of this video (got "${p.continues}")` });
+        }
+      }
       if (p.layout !== undefined) {
         const a = assets.get(p.layout);
         if (!a) errors.push({ code: 'asset-unknown', path: `${at}/layout`, message: `unknown asset: ${p.layout}` });
-        else if (!a.path.toLowerCase().endsWith('.sketch.json')) errors.push({ code: 'sketch-layout', path: `${at}/layout`, message: `layout must be a .sketch.json made by eav diagram --sketch (got ${a.path})` });
+        else if (!a.path.toLowerCase().endsWith('.sketch.json')) errors.push({ code: 'sketch-layout', path: `${at}/layout`, message: `layout must be a .sketch.json made by aav diagram --sketch (got ${a.path})` });
       }
       if (p.mermaid) {
         try {

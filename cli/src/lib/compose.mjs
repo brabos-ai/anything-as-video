@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
+import { AavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
 import { totalDuration } from './spec.mjs';
 import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
 import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
-import { SKETCH_SCENES, layoutFor } from './sketch.mjs';
+import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
+import { nodeFill } from '../scenes/sketch-board.mjs';
 import { captionCues } from './timing.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
@@ -64,63 +65,70 @@ function baseCss(theme, W, H, unit, layout, vertical) {
 html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'${theme.fonts.display}',sans-serif;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:radial-gradient(ellipse at 20% 0%, var(--surface2) 0%, var(--bg) 55%)}
-.eav-scene{position:absolute;inset:0;overflow:hidden}
-.eav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padRight.toFixed(1)}px ${layout.captionBand.toFixed(1)}px ${layout.padLeft.toFixed(1)}px;display:flex;flex-direction:column}
-.eav-h{margin:0 0 ${u(36)};font-size:${u(vertical ? 58 : 60)};font-weight:800;letter-spacing:-0.02em;line-height:1.1}
-.eav-kicker{font-size:${u(28)};font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:${u(22)}}
-.eav-title{margin:0;font-size:${u(vertical ? 92 : 96)};line-height:1.04;font-weight:800;letter-spacing:-0.03em;max-width:${u(1500)}}
-.eav-title-bar{width:${u(160)};height:${u(10)};border-radius:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));margin:${u(36)} 0 ${u(30)};transform-origin:left center}
-.eav-subtitle{font-size:${u(40)};color:var(--muted);max-width:${u(1300)};line-height:1.3}
-.eav-list{list-style:none;padding:0;display:flex;flex-direction:column;gap:${u(30)}}
-.eav-list li{display:flex;align-items:center;gap:${u(28)};font-size:${u(vertical ? 46 : 48)};line-height:1.25;font-weight:600}
-.eav-dot{flex:none;width:${u(18)};height:${u(18)};border-radius:50%;background:var(--accent);box-shadow:0 0 0 ${u(8)} rgba(125,211,252,0.15)}
-.eav-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(56)};height:${u(56)};border-radius:50%;background:var(--good);color:var(--bg);font-weight:800;font-size:${u(34)}}
-.eav-footer{margin-top:${u(24)};font-size:${u(30)};color:var(--muted)}
-.eav-chip{font-family:'${theme.fonts.mono}',monospace;font-size:0.8em;padding:0.15em 0.6em;border-radius:999px;background:var(--surface2);color:var(--muted);margin-left:auto}
-.eav-code{background:var(--surface);border-radius:${u(22)};overflow:hidden;box-shadow:0 ${u(24)} ${u(60)} rgba(0,0,0,0.35);font-family:'${theme.fonts.mono}',monospace}
-.eav-code-head{display:flex;align-items:center;gap:${u(18)};padding:${u(16)} ${u(24)};background:var(--surface2);font-size:${u(24)};color:var(--muted)}
-.eav-dots{display:flex;gap:${u(9)}}.eav-dots i{width:${u(13)};height:${u(13)};border-radius:50%;background:var(--muted);opacity:0.45}
-.eav-code-body{padding:${u(14)} 0}
-.eav-line{position:relative;white-space:pre;line-height:1.55}
-.eav-line.eav-add{background:var(--addBg)}.eav-line.eav-del{background:var(--delBg)}
-.eav-hl{position:absolute;inset:0;background:var(--highlight);box-shadow:inset ${u(6)} 0 0 var(--accent)}
-.eav-line-in{position:relative;display:flex;padding-right:${u(24)}}
-.eav-num{flex:none;width:4.2ch;text-align:right;color:var(--muted);opacity:0.6;padding-right:1ch}
-.eav-mark{flex:none;width:2ch;text-align:center;font-weight:700}
-.eav-add .eav-mark{color:var(--good)}.eav-del .eav-mark{color:var(--bad)}
-.eav-line code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.eav-del code{text-decoration:line-through;text-decoration-color:rgba(248,113,113,0.55)}
-.eav-note{position:absolute;left:0;right:0;top:0;display:flex;gap:${u(20)};align-items:flex-start;font-size:${u(vertical ? 36 : 34)};line-height:1.35;font-weight:600;background:var(--surface);border-left:${u(6)} solid var(--accent);padding:${u(24)} ${u(28)};border-radius:${u(14)}}
-.eav-note-k{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(46)};height:${u(46)};border-radius:50%;background:var(--accent);color:var(--bg);font-size:${u(26)};font-weight:800}
-.eav-edges{position:absolute;left:0;top:0;overflow:visible}
-.eav-edge{fill:none;stroke:var(--muted);stroke-width:${u(4)}}
-.eav-edge-label{fill:var(--muted);font-size:${u(24)};font-family:'${theme.fonts.mono}',monospace}
-.eav-node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${u(10)};padding:${u(18)};border:${u(4)} solid;border-radius:${u(24)};background:var(--surface)}
-.eav-node-label{max-width:100%;font-size:${u(38)};font-weight:700;line-height:1.15;overflow-wrap:normal}
-.eav-node-sub{max-width:100%;font-size:${u(24)};line-height:1.3;color:var(--muted);font-family:'${theme.fonts.mono}',monospace;overflow-wrap:normal}
-.eav-nb{white-space:nowrap}
-.eav-ba{flex:1;display:flex;flex-direction:column;border-radius:${u(24)};padding:${u(34)} ${u(38)};background:var(--surface);border-top:${u(8)} solid}
-.eav-ba-before{border-color:var(--bad)}.eav-ba-after{border-color:var(--good)}
-.eav-ba-label{font-size:${u(30)};font-weight:800;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:${u(22)}}
-.eav-ba-before .eav-ba-label{color:var(--bad)}.eav-ba-after .eav-ba-label{color:var(--good)}
-.eav-ba ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:${u(18)}}
-.eav-ba li{font-size:${u(38)};line-height:1.3;font-weight:600}
-.eav-ba-arrow{align-self:center;font-size:${u(64)};color:var(--muted)}
-.eav-badge{position:absolute;top:${layout.chipTop.toFixed(1)}px;left:${layout.padLeft.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
-.eav-badge.eav-real{background:var(--good);color:var(--bg)}
-.eav-ev{position:absolute;top:${layout.chipTop.toFixed(1)}px;right:${layout.padRight.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
-.eav-cap{position:absolute;left:${layout.captionLeft.toFixed(1)}px;right:${layout.captionRight.toFixed(1)}px;bottom:${layout.captionBottom.toFixed(1)}px;display:flex;justify-content:center;z-index:10}
-.eav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
-.eav-progress{position:absolute;left:0;bottom:0;height:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:11}
-@keyframes eav-rise{from{opacity:0;transform:translateY(${u(28)})}to{opacity:1;transform:none}}
-@keyframes eav-fade{from{opacity:0}to{opacity:1}}
-@keyframes eav-pop{from{opacity:0;transform:scale(0.94)}to{opacity:1;transform:none}}
-@keyframes eav-slide-in{from{opacity:0;transform:translateX(${u(-36)})}to{opacity:1;transform:none}}
-@keyframes eav-grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes eav-tr-fade{from{opacity:0}to{opacity:1}}
-@keyframes eav-tr-push-left{from{transform:translateX(${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
-@keyframes eav-tr-push-right{from{transform:translateX(-${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
-@keyframes eav-tr-zoom-in{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}`;
+.aav-scene{position:absolute;inset:0;overflow:hidden}
+.aav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padRight.toFixed(1)}px ${layout.captionBand.toFixed(1)}px ${layout.padLeft.toFixed(1)}px;display:flex;flex-direction:column}
+.aav-h{margin:0 0 ${u(36)};font-size:${u(vertical ? 58 : 60)};font-weight:800;letter-spacing:-0.02em;line-height:1.1}
+.aav-kicker{font-size:${u(28)};font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:${u(22)}}
+.aav-title{margin:0;font-size:${u(vertical ? 92 : 96)};line-height:1.04;font-weight:800;letter-spacing:-0.03em;max-width:${u(1500)}}
+.aav-title-bar{width:${u(160)};height:${u(10)};border-radius:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));margin:${u(36)} 0 ${u(30)};transform-origin:left center}
+.aav-subtitle{font-size:${u(40)};color:var(--muted);max-width:${u(1300)};line-height:1.3}
+.aav-list{list-style:none;padding:0;display:flex;flex-direction:column;gap:${u(30)}}
+.aav-list li{display:flex;align-items:center;gap:${u(28)};font-size:${u(vertical ? 46 : 48)};line-height:1.25;font-weight:600}
+.aav-dot{flex:none;width:${u(18)};height:${u(18)};border-radius:50%;background:var(--accent);box-shadow:0 0 0 ${u(8)} rgba(125,211,252,0.15)}
+.aav-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(56)};height:${u(56)};border-radius:50%;background:var(--good);color:var(--bg);font-weight:800;font-size:${u(34)}}
+.aav-footer{margin-top:${u(24)};font-size:${u(30)};color:var(--muted)}
+.aav-chip{font-family:'${theme.fonts.mono}',monospace;font-size:0.8em;padding:0.15em 0.6em;border-radius:999px;background:var(--surface2);color:var(--muted);margin-left:auto}
+.aav-code{background:var(--surface);border-radius:${u(22)};overflow:hidden;box-shadow:0 ${u(24)} ${u(60)} rgba(0,0,0,0.35);font-family:'${theme.fonts.mono}',monospace}
+.aav-code-head{display:flex;align-items:center;gap:${u(18)};padding:${u(16)} ${u(24)};background:var(--surface2);font-size:${u(24)};color:var(--muted)}
+.aav-dots{display:flex;gap:${u(9)}}.aav-dots i{width:${u(13)};height:${u(13)};border-radius:50%;background:var(--muted);opacity:0.45}
+.aav-code-body{padding:${u(14)} 0}
+.aav-line{position:relative;white-space:pre;line-height:1.55}
+.aav-line.aav-add{background:var(--addBg)}.aav-line.aav-del{background:var(--delBg)}
+.aav-hl{position:absolute;inset:0;background:var(--highlight);box-shadow:inset ${u(6)} 0 0 var(--accent)}
+.aav-line-in{position:relative;display:flex;padding-right:${u(24)}}
+.aav-num{flex:none;width:4.2ch;text-align:right;color:var(--muted);opacity:0.6;padding-right:1ch}
+.aav-mark{flex:none;width:2ch;text-align:center;font-weight:700}
+.aav-add .aav-mark{color:var(--good)}.aav-del .aav-mark{color:var(--bad)}
+.aav-line code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.aav-del code{text-decoration:line-through;text-decoration-color:rgba(248,113,113,0.55)}
+.aav-note{position:absolute;left:0;right:0;top:0;display:flex;gap:${u(20)};align-items:flex-start;font-size:${u(vertical ? 36 : 34)};line-height:1.35;font-weight:600;background:var(--surface);border-left:${u(6)} solid var(--accent);padding:${u(24)} ${u(28)};border-radius:${u(14)}}
+.aav-note-k{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(46)};height:${u(46)};border-radius:50%;background:var(--accent);color:var(--bg);font-size:${u(26)};font-weight:800}
+.aav-edges{position:absolute;left:0;top:0;overflow:visible}
+.aav-edge{fill:none;stroke:var(--muted);stroke-width:${u(4)}}
+.aav-edge-label{fill:var(--muted);font-size:${u(24)};font-family:'${theme.fonts.mono}',monospace}
+.aav-node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${u(10)};padding:${u(18)};border:${u(4)} solid;border-radius:${u(24)};background:var(--surface)}
+.aav-node-label{max-width:100%;font-size:${u(38)};font-weight:700;line-height:1.15;overflow-wrap:normal}
+.aav-node-sub{max-width:100%;font-size:${u(24)};line-height:1.3;color:var(--muted);font-family:'${theme.fonts.mono}',monospace;overflow-wrap:normal}
+.aav-nb{white-space:nowrap}
+.aav-ba{flex:1;display:flex;flex-direction:column;border-radius:${u(24)};padding:${u(34)} ${u(38)};background:var(--surface);border-top:${u(8)} solid}
+.aav-ba-before{border-color:var(--bad)}.aav-ba-after{border-color:var(--good)}
+.aav-ba-label{font-size:${u(30)};font-weight:800;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:${u(22)}}
+.aav-ba-before .aav-ba-label{color:var(--bad)}.aav-ba-after .aav-ba-label{color:var(--good)}
+.aav-ba ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:${u(18)}}
+.aav-ba li{font-size:${u(38)};line-height:1.3;font-weight:600}
+.aav-ba-arrow{align-self:center;font-size:${u(64)};color:var(--muted)}
+.aav-badge{position:absolute;top:${layout.chipTop.toFixed(1)}px;left:${layout.padLeft.toFixed(1)}px;padding:${u(8)} ${u(20)};border-radius:${u(10)};background:var(--badge);color:var(--badgeInk);font-size:${u(24)};font-weight:800;letter-spacing:0.12em;text-transform:uppercase;z-index:5}
+.aav-badge.aav-real{background:var(--good);color:var(--bg)}
+.aav-ev{position:absolute;top:${layout.chipTop.toFixed(1)}px;right:${layout.padRight.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
+.aav-cap{position:absolute;left:${layout.captionLeft.toFixed(1)}px;right:${layout.captionRight.toFixed(1)}px;bottom:${layout.captionBottom.toFixed(1)}px;display:flex;justify-content:center;z-index:10}
+.aav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
+.aav-progress{position:absolute;left:0;bottom:0;height:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:11}
+@keyframes aav-rise{from{opacity:0;transform:translateY(${u(28)})}to{opacity:1;transform:none}}
+@keyframes aav-fade{from{opacity:0}to{opacity:1}}
+@keyframes aav-pop{from{opacity:0;transform:scale(0.94)}to{opacity:1;transform:none}}
+@keyframes aav-slide-in{from{opacity:0;transform:translateX(${u(-36)})}to{opacity:1;transform:none}}
+@keyframes aav-grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes aav-tr-fade{from{opacity:0}to{opacity:1}}
+@keyframes aav-tr-push-left{from{transform:translateX(${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
+@keyframes aav-tr-push-right{from{transform:translateX(-${(W * 0.08).toFixed(0)}px);opacity:0}to{transform:none;opacity:1}}
+@keyframes aav-tr-zoom-in{from{transform:scale(1.06);opacity:0}to{transform:none;opacity:1}}
+@keyframes aav-tr-zoom-out{from{transform:scale(0.94);opacity:0}to{transform:none;opacity:1}}
+.aav-portal{position:absolute;inset:0;z-index:8;opacity:0;pointer-events:none}
+@keyframes aav-portal-in{from{opacity:0}to{opacity:1}}
+@keyframes aav-portal-out{from{opacity:1}to{opacity:0}}
+.aav-bg{position:absolute;inset:0;overflow:hidden}
+.aav-bg img,.aav-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.aav-bg-dim{position:absolute;inset:0;background:var(--bg)}`;
 }
 
 /**
@@ -186,6 +194,18 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   };
   const evidence = new Map((spec.evidence ?? []).map((e) => [e.id, e]));
 
+  // Color of a board node, for the dives from a board into a detail and back (see sketchFlow).
+  const portalColor = (rootId, nodeId) => {
+    const root = spec.scenes.find((s) => s.id === rootId);
+    if (!root) return null;
+    try {
+      const node = layoutFor(root, spec, { kit, runDir }).nodes.find((n) => n.id === nodeId);
+      return node ? nodeFill(node, root.props.board ?? 'light') : null;
+    } catch {
+      return null;
+    }
+  };
+
   const clips = [];
   const css = [];
   const srt = [];
@@ -193,8 +213,9 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   let cueN = 0;
   for (const [i, scene] of spec.scenes.entries()) {
     const impl = SCENES[scene.type];
-    if (!impl) throw new EavError(`scene type without a renderer: ${scene.type}`);
+    if (!impl) throw new AavError(`scene type without a renderer: ${scene.type}`);
     const cls = `s${i}`;
+    const flow = sketchFlow(spec, i, { kit, runDir, frame });
     const ctx = {
       cls,
       W,
@@ -217,6 +238,8 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
       rough,
       handFont: "'Virgil', 'Segoe Print', 'Comic Sans MS', cursive",
       sketchLayout: SKETCH_SCENES.has(scene.type) ? layoutFor(scene, spec, { kit, runDir }) : null,
+      sketchFlow: flow,
+      boardTheme: SKETCH_SCENES.has(scene.type) ? boardRoot(scene, spec).props.board : undefined,
     };
     if (scene.type === 'UIDemoScene' && media(scene.props.media)?.kind === 'video') {
       // Fallback frame under the video, in case the scene lasts longer than the recording (long narration).
@@ -233,44 +256,81 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
       const rel = `assets/${cls}-poster.jpg`;
       if (extractFrame(m.file, Math.max(0, span.end - 0.08), path.join(compDir, rel))) ctx.poster = rel;
     }
+    if (scene.type === 'MediaScene' && media(scene.props.media)?.kind === 'video') {
+      // The frame the video stops on (pauseAt), or its last frame if the scene outlasts it.
+      const m = media(scene.props.media);
+      const from = scene.props.mediaStart ?? 0;
+      const stop = scene.props.pauseAt !== undefined ? from + scene.props.pauseAt : Math.min(from + scene.duration, m.duration ?? from + scene.duration) - 0.08;
+      const at = Math.max(0, Math.min(stop, (m.duration ?? stop + 1) - 0.08));
+      const rel = `assets/${cls}-poster.jpg`;
+      if (extractFrame(m.file, at, path.join(compDir, rel))) ctx.poster = rel;
+    }
     const out = impl.render(scene, ctx);
     if (out.css) css.push(out.css);
     const tr = scene.transitionIn ?? 'cut';
-    const trStyle = tr !== 'cut' ? `animation:eav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
-    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : ['UIDemoScene', 'MediaClipScene'].includes(scene.type) ? scene.props.media : null);
+    const trStyle = tr !== 'cut' ? `animation:aav-tr-${tr} ${tr === 'fade' ? 0.7 : 0.5}s cubic-bezier(.2,.7,.2,1) 0s both` : '';
+    const sceneAsset = assets.get(scene.type === 'DiagramScene' ? scene.props.asset : ['UIDemoScene', 'MediaClipScene', 'MediaScene'].includes(scene.type) ? scene.props.media : null);
     const simulated = scene.simulated || Boolean(sceneAsset?.simulated);
     const captured = !simulated && ['UIDemoScene', 'MediaClipScene'].includes(scene.type) && sceneAsset?.provenance === 'captured';
     const original = !simulated && !captured && scene.type === 'MediaClipScene' && ['user', 'downloaded'].includes(sceneAsset?.provenance);
     const evs = (scene.evidenceIds ?? []).map((id) => evidence.get(id)).filter(Boolean);
     const evChip = evs.length
-      ? `<div class="eav-ev" style="animation:eav-fade .5s ease-out .6s both">${esc(strings.source)}: ${esc(evidenceLabel(evs[0]))}${evs.length > 1 ? ` +${evs.length - 1}` : ''}</div>`
+      ? `<div class="aav-ev" style="animation:aav-fade .5s ease-out .6s both">${esc(strings.source)}: ${esc(evidenceLabel(evs[0]))}${evs.length > 1 ? ` +${evs.length - 1}` : ''}</div>`
       : '';
     const badge = simulated
-      ? `<div class="eav-badge">${esc(strings.simulated)}</div>`
+      ? `<div class="aav-badge">${esc(strings.simulated)}</div>`
       : captured
-        ? `<div class="eav-badge eav-real">${esc(strings.captured)}</div>`
+        ? `<div class="aav-badge aav-real">${esc(strings.captured)}</div>`
         : original
-          ? `<div class="eav-badge eav-real">${esc(strings.original)}</div>`
+          ? `<div class="aav-badge aav-real">${esc(strings.original)}</div>`
           : '';
     const start = Math.round(t * 1000) / 1000;
-    clips.push(`<div id="scene-${esc(scene.id)}" class="clip eav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
-<div class="eav-in" style="${trStyle}">
+    // Background: the user's photo or video behind any scene, dimmed so the text stays readable.
+    let bg = '';
+    if (scene.background?.media && assetSrc.has(scene.background.media)) {
+      const b = scene.background;
+      const m = media(b.media) ?? {};
+      const dim = b.dim ?? 0.72;
+      let layer;
+      if (m.kind === 'video') {
+        const from = b.mediaStart ?? 0;
+        const play = Math.round(Math.max(0.1, Math.min(scene.duration, (m.duration ?? from + scene.duration) - from)) * 1000) / 1000;
+        const rel = `assets/${cls}-bg.jpg`;
+        const still = extractFrame(m.file, Math.max(0, from + play - 0.08), path.join(compDir, rel)) ? `<img src="${esc(rel)}" alt=""/>` : '';
+        layer = `${still}<video id="${cls}-bg" class="clip" src="${esc(assetSrc.get(b.media))}" muted playsinline data-start="${start}" data-duration="${play}" data-media-start="${from}" data-track-index="5"></video>`;
+      } else {
+        layer = `<img src="${esc(assetSrc.get(b.media))}" alt="" style="animation:${cls}-bgkb ${scene.duration}s linear 0s both"/>`;
+        css.push(`@keyframes ${cls}-bgkb{from{transform:scale(1.02)}to{transform:scale(1.09)}}`);
+      }
+      bg = `<div class="aav-bg"${trStyle ? ` style="${trStyle}"` : ''}>${layer}<div class="aav-bg-dim" style="opacity:${dim}"></div></div>\n`;
+    }
+    // Dive into a board node and back: the node's color covers the cut between the board and its detail.
+    const portals = [];
+    const cover = (color, end) => color && portals.push(end
+      ? `<div class="aav-portal" style="background:${color};animation:aav-portal-in ${PORTAL_FADE}s ease-in ${Math.max(0, scene.duration - PORTAL_FADE).toFixed(2)}s both"></div>`
+      : `<div class="aav-portal" style="background:${color};animation:aav-portal-out ${PORTAL_FADE + 0.1}s ease-out 0.1s both"></div>`);
+    if (flow.exit) cover(portalColor(boardRoot(scene, spec).id, flow.exit), true);
+    if (flow.enter) cover(portalColor(boardRoot(scene, spec).id, flow.enter), false);
+    if (flow.detailIn) cover(portalColor(flow.detailIn.board, flow.detailIn.node), false);
+    if (flow.detailOut) cover(portalColor(flow.detailOut.board, flow.detailOut.node), true);
+    clips.push(`<div id="scene-${esc(scene.id)}" class="clip aav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
+${bg}<div class="aav-in" style="${trStyle}">
 ${out.html}
 </div>
-${badge}${evChip}
+${badge}${evChip}${portals.join('')}
 </div>`);
     for (const cue of captionCues(scene)) {
       cueN++;
       const s = Math.round((t + cue.start) * 1000) / 1000;
       const d = Math.round((cue.end - cue.start) * 1000) / 1000;
-      clips.push(`<div id="cap-${cueN}" class="clip eav-cap" data-start="${s}" data-duration="${d}" data-track-index="2"><span>${esc(cue.text)}</span></div>`);
+      clips.push(`<div id="cap-${cueN}" class="clip aav-cap" data-start="${s}" data-duration="${d}" data-track-index="2"><span>${esc(cue.text)}</span></div>`);
       srt.push(`${cueN}\n${srtTime(t + cue.start)} --> ${srtTime(t + cue.end)}\n${cue.text}\n`);
     }
     t += scene.duration;
   }
   const total = totalDuration(spec);
-  clips.push(`<div id="progress" class="clip eav-progress" data-start="0" data-duration="${total}" data-track-index="3" style="animation:eav-progress ${total}s linear 0s both"></div>`);
-  css.push('@keyframes eav-progress{from{width:0}to{width:100%}}');
+  clips.push(`<div id="progress" class="clip aav-progress" data-start="0" data-duration="${total}" data-track-index="3" style="animation:aav-progress ${total}s linear 0s both"></div>`);
+  css.push('@keyframes aav-progress{from{width:0}to{width:100%}}');
 
   const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:";
   const html = `<!doctype html>

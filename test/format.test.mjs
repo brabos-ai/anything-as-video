@@ -5,10 +5,10 @@ import test from 'node:test';
 import { ASPECTS, frameLayout, parseEntry, placementTable, resolveFormat, sizeProblems, specFormats } from '../cli/src/lib/format.mjs';
 import { validateSpec } from '../cli/src/lib/spec.mjs';
 import { lintDirection } from '../cli/src/lib/direction.mjs';
-import { eav, json, tmpDir } from './helpers/run.mjs';
+import { aav, json, tmpDir } from './helpers/run.mjs';
 
 // Video sizes: aspects, placements (where the video is posted) and free sizes.
-const KIT = path.resolve('kit/.eav');
+const KIT = path.resolve('kit/.aav');
 
 function spec(format, scenes) {
   return {
@@ -131,7 +131,7 @@ test('variants: strings and objects, names are folder-safe, a size listed twice 
 });
 
 test('spec validation: presets, placements and free sizes; bad ones get a hint', () => {
-  const run = tmpDir('eav-format-');
+  const run = tmpDir('aav-format-');
   const v = (format) => validateSpec(spec(format), { kit: KIT, runDir: run });
   for (const ok of [{ preset: 'landscape' }, { preset: '4:5' }, { preset: '2:3' }, { placement: 'youtube-shorts' }, { width: 1080, height: 1620 }, { preset: '9:16', variants: ['instagram-reels', '4:5', { width: 1280, height: 720 }] }]) {
     const r = v(ok);
@@ -159,15 +159,15 @@ test('direction: a long code line fails in every size the spec renders', () => {
   assert.ok(lenRule(tall).length >= lenRule(wide).length, 'adding a tall size can only make the line rules stricter');
 });
 
-test('eav formats lists aspects and placements; one name shows its safe area', () => {
-  const all = json(eav(['formats', '--json']));
+test('aav formats lists aspects and placements; one name shows its safe area', () => {
+  const all = json(aav(['formats', '--json']));
   assert.ok(all.aspects.some((a) => a.id === '4:5'));
   assert.ok(all.placements.some((p) => p.id === 'instagram-reels'));
-  const one = eav(['formats', 'youtube-shorts']);
+  const one = aav(['formats', 'youtube-shorts']);
   assert.equal(one.code, 0, one.out);
   assert.match(one.out, /1080x1920/);
   assert.match(one.out, /covered by the app: top \d+px/);
-  const bad = eav(['formats', 'reelz']);
+  const bad = aav(['formats', 'reelz']);
   assert.equal(bad.code, 1);
   assert.match(bad.out, /instagram-reels/);
   assert.ok(fs.existsSync(path.join(KIT, 'formats', 'placements.json')));

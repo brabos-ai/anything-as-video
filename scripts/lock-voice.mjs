@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates kit/.eav/voice/requirements.lock.txt: pinned versions and every hash published on PyPI.
+// Generates kit/.aav/voice/requirements.lock.txt: pinned versions and every hash published on PyPI.
 // Usage: node scripts/lock-voice.mjs   (needs network access and curl)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,5 +29,5 @@ for (const [name, version] of Object.entries(PINS)) {
   if (!hashes.length) throw new Error(`${name} ${version}: no wheel on PyPI`);
   lines.push(`${name}==${version} \\`, ...hashes.map((h, i) => `    --hash=sha256:${h}${i < hashes.length - 1 ? ' \\' : ''}`));
 }
-fs.writeFileSync(path.join(ROOT, 'kit/.eav/voice/requirements.lock.txt'), lines.join('\n') + '\n');
+fs.writeFileSync(path.join(ROOT, 'kit/.aav/voice/requirements.lock.txt'), lines.join('\n') + '\n');
 console.log(`ok: ${Object.keys(PINS).length} packages`);

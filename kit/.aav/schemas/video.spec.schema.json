@@ -1,0 +1,1937 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anything-as-video/schemas/video.spec.schema.json",
+  "title": "video.spec.json (schemaVersion 1)",
+  "description": "The whole video as JSON. The only contract between the planning session and the render session.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "meta",
+    "format",
+    "evidence",
+    "scenes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "language",
+        "recipe"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "language": {
+          "enum": [
+            "pt-BR",
+            "en-US"
+          ]
+        },
+        "audience": {
+          "type": "string"
+        },
+        "recipe": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Format chosen from direction/formats.md, or \"mixed\" when the video combines several (each scene may name its own with recipe)"
+        },
+        "recipeReason": {
+          "type": "string",
+          "description": "Why this format was chosen"
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "true while the spec is a generated draft not yet reviewed by the agent"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Free text: pr, log, reel, spreadsheet, chat or anything else"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Size of the video. Give a preset (aspect), a placement, or width and height. variants renders the same script in more sizes.",
+      "anyOf": [
+        {
+          "required": [
+            "preset"
+          ]
+        },
+        {
+          "required": [
+            "placement"
+          ]
+        },
+        {
+          "required": [
+            "width",
+            "height"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "width": [
+          "height"
+        ],
+        "height": [
+          "width"
+        ]
+      },
+      "properties": {
+        "preset": {
+          "description": "Aspect of the frame: 16:9, 9:16, 4:5, 1:1, 3:4 (or the old names landscape, vertical, square, portrait). Any other N:M ratio gets a short side of 1080 px.",
+          "anyOf": [
+            {
+              "enum": [
+                "landscape",
+                "vertical",
+                "square",
+                "portrait",
+                "16:9",
+                "9:16",
+                "4:5",
+                "1:1",
+                "3:4"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?:[1-9][0-9]?$"
+            }
+          ]
+        },
+        "placement": {
+          "description": "Where the video is shown, from kit/.aav/formats/placements.json (instagram-reels, linkedin-feed, youtube-shorts...). Sets the size and the safe area the QA checks.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "width": {
+          "description": "Free width in pixels (even, 320 to 3840). Give width and height together, instead of preset.",
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 3840,
+          "multipleOf": 2
+        },
+        "height": {
+          "description": "Free height in pixels (even, 320 to 3840). Give width and height together, instead of preset.",
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 3840,
+          "multipleOf": 2
+        },
+        "fps": {
+          "enum": [
+            24,
+            25,
+            30,
+            60
+          ],
+          "default": 30
+        },
+        "variants": {
+          "description": "More sizes rendered from the same spec, each to formats/<name>/: placement ids, aspects (\"4:5\"), sizes (\"1080x1620\") or objects like format.",
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([a-z0-9][a-z0-9-]*|[1-9][0-9]?[:x][1-9][0-9]?|[0-9]{3,4}x[0-9]{3,4})$"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "preset": {
+                    "description": "Aspect of the frame: 16:9, 9:16, 4:5, 1:1, 3:4 (or the old names landscape, vertical, square, portrait). Any other N:M ratio gets a short side of 1080 px.",
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "landscape",
+                          "vertical",
+                          "square",
+                          "portrait",
+                          "16:9",
+                          "9:16",
+                          "4:5",
+                          "1:1",
+                          "3:4"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]?:[1-9][0-9]?$"
+                      }
+                    ]
+                  },
+                  "placement": {
+                    "description": "Where the video is shown, from kit/.aav/formats/placements.json (instagram-reels, linkedin-feed, youtube-shorts...). Sets the size and the safe area the QA checks.",
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "width": {
+                    "description": "Free width in pixels (even, 320 to 3840). Give width and height together, instead of preset.",
+                    "type": "integer",
+                    "minimum": 320,
+                    "maximum": 3840,
+                    "multipleOf": 2
+                  },
+                  "height": {
+                    "description": "Free height in pixels (even, 320 to 3840). Give width and height together, instead of preset.",
+                    "type": "integer",
+                    "minimum": 320,
+                    "maximum": 3840,
+                    "multipleOf": 2
+                  }
+                },
+                "dependentRequired": {
+                  "width": [
+                    "height"
+                  ],
+                  "height": [
+                    "width"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "theme": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "default": "default"
+    },
+    "voice": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "const": "kokoro"
+        },
+        "voice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z]{2}_[a-z0-9]+$",
+          "description": "Kokoro voice, in the same language as meta.language (see voice/catalog.json in the kit): pt-BR uses pm_alex (default) or pf_dora; en-US uses af_heart (default), am_michael, am_fenrir, af_bella or am_puck. null or missing = the default voice for the language"
+        },
+        "lexicon": {
+          "type": "array",
+          "description": "pronunciations for this video only, on top of the kit voice/lexicon.json. In pt-BR, spell the foreign term the way a Brazilian says it (e.g. Kubernetes -> cubernétis, a pt-BR respelling). Only changes the audio; captions and screen use the original text",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "match",
+              "say"
+            ],
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "say": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "ignoreCase": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2,
+          "description": "speech speed (1 = normal)"
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scene"
+      }
+    }
+  },
+  "$defs": {
+    "localPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!\\\\)(?!.*(^|/)\\.\\.(/|$)).+$",
+      "description": "Relative path inside the run folder. URLs, absolute paths and .. are rejected."
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "path": {
+          "$ref": "#/$defs/localPath"
+        },
+        "provenance": {
+          "enum": [
+            "captured",
+            "downloaded",
+            "generated",
+            "user"
+          ]
+        },
+        "simulated": {
+          "type": "boolean",
+          "default": false
+        },
+        "license": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "width in pixels (image or video)"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "height in pixels (image or video)"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "duration in seconds (video)"
+        },
+        "hasAudio": {
+          "type": "boolean",
+          "description": "the media has an audio track (video or audio)"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origin",
+            "sha256"
+          ],
+          "description": "Where the user media came from (aav ingest). Required for user or downloaded media shown on screen.",
+          "properties": {
+            "origin": {
+              "enum": [
+                "file",
+                "url"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "description": "source file name"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https?://[^?#]*(\\?v=[A-Za-z0-9_-]+)?$",
+              "description": "source page, without query (only ?v= is kept)"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "sha256 of the original file, before normalization"
+            },
+            "rights": {
+              "enum": [
+                "confirmed",
+                "user-provided"
+              ],
+              "description": "confirmed: the user confirmed they have the right to reuse it (required for URL); user-provided: file handed over by the user"
+            },
+            "ingestedAt": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            }
+          }
+        },
+        "role": {
+          "enum": [
+            "quote",
+            "material"
+          ],
+          "description": "quote (default): media quoted as itself (MediaClipScene, with the original-clip badge); material: the user's own picture, logo, print or video used to explain (MediaScene, background, logo), with no badge"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "what the picture or video shows, in plain words, so the plan knows where it fits"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "claim",
+        "ref"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "enum": [
+            "code",
+            "observed",
+            "inference",
+            "web"
+          ]
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "lines": {
+              "type": "string",
+              "pattern": "^[0-9]+(-[0-9]+)?$"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "material": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "time": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?-[0-9]+(\\.[0-9]+)?$",
+              "description": "quoted segment of a video or audio, in seconds (e.g. 12.4-18)"
+            },
+            "accessed": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "day the web page was read (YYYY-MM-DD); required for web evidence shown in a SourcesScene"
+            },
+            "quote": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "short excerpt of the page that supports the claim (aav source add --quote checks it against the page)"
+            }
+          }
+        }
+      }
+    },
+    "sceneBase": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "duration",
+        "props"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "enum": [
+            "TitleScene",
+            "BulletScene",
+            "CodeDiffScene",
+            "DiagramScene",
+            "DataFlowScene",
+            "BeforeAfterScene",
+            "ResultScene",
+            "UIDemoScene",
+            "MediaClipScene",
+            "MediaScene",
+            "LogTimelineScene",
+            "TerminalScene",
+            "ChartScene",
+            "SourcesScene",
+            "MindMapScene",
+            "GraphScene"
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 120
+        },
+        "transitionIn": {
+          "type": "string",
+          "description": "Vocabulary in direction/transitions.md (cut, fade, push-left, push-right, zoom-in, zoom-out)"
+        },
+        "chapter": {
+          "type": "boolean",
+          "description": "Marks the start of a chapter (allows fade)"
+        },
+        "narration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "simulated": {
+          "type": "boolean"
+        },
+        "props": {
+          "type": "object"
+        },
+        "recipe": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Format this part of the video follows (direction/formats.md); a video may mix formats"
+        },
+        "detailOf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scene",
+            "node"
+          ],
+          "description": "This scene explains one node of a board (MindMapScene or GraphScene) in detail: the board before it dives into the node, and a board scene after it with props.continues comes back out of the node",
+          "properties": {
+            "scene": {
+              "type": "string",
+              "description": "id of the board scene"
+            },
+            "node": {
+              "type": "string",
+              "description": "id of the node on that board"
+            }
+          }
+        },
+        "background": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "media"
+          ],
+          "description": "The user's picture or video behind the scene, dimmed",
+          "properties": {
+            "media": {
+              "type": "string",
+              "description": "id of an image or video asset"
+            },
+            "dim": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "how much of the background color covers it (default 0.72; below 0.55 text gets hard to read)"
+            },
+            "mediaStart": {
+              "type": "number",
+              "minimum": 0,
+              "description": "second of the video where the background starts"
+            }
+          }
+        }
+      }
+    },
+    "scene": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/sceneBase"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "TitleScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/TitleScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BulletScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/BulletScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CodeDiffScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/CodeDiffScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DiagramScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/DiagramScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DataFlowScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/DataFlowScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BeforeAfterScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/BeforeAfterScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ResultScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/ResultScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "UIDemoScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/UIDemoScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MediaClipScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MediaClipScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MediaScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MediaScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "LogTimelineScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/LogTimelineScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "TerminalScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/TerminalScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ChartScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/ChartScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "SourcesScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/SourcesScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MindMapScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/MindMapScene"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GraphScene"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props/GraphScene"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "props": {
+      "TitleScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "string",
+            "description": "id of an image asset (the user's logo) shown above the title"
+          }
+        }
+      },
+      "BulletScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "bullets"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "bullets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "CodeDiffScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "lines"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "startLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "text"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "add",
+                    "del",
+                    "ctx"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "lines"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lines": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "reveal": {
+            "type": "string",
+            "description": "Entry effect for the code (direction/effects.md)"
+          }
+        }
+      },
+      "DiagramScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "string",
+            "description": "id of an SVG or image asset"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "description": "Effect (direction/effects.md)"
+          }
+        }
+      },
+      "DataFlowScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "sub": {
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "default",
+                    "accent",
+                    "good",
+                    "bad"
+                  ]
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BeforeAfterScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/$defs/props/side"
+          },
+          "after": {
+            "$ref": "#/$defs/props/side"
+          },
+          "afterAt": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "side": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "points"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResultScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "footer": {
+            "type": "string"
+          }
+        }
+      },
+      "UIDemoScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "Captured screen (screenshot or recording) with click highlights and zoom. Media comes from aav capture.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id of a .png, .jpg, .webp or .mp4 asset"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "second of the recording where the scene starts"
+          },
+          "frame": {
+            "enum": [
+              "browser",
+              "none"
+            ],
+            "default": "browser"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "address bar text (without query)"
+          },
+          "highlights": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "box"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "until": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "box": {
+                  "$ref": "#/$defs/box"
+                },
+                "kind": {
+                  "type": "string",
+                  "default": "click",
+                  "description": "Vocabulary in direction/effects.md"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "zoom": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "box"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "until": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "box": {
+                  "$ref": "#/$defs/box"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 1.1,
+                  "maximum": 3
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      },
+      "MediaClipScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "Segment of user media (video, image or audio) from aav ingest, with the quoted time shown on screen. Use it to show the original before explaining.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id of a video (.mp4/.webm), image (.png/.jpg/.webp) or audio (.m4a/.mp3/.wav) asset"
+          },
+          "visual": {
+            "type": "string",
+            "description": "for audio: id of an image shown instead (e.g. the waveform generated by aav ingest)"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "second of the media where the segment starts"
+          },
+          "mediaEnd": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "second of the media where the segment ends (default: start + scene duration)"
+          },
+          "audio": {
+            "enum": [
+              "original",
+              "muted"
+            ],
+            "default": "original",
+            "description": "original: the segment sound goes into the soundtrack (no narration in this scene); muted: picture only"
+          },
+          "frame": {
+            "type": "string",
+            "default": "auto",
+            "description": "Vocabulary in direction/effects.md (auto, phone, window, none)"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "quoted sentence from the segment, shown alongside"
+          },
+          "notes": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "text"
+              ],
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "transcript": {
+            "type": "array",
+            "maxItems": 60,
+            "description": "spoken lines of the segment with times relative to the scene start; they become the captions when audio is original",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start",
+                "end",
+                "text"
+              ],
+              "properties": {
+                "start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      },
+      "MediaScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "media"
+        ],
+        "description": "The user's own material (photo, logo, print, short video) used to explain, not quoted: no badge, no quoted time. Steps zoom into parts of it; a video can stop on a frame (pauseAt) while the narration explains it.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "media": {
+            "type": "string",
+            "description": "id of an image (.png .jpg .webp .svg) or video (.mp4 .webm) asset, best with role material"
+          },
+          "fit": {
+            "enum": [
+              "contain",
+              "cover"
+            ],
+            "default": "contain",
+            "description": "contain: the whole picture; cover: fills the area, cropping the edges"
+          },
+          "frame": {
+            "type": "string",
+            "default": "none",
+            "description": "Vocabulary in direction/effects.md (none, auto, phone, window)"
+          },
+          "mediaStart": {
+            "type": "number",
+            "minimum": 0,
+            "description": "video: second where the scene starts"
+          },
+          "pauseAt": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "video: second of the scene where the video stops on its frame"
+          },
+          "motion": {
+            "enum": [
+              "drift",
+              "still"
+            ],
+            "default": "drift",
+            "description": "image without zoom steps: drift slowly (default) or stay still"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sentence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Narration sentence (1-based) this step goes with: the camera moves when that sentence starts"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Fixed start in seconds, relative to the scene"
+                },
+                "box": {
+                  "$ref": "#/$defs/box",
+                  "description": "part of the media to zoom into, in pixels of the original file; without box the camera shows the whole media again"
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 1.1,
+                  "maximum": 4,
+                  "description": "zoom for the box; lowered when it is too big for the whole box to stay in view"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "short label shown under the media during the step (7 words or fewer)"
+                },
+                "mark": {
+                  "enum": [
+                    "box",
+                    "none"
+                  ],
+                  "description": "box (default): outline the zoomed part"
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      },
+      "LogTimelineScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "events"
+        ],
+        "description": "Log events in time order, with the level and the log line each one came from. Use the events aav plan wrote in inputs/log/<id>/events.json.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "log file inside the run (inputs/log/<id>/<file>); with it, aav checks that each event's line says what the event says"
+          },
+          "gapSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "show a +Ns marker between events at least this far apart (default 5)"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "time",
+                "text"
+              ],
+              "properties": {
+                "time": {
+                  "type": "string",
+                  "description": "clock time as in the log (HH:MM:SS) or a label such as L12"
+                },
+                "level": {
+                  "enum": [
+                    "debug",
+                    "info",
+                    "warn",
+                    "error",
+                    "fatal"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "line in the source log"
+                },
+                "highlight": {
+                  "type": "boolean"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "TerminalScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "description": "Terminal session: commands typed and their output. Lines come from a session recorded by aav plan --terminal (inputs/terminal/session.json); anything else must be marked simulated.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "session file inside the run (inputs/terminal/session.json)"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "window": {
+            "type": "string",
+            "description": "text in the window bar (default: terminal)"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "text"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "cmd",
+                    "out",
+                    "err",
+                    "skip"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "highlight": {
+                  "type": "boolean"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "ChartScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Numbers compared (bar) or over time (line). With source, aav checks each value against the data table that aav plan extracted from the document or spreadsheet.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bar",
+              "line"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 12,
+            "description": "unit shown with the values (%, ms, R$, USD...)"
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "caption": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "labelColumn",
+              "valueColumn"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "tables.json inside the run (inputs/doc/<id>/tables.json)"
+              },
+              "table": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "table index (from 0) or name; default 0"
+              },
+              "labelColumn": {
+                "type": "string"
+              },
+              "valueColumn": {
+                "type": "string"
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "value"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "highlight": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SourcesScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "The sources behind the video (usually the closing of a researched topic). Each item points to a web evidence entry with url and accessed date.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "evidence"
+              ],
+              "properties": {
+                "evidence": {
+                  "type": "string",
+                  "description": "id of a web evidence entry"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "title shown (default: the evidence label or claim)"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "MindMapScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "mermaid": {
+            "type": "string",
+            "description": "Mermaid mindmap text (first line \"mindmap\"). Laid out by aav itself, no browser needed."
+          },
+          "layout": {
+            "type": "string",
+            "description": "id of a .sketch.json asset made by aav diagram --sketch (use instead of mermaid)"
+          },
+          "board": {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "Whiteboard color (default light)"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/sketchStep"
+            }
+          },
+          "continues": {
+            "type": "string",
+            "description": "id of an earlier MindMapScene: keep drawing the same board, with what it already showed (use instead of mermaid or layout)"
+          }
+        }
+      },
+      "GraphScene": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string",
+            "description": "id of a .sketch.json asset made by aav diagram <file.mmd> --sketch (Mermaid flowchart/graph laid out by Mermaid)"
+          },
+          "board": {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "Whiteboard color (default light)"
+          },
+          "reveal": {
+            "enum": [
+              "all",
+              "steps"
+            ],
+            "description": "all: the whole graph is drawn at the start (default); steps: nodes appear as the steps focus on them"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/sketchStep"
+            }
+          },
+          "continues": {
+            "type": "string",
+            "description": "id of an earlier GraphScene: keep drawing the same board, with what it already showed (use instead of layout)"
+          }
+        }
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "description": "rectangle in pixels of the captured media",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "sketchStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "focus"
+      ],
+      "properties": {
+        "focus": {
+          "description": "Node id, list of node ids, or \"all\" (zoom back out to the whole board). In a MindMapScene, focusing a node also opens it (shows its children).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "sentence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Narration sentence (1-based) that talks about this step: the camera moves when that sentence starts (real voice timing after the voice pass)."
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fixed start in seconds, relative to the scene (use sentence when there is narration)."
+        },
+        "reveal": {
+          "description": "Extra nodes to draw at this step (GraphScene with reveal \"steps\"), or \"all\".",
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

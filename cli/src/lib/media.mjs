@@ -5,7 +5,7 @@ import { run } from './util.mjs';
 export const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov']);
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg']);
 export const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.oga', '.aac', '.flac', '.opus']);
-/** Extensions that eav ingest accepts as input (video becomes a normalized .mp4). */
+/** Extensions that aav ingest accepts as input (video becomes a normalized .mp4). */
 export const INGEST_VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.mkv', '.m4v', '.avi']);
 
 export function mediaKind(file) {

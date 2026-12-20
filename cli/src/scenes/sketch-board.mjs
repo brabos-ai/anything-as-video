@@ -21,6 +21,12 @@ const PALETTES = {
 
 const GRAPH_COLORS = { diamond: 'yellow', cylinder: 'green', circle: 'violet', ellipse: 'violet', stadium: 'cyan', hexagon: 'orange' };
 
+/** Fill color of a node on a light or dark board: the color a dive into that node fades through. */
+export function nodeFill(node, board = 'light') {
+  const pal = PALETTES[board] ?? PALETTES.light;
+  return pal.fill[node?.color ?? GRAPH_COLORS[node?.shape] ?? 'blue'] ?? pal.fill.blue;
+}
+
 function hash(s) {
   let h = 2166136261;
   for (const ch of String(s)) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
@@ -91,8 +97,9 @@ function textSvg(lines, x, y, size, color, table, family) {
 // elements with the composition's global time: every delay inside the SVG adds the clip start.
 let OFFSET = 0;
 const t2 = (x) => (Math.max(0, x) + OFFSET).toFixed(2);
-const draw = (at, dur = 0.55) => `stroke-dasharray:1;animation:sk-draw ${dur}s cubic-bezier(.3,.1,.3,1) ${t2(at)}s both`;
-const fade = (at, dur = 0.35) => `animation:eav-fade ${dur}s ease-out ${t2(at)}s both`;
+// a node carried over from the board scene before (reveal time below 0) is on the board from the first frame
+const draw = (at, dur = 0.55) => (at < 0 ? '' : `stroke-dasharray:1;animation:sk-draw ${dur}s cubic-bezier(.3,.1,.3,1) ${t2(at)}s both`);
+const fade = (at, dur = 0.35) => (at < 0 ? '' : `animation:aav-fade ${dur}s ease-out ${t2(at)}s both`);
 
 /** Camera keyframes: ease between framings, flying out and back in when the jump is far. */
 function cameraCss(name, duration, states, bw, bh) {
@@ -139,12 +146,12 @@ export function renderBoard(scene, ctx, layout) {
   OFFSET = ctx.start ?? 0;
   const rough = ctx.rough;
   const gen = rough.generator();
-  const pal = PALETTES[p.board ?? 'light'] ?? PALETTES.light;
+  const pal = PALETTES[p.board ?? ctx.boardTheme ?? 'light'] ?? PALETTES.light;
   const table = handWidths(ctx.kit);
   const family = ctx.handFont ?? 'Virgil';
   const frame = { area: ctx.area, unit: ctx.unit };
   const board = boardRect(frame, Boolean(p.title));
-  const plan = planSketch(scene, layout, board, ctx.unit);
+  const plan = planSketch(scene, layout, board, ctx.unit, ctx.sketchFlow ?? {});
   const { states, reveal } = plan;
   const times = states.map((s) => s.at);
   const eTimes = edgeTimes(layout, reveal);
@@ -162,7 +169,7 @@ export function renderBoard(scene, ctx, layout) {
     const at = Math.max(0, Math.min(...ts) - 0.2);
     const { strokes } = toSvg(gen, [gen.rectangle(g.x, g.y, g.w, g.h, { seed: hash(`g${g.id}`), roughness: 0.8, stroke: pal.muted, strokeWidth: 1.6, strokeLineDash: [10, 8] })], { stroke: pal.muted, width: 1.6 });
     const label = g.label ? `<text x="${(g.x + 14).toFixed(1)}" y="${(g.y + 26).toFixed(1)}" font-family="${family}" font-size="18" fill="${pal.muted}">${esc(g.label)}</text>` : '';
-    parts.push(`<g data-g="${esc(g.id)}"${g.label ? ` data-sk-box="${[g.x + g.w / 2, g.y + g.h / 2, g.w, g.h].map((v) => +v.toFixed(1)).join(',')}" data-sk-shape="group"` : ''} style="${fade(at, 0.5)}">${strokes.map((s) => `${s}/>`).join('')}${label}</g>`);
+    parts.push(`<g data-g="${esc(g.id)}"${g.label ? ` data-sk-box="${[g.x + g.w / 2, g.y + g.h / 2, g.w, g.h].map((v) => +v.toFixed(1)).join(',')}" data-sk-shape="group"` : ''} style="${fade(Math.min(...ts) < 0 ? -1 : at, 0.5)}">${strokes.map((s) => `${s}/>`).join('')}${label}</g>`);
     void gi;
   }
   // edges
@@ -237,8 +244,9 @@ export function renderBoard(scene, ctx, layout) {
     for (const x of gen.toPaths(ring)) parts.push(`<path d="${slim(x.d)}" fill="none" stroke="${pal.ring}" stroke-width="3" stroke-linecap="round" pathLength="1" style="stroke-dasharray:1;animation:${anim.join(',')}"/>`);
   });
 
-  // Where the camera rests at each step and what is in focus there, for the QA text-fit check.
-  const checkStates = states.map((st) => ({ at: +st.at.toFixed(2), s: st.cam.s, cx: +st.cam.cx.toFixed(1), cy: +st.cam.cy.toFixed(1), bw: +board.w.toFixed(1), bh: +board.h.toFixed(1), focus: st.focus ? [...st.focus] : null }));
+  // Where the camera rests at each step and what is in focus there, for the QA text-fit check
+  // (not the dive into a node, where the node is meant to fill the frame).
+  const checkStates = states.filter((st) => !st.portal).map((st) => ({ at: +st.at.toFixed(2), s: st.cam.s, cx: +st.cam.cx.toFixed(1), cy: +st.cam.cy.toFixed(1), bw: +board.w.toFixed(1), bh: +board.h.toFixed(1), focus: st.focus ? [...st.focus] : null }));
   css.push(cameraCss(`${cls}-cam`, scene.duration, states, board.w, board.h));
   css.push(`.${cls} .sk-board{position:absolute;left:${board.x.toFixed(1)}px;top:${board.y.toFixed(1)}px;width:${board.w.toFixed(1)}px;height:${board.h.toFixed(1)}px;border-radius:${ctx.u(22)};background:${pal.board};overflow:hidden;box-shadow:0 ${ctx.u(20)} ${ctx.u(60)} rgba(0,0,0,0.35)}
 .${cls} .sk-board svg{position:absolute;left:0;top:0}
@@ -246,7 +254,7 @@ export function renderBoard(scene, ctx, layout) {
 @keyframes sk-out{from{opacity:1}to{opacity:0}}`);
   const svg = `<svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}"><g class="sk-cam" data-sk-states="${esc(JSON.stringify(checkStates))}" style="animation:${cls}-cam ${scene.duration}s linear ${t2(0)}s both">${parts.join('\n')}</g></svg>`;
   return {
-    html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:eav-fade .4s ease-out 0s both">${svg}</div>`,
+    html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:aav-fade .4s ease-out 0s both">${svg}</div>`,
     css: css.join('\n'),
   };
 }

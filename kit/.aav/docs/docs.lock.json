@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "engine": "markitdown",
+  "description": "Document and spreadsheet conversion (phase 6). aav setup --docs creates a Python environment and installs MarkItDown with the pdf, docx, pptx and xlsx extras from PyPI, with every version and hash pinned in requirements.lock.txt. After that conversion runs without network. CSV and TSV need none of this: aav reads them directly.",
+  "python": { "min": "3.12", "max": "3.13" },
+  "requirements": "docs/requirements.lock.txt",
+  "converter": "docs/convert.py",
+  "formats": [".pdf", ".docx", ".pptx", ".xlsx", ".xls"],
+  "packages": {
+    "markitdown": { "version": "0.1.10", "license": "MIT", "source": "microsoft/markitdown" },
+    "magika": { "version": "1.0.3", "license": "Apache-2.0" },
+    "onnxruntime": { "version": "1.32.0", "license": "MIT" },
+    "pdfminer-six": { "version": "20260107", "license": "MIT" },
+    "pdfplumber": { "version": "0.11.11", "license": "MIT" },
+    "pypdfium2": { "version": "5.15.2", "license": "Apache-2.0 OR BSD-3-Clause (bundles PDFium, BSD-3-Clause)" },
+    "mammoth": { "version": "1.13.1", "license": "BSD-2-Clause" },
+    "python-pptx": { "version": "1.0.2", "license": "MIT" },
+    "openpyxl": { "version": "3.1.5", "license": "MIT" },
+    "pandas": { "version": "3.1.2", "license": "BSD-3-Clause" },
+    "numpy": { "version": "2.5.5", "license": "BSD-3-Clause and others" },
+    "lxml": { "version": "6.2.1", "license": "BSD-3-Clause" },
+    "pillow": { "version": "13.0.0", "license": "MIT-CMU" },
+    "cryptography": { "version": "51.0.1", "license": "Apache-2.0 OR BSD-3-Clause" },
+    "beautifulsoup4": { "version": "4.15.0", "license": "MIT" },
+    "markdownify": { "version": "1.2.4", "license": "MIT" },
+    "others": { "license": "MIT, BSD, Apache-2.0, PSF or MPL-2.0 (certifi)", "note": "the rest of requirements.lock.txt: requests, urllib3, idna, charset-normalizer, certifi, cffi, pycparser, protobuf, flatbuffers, defusedxml, et-xmlfile, xlsxwriter, cobble, click, soupsieve, typing-extensions, packaging, python-dateutil, tzdata" }
+  }
+}

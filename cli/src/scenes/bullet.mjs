@@ -7,11 +7,11 @@ export function render(scene, ctx) {
   const items = p.bullets
     .map((b, i) => {
       const text = typeof b === 'string' ? b : b.text;
-      return `<li style="${anim('eav-slide-in', times[i], 0.55)}"><span class="eav-dot"></span><span>${textNoBreak(text)}</span></li>`;
+      return `<li style="${anim('aav-slide-in', times[i], 0.55)}"><span class="aav-dot"></span><span>${textNoBreak(text)}</span></li>`;
     })
     .join('\n');
   return {
-    html: `${sceneTitle(p.title, ctx)}<ul class="eav-list">${items}</ul>`,
-    css: `.${ctx.cls} .eav-list{margin:auto 0}`,
+    html: `${sceneTitle(p.title, ctx)}<ul class="aav-list">${items}</ul>`,
+    css: `.${ctx.cls} .aav-list{margin:auto 0}`,
   };
 }

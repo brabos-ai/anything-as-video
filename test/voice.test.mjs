@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { eav, fakeHome, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
+import { aav, fakeHome, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
 import { narrationSentences } from '../cli/src/lib/timing.mjs';
 import { loadLexicon, mixNarration, modelSources, prepareNarration, readWav, spokenText, voiceLanguage, voiceLock, writeWav } from '../cli/src/lib/voice.mjs';
 
-// The real voice (Kokoro) needs the model, downloaded by "eav setup --voice".
-// These tests use EAV_VOICE_STUB=1: one tone per word, just to check timing, captions and mixing.
-const KIT = path.resolve('kit/.eav');
+// The real voice (Kokoro) needs the model, downloaded by "aav setup --voice".
+// These tests use AAV_VOICE_STUB=1: one tone per word, just to check timing, captions and mixing.
+const KIT = path.resolve('kit/.aav');
 
 function voiceSpec() {
   return {
@@ -39,21 +39,21 @@ test('sentences and caption blocks', () => {
 
 test('without setup, the voice shows as not installed and render fails at the voice step', () => {
   const { env } = fakeHome();
-  const run = tmpDir('eav-voice-');
+  const run = tmpDir('aav-voice-');
   fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(voiceSpec()));
-  const r = eav(['render', run, '--json'], { env: { ...env, EAV_VOICE_STUB: '', EAV_VOICE_DIR: path.join(run, 'no-voice') } });
+  const r = aav(['render', run, '--json'], { env: { ...env, AAV_VOICE_STUB: '', AAV_VOICE_DIR: path.join(run, 'no-voice') } });
   const res = json(r);
   if (res.step === 'voice') {
     assert.equal(res.status, 'failed');
     assert.match(res.message, /voice is not installed/);
-    assert.match(res.next, /eav setup --voice/);
+    assert.match(res.next, /aav setup --voice/);
   } else assert.match(res.message, /dependencies|engine/i);
 });
 
 test('narration stretches the scene, times the captions and mixes the track', () => {
-  const run = tmpDir('eav-voice-');
+  const run = tmpDir('aav-voice-');
   fs.mkdirSync(path.join(run, 'logs'), { recursive: true });
-  process.env.EAV_VOICE_STUB = '1';
+  process.env.AAV_VOICE_STUB = '1';
   try {
     const v = prepareNarration({ spec: voiceSpec(), runDir: run, kit: KIT });
     const [a, b, c] = v.spec.scenes;
@@ -87,21 +87,21 @@ test('narration stretches the scene, times the captions and mixes the track', ()
     prepareNarration({ spec: voiceSpec(), runDir: run, kit: KIT });
     assert.equal(fs.readdirSync(path.join(run, 'audio')).filter((f) => f.endsWith('.wav')).length, before);
   } finally {
-    delete process.env.EAV_VOICE_STUB;
+    delete process.env.AAV_VOICE_STUB;
   }
 });
 
 test('wav: writes and reads back', () => {
-  const f = path.join(tmpDir('eav-wav-'), 'x.wav');
+  const f = path.join(tmpDir('aav-wav-'), 'x.wav');
   writeWav(f, Int16Array.from([0, 1000, -1000, 32767]));
   assert.deepEqual([...readWav(f).samples], [0, 1000, -1000, 32767]);
 });
 
-const skip = process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
+const skip = process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
 test('render with voice: MP4 with AAC, captions on the speech and QA passed', { skip, timeout: 600000 }, () => {
-  const run = tmpDir('eav-voice-e2e-');
+  const run = tmpDir('aav-voice-e2e-');
   fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(voiceSpec()));
-  const r = eav(['render', run, '--quality', 'draft', '--json'], { env: { EAV_VOICE_STUB: '1' }, timeout: 600000 });
+  const r = aav(['render', run, '--quality', 'draft', '--json'], { env: { AAV_VOICE_STUB: '1' }, timeout: 600000 });
   const res = json(r);
   assert.equal(res.status, 'done', r.out);
   assert.equal(res.voice.test, true);
@@ -122,14 +122,14 @@ test('render with voice: MP4 with AAC, captions on the speech and QA passed', { 
 test('lexicon: acronyms that espeak misreads become letters, only in the audio', () => {
   const lex = loadLexicon(KIT, 'pt-br');
   assert.equal(spokenText('O CI verde e o QA confere o JSON.', lex), 'O cê i verde e o quê a confere o djêison.');
-  assert.equal(spokenText('Um comando, o eav, e a CLI.', lex), 'Um comando, o é a vê, e a cê éle i.');
-  assert.equal(spokenText('Este PR tira o everything-as-video do papel.', lex), 'Este pê érre tira o évritin éz vídeo do papel.');
+  assert.equal(spokenText('Um comando, o aav, e a CLI.', lex), 'Um comando, o á á vê, e a cê éle i.');
+  assert.equal(spokenText('Este PR tira o anything-as-video do papel.', lex), 'Este pê érre tira o énitin éz vídeo do papel.');
   // whole word: nothing changes inside another word
-  assert.equal(spokenText('CIDADE, eavx, x-eav e CLI-tool.', lex), 'CIDADE, eavx, x-eav e CLI-tool.');
+  assert.equal(spokenText('CIDADE, aavx, x-aav e CLI-tool.', lex), 'CIDADE, aavx, x-aav e CLI-tool.');
   assert.deepEqual(loadLexicon(KIT, 'xx-yy'), []);
 });
 
-test('model sources: GitHub first, with pinned hashes; EAV_VOICE_SOURCE picks one', () => {
+test('model sources: GitHub first, with pinned hashes; AAV_VOICE_SOURCE picks one', () => {
   const lock = voiceLock(KIT);
   const all = modelSources(lock);
   assert.deepEqual(all.map((s) => s.name), ['github', 'huggingface']);
@@ -137,13 +137,13 @@ test('model sources: GitHub first, with pinned hashes; EAV_VOICE_SOURCE picks on
   assert.equal(gh.repo, 'thewh1teagle/kokoro-onnx');
   assert.match(gh.files.model.sha256, /^[0-9a-f]{64}$/);
   assert.match(gh.files.voices.sha256, /^[0-9a-f]{64}$/);
-  process.env.EAV_VOICE_SOURCE = 'huggingface';
+  process.env.AAV_VOICE_SOURCE = 'huggingface';
   try {
     assert.deepEqual(modelSources(lock).map((s) => s.name), ['huggingface']);
-    process.env.EAV_VOICE_SOURCE = 'nothing';
+    process.env.AAV_VOICE_SOURCE = 'nothing';
     assert.throws(() => modelSources(lock), /is not in the lock/);
   } finally {
-    delete process.env.EAV_VOICE_SOURCE;
+    delete process.env.AAV_VOICE_SOURCE;
   }
   // old lock (v1, no sources) still works as Hugging Face
   const v1 = { model: { source: 'https://huggingface.co', repo: 'onnx-community/Kokoro-82M-v1.0-ONNX', revision: null, files: { model: { path: 'onnx/model.onnx', sha256: null } }, voices: {} } };

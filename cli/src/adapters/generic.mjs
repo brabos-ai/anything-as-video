@@ -5,7 +5,7 @@ import { redact } from '../lib/secrets.mjs';
 
 const TEXT_EXT = new Set(['.txt', '.md', '.log', '.json', '.csv', '.tsv', '.yml', '.yaml', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.py', '.rb', '.go', '.rs', '.java', '.kt', '.cs', '.php', '.sh', '.sql', '.html', '.css', '.xml', '.toml', '.ini', '.env', '.srt', '.vtt', '.patch', '.diff']);
 const MAX_BYTES = 20 * 1024 * 1024;
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.eav', 'dist', 'build', '.venv', '__pycache__']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.aav', 'dist', 'build', '.venv', '__pycache__']);
 
 // Draft text that ends up on screen or in the narration. The 'pt-BR' entry is used for pt-BR videos,
 // so it stays Portuguese; every other language gets the English text.
@@ -54,7 +54,7 @@ export function collectGeneric(inputs, runDir) {
     if (exists(abs) && fs.statSync(abs).isFile()) {
       const size = fs.statSync(abs).size;
       const dest = path.join(runDir, 'inputs', `${n}-${path.basename(abs)}`);
-      const media = ['video', 'audio', 'image'].includes(kindOf(abs)) ? `; to quote it in the video: eav ingest "${abs}" --run <run>` : '';
+      const media = ['video', 'audio', 'image'].includes(kindOf(abs)) ? `; to quote it in the video: aav ingest "${abs}" --run <run>` : '';
       if (size > budget) {
         materials.push({ id: `m${n}`, kind: kindOf(abs), ref: abs, bytes: size, copied: false, note: `too large to copy; the agent reads it in place${media}` });
         continue;

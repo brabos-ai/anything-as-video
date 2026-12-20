@@ -2,7 +2,7 @@ node_modules/
 dist/
 release/
 demo-out/
-/.eav/
+/.aav/
 *.log
 .DS_Store
 /.setup.json
@@ -10,3 +10,6 @@ demo-out/
 # example media drawn by scripts/make-fixtures.mjs (the repository holds no video, audio or raster images)
 /examples/specs/**/assets/reel.mp4
 /examples/specs/**/assets/screen-mock.png
+/examples/specs/**/assets/logo.png
+/examples/specs/**/assets/shop.png
+/examples/specs/**/assets/app-clip.mp4

@@ -36,6 +36,39 @@ const RECIPES = {
     ].join(','),
     '-frames:v', '1', out,
   ],
+  // 480x240 logo: a dark tile with an orange mark and two bars standing for the wordmark
+  'logo.png': (out) => [
+    '-f', 'lavfi', '-i', 'color=c=0x1e2336:s=480x240:d=1',
+    '-vf', [
+      'drawbox=x=40:y=60:w=120:h=120:color=0xf08a24:t=fill',
+      'drawbox=x=70:y=90:w=60:h=60:color=0x1e2336:t=fill',
+      'drawbox=x=190:y=80:w=240:h=36:color=white:t=fill',
+      'drawbox=x=190:y=134:w=160:h=24:color=0xb8bfd6:t=fill',
+    ].join(','),
+    '-frames:v', '1', out,
+  ],
+  // 960x640 shop front: sky, wall, a sign, a door and two windows
+  'shop.png': (out) => [
+    '-f', 'lavfi', '-i', 'color=c=0xbfd9ee:s=960x640:d=1',
+    '-vf', [
+      'drawbox=x=0:y=200:w=960:h=440:color=0xe9dcc7:t=fill',
+      'drawbox=x=280:y=230:w=400:h=80:color=0x1e2336:t=fill',
+      'drawbox=x=300:y=250:w=60:h=40:color=0xf08a24:t=fill',
+      'drawbox=x=420:y=380:w=120:h=260:color=0x6b4a2e:t=fill',
+      'drawbox=x=120:y=380:w=220:h=150:color=0x9cc3de:t=fill',
+      'drawbox=x=620:y=380:w=220:h=150:color=0x9cc3de:t=fill',
+    ].join(','),
+    '-frames:v', '1', out,
+  ],
+  // 4 s landscape clip, 320x180 at 12 fps, no sound: an empty screen, then a card appears at 2 s
+  'app-clip.mp4': (out) => [
+    '-f', 'lavfi', '-i', 'color=c=0xf3f4f8:s=320x180:r=12:d=4',
+    '-vf', [
+      'drawbox=x=0:y=0:w=320:h=24:color=0x1e2336:t=fill',
+      "drawbox=x=60:y=50:w=200:h=100:color=0xf08a24:t=fill:enable='gte(t,2)'",
+    ].join(','),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', out,
+  ],
 };
 
 /** Every file the example specs need that a recipe can draw. */
@@ -62,7 +95,7 @@ export function makeFixtures({ force = false, quiet = false } = {}) {
   const todo = fixtureTargets().filter((t) => force || !fs.existsSync(t.out));
   if (!todo.length) return [];
   const probe = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' });
-  if (probe.status !== 0) throw new Error('FFmpeg is needed to draw the example media (reel.mp4, screen-mock.png).');
+  if (probe.status !== 0) throw new Error('FFmpeg is needed to draw the example media (reel.mp4, screen-mock.png, logo.png, shop.png, app-clip.mp4).');
   for (const t of todo) {
     fs.mkdirSync(path.dirname(t.out), { recursive: true });
     const tmp = `${t.out}.tmp${path.extname(t.out)}`;

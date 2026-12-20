@@ -1,11 +1,11 @@
-// Builds the project demo video shown on the README: what eav is, how an agent uses it, several
+// Builds the project demo video shown on the README: what aav is, how an agent uses it, several
 // kinds of input (a PR, a running app, a log, a spreadsheet), the voice and the checks, in one run,
 // the way a planning session would do it:
-// 1. eav plan with the README, the example PR, a log, a spreadsheet and a real terminal session;
-// 2. eav diagram for the two sessions; 3. a spec skeleton and eav capture --add-to-spec on the sample app;
-// 4. the scenes, written from what the adapters collected; 5. eav spec validate + eav render --offline.
+// 1. aav plan with the README, the example PR, a log, a spreadsheet and a real terminal session;
+// 2. aav diagram for the two sessions; 3. a spec skeleton and aav capture --add-to-spec on the sample app;
+// 4. the scenes, written from what the adapters collected; 5. aav spec validate + aav render --offline.
 // The video is not committed: it goes to demo-out/ (ignored by git) and is uploaded to GitHub by hand.
-// Needs `eav setup` and `eav setup --voice` (unless --no-voice). POSIX only (the terminal session calls `eav`).
+// Needs `aav setup` and `aav setup --voice` (unless --no-voice). POSIX only (the terminal session calls `aav`).
 // Usage: node scripts/make-readme-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline] [--no-voice]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -25,14 +25,14 @@ const quality = flag('--quality') ?? 'looks';
 const offline = !args.includes('--no-offline');
 const voice = !args.includes('--no-voice');
 const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(ROOT, 'demo-out', 'readme-demo'));
-if (process.platform === 'win32') throw new Error('make-readme-demo runs on Linux or macOS (the terminal session calls eav through a shell script).');
+if (process.platform === 'win32') throw new Error('make-readme-demo runs on Linux or macOS (the terminal session calls aav through a shell script).');
 
-// The terminal session shows `eav ...` as a user types it: a small shim on PATH runs this checkout.
-const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eav-shim-'));
-fs.writeFileSync(path.join(shimDir, 'eav'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, 'cli', 'bin', 'eav.mjs')}" "$@"\n`, { mode: 0o755 });
+// The terminal session shows `aav ...` as a user types it: a small shim on PATH runs this checkout.
+const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aav-shim-'));
+fs.writeFileSync(path.join(shimDir, 'aav'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(ROOT, 'cli', 'bin', 'aav.mjs')}" "$@"\n`, { mode: 0o755 });
 const env = { ...process.env, PATH: `${shimDir}${path.delimiter}${process.env.PATH}`, NODE_NO_WARNINGS: '1' };
-const eav = (...a) => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), ...a], { stdio: 'inherit', env, cwd: ROOT });
+const aav = (...a) => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'aav.mjs'), ...a], { stdio: 'inherit', env, cwd: ROOT });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 const read = (f) => JSON.parse(fs.readFileSync(path.join(out, f), 'utf8'));
@@ -42,11 +42,11 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
 // 1. One run with every input. The PR is the example repository from the tests (fictional signup code).
-const repo = makePrRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'eav-fixture-')));
-const runsDir = path.join(ROOT, '.eav', 'runs');
+const repo = makePrRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'aav-fixture-')));
+const runsDir = path.join(ROOT, '.aav', 'runs');
 const runsBefore = new Set(fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : []);
 try {
-  eav(
+  aav(
     'plan',
     'README.md',
     'examples/adapters/checkout.log',
@@ -56,15 +56,15 @@ try {
     '--repo',
     repo.dir,
     '--terminal',
-    'eav spec validate examples/specs/valid/tour',
+    'aav spec validate examples/specs/valid/tour',
     '--terminal',
-    'eav qa examples/specs/valid/tour --spec-only',
+    'aav qa examples/specs/valid/tour --spec-only',
     '--terminal',
-    'eav qa examples/specs/bad-direction/too-much-text --spec-only',
+    'aav qa examples/specs/bad-direction/too-much-text --spec-only',
     '--cwd',
     ROOT,
     '--title',
-    'everything-as-video',
+    'anything-as-video',
     '--lang',
     'en-US',
     '--out',
@@ -91,7 +91,7 @@ fs.writeFileSync(
   capture --> spec[("video.spec.json + local assets")] --> compose
 `,
 );
-eav('diagram', mmd, '--run', out, '--id', 'sessions');
+aav('diagram', mmd, '--run', out, '--id', 'sessions');
 
 // Evidence from the README copy in the run: the line where a sentence of the README sits.
 const materials = read('materials.json');
@@ -118,11 +118,11 @@ const specFile = path.join(out, 'video.spec.json');
 const spec = {
   schemaVersion: 1,
   meta: {
-    title: 'everything-as-video',
+    title: 'anything-as-video',
     language: 'en-US',
     audience: 'developers who use a coding agent and land on the repository page',
     recipe: 'explainer',
-    recipeReason: 'Project demo for the README: what eav is, how an agent uses it, a tour of the inputs with real data, the voice and the checks.',
+    recipeReason: 'Project demo for the README: what aav is, how an agent uses it, a tour of the inputs with real data, the voice and the checks.',
     sources: [
       { kind: 'repository', ref: 'README.md', note: 'what the project does, from its README' },
       { kind: 'pr', ref: repo.range, note: 'example repository created by test/fixtures/pr-repo.mjs' },
@@ -135,12 +135,12 @@ const spec = {
   format: { preset: 'landscape', fps: 30 },
   theme: 'default',
   voice: voice ? { engine: 'kokoro', voice: 'af_heart', speed: 1 } : null,
-  assets: [{ id: 'sessions', path: 'assets/sessions.svg', provenance: 'generated', note: 'generated with eav diagram from sessions.mmd' }],
+  assets: [{ id: 'sessions', path: 'assets/sessions.svg', provenance: 'generated', note: 'generated with aav diagram from sessions.mmd' }],
   evidence: [],
   scenes: [],
 };
 fs.writeFileSync(specFile, JSON.stringify(spec, null, 2) + '\n');
-eav('capture', path.join(ROOT, 'examples', 'demo-app', 'capture.json'), '--run', out, '--add-to-spec');
+aav('capture', path.join(ROOT, 'examples', 'demo-app', 'capture.json'), '--run', out, '--add-to-spec');
 
 // 4. The scenes.
 const cap = JSON.parse(fs.readFileSync(path.join(out, 'capture', 'signup', 'capture.json'), 'utf8'));
@@ -166,12 +166,12 @@ merged.evidence.push(
   fromReadme('ev-evidence', 'The agent analyzes the material and gathers evidence for everything the video will say.', '**Evidence-based analysis:**'),
   fromReadme('ev-flow', 'The plan becomes a JSON spec that a separate session renders with the tools in the repository.', '**Isolated rendering:**'),
   fromReadme('ev-sessions', 'The analysis runs with network access; rendering runs in a separate session that reads only the spec and local assets.', 'Rendering happens in a separate session'),
-  fromReadme('ev-skill', 'In the agent, the video is requested with the /eav-explain skill.', 'ask for the video with the `/eav-explain` skill'),
-  fromReadme('ev-ingest', 'eav ingest brings in a video, reel, image or audio with local transcription.', '`eav ingest` brings into the run'),
-  fromReadme('ev-adapters', 'Adapters read documents and spreadsheets, websites and researched topics.', 'eav plan --site https://example.com'),
+  fromReadme('ev-skill', 'In the agent, the video is requested with the /aav-explain skill.', 'ask for the video with the `/aav-explain` skill'),
+  fromReadme('ev-ingest', 'aav ingest brings in a video, reel, image or audio with local transcription.', '`aav ingest` brings into the run'),
+  fromReadme('ev-adapters', 'Adapters read documents and spreadsheets, websites and researched topics.', 'aav plan --site https://example.com'),
   fromReadme('ev-voice', 'With voice in the spec, Kokoro narrates the video and the voice must match the language.', 'in the spec, the video is narrated'),
   fromReadme('ev-languages', 'The same spec renders with or without voice, in en-US and pt-BR.', 'the same spec renders with or without voice'),
-  fromReadme('ev-install', 'One command installs eav and the skills for Claude Code and Codex.', 'curl -fsSL https://raw.githubusercontent.com/brabos-ai/everything-as-video/main/install.sh'),
+  fromReadme('ev-install', 'One command installs aav and the skills for Claude Code and Codex.', 'curl -fsSL https://raw.githubusercontent.com/brabos-ai/anything-as-video/main/install.sh'),
   fromReadme('ev-output', 'The render delivers video.mp4, captions.srt, a contact sheet and a QA report.', 'The render delivers'),
   { id: 'ev-pr-validate', type: 'code', claim: 'In the example PR, signup returns 422 when isValidEmail fails.', ref: prRef('src/signup.js', '5-7') },
   { id: 'ev-pr-normalize', type: 'code', claim: 'In the example PR, the email is trimmed and lowercased before saving.', ref: prRef('src/signup.js', '8') },
@@ -189,14 +189,14 @@ merged.scenes = [
     type: 'TitleScene',
     duration: 6,
     transitionIn: 'fade',
-    narration: 'This is everything-as-video. Ask your coding agent to explain anything, and watch the video.',
-    props: { kicker: 'Skills and a CLI for coding agents', title: 'everything-as-video', subtitle: 'Explain anything. Get a narrated video.' },
+    narration: 'This is anything-as-video. Ask your coding agent to explain anything, and watch the video.',
+    props: { kicker: 'Skills and a CLI for coding agents', title: 'anything-as-video', subtitle: 'Explain anything. Get a narrated video.' },
   },
   {
     id: 'why',
     type: 'BeforeAfterScene',
     duration: 11,
-    narration: 'Long pull requests, noisy logs and silent recordings are hard to follow. eav turns them into a short video, and every claim comes from evidence.',
+    narration: 'Long pull requests, noisy logs and silent recordings are hard to follow. aav turns them into a short video, and every claim comes from evidence.',
     evidenceIds: ['ev-evidence'],
     props: {
       title: 'From a wall of text to a video',
@@ -211,12 +211,12 @@ merged.scenes = [
     duration: 15.5,
     chapter: true,
     transitionIn: 'push-left',
-    narration: 'You ask your agent with the eav explain skill. It reads the material, writes down evidence for every claim, picks a format, and describes the whole video as a JSON spec. Then eav renders it and checks the result.',
+    narration: 'You ask your agent with the aav explain skill. It reads the material, writes down evidence for every claim, picks a format, and describes the whole video as a JSON spec. Then aav renders it and checks the result.',
     evidenceIds: ['ev-skill', 'ev-evidence', 'ev-flow', 'ev-output'],
     props: {
       title: 'How it works',
       nodes: [
-        { id: 'ask', label: 'Request', sub: '/eav-explain', at: 0.4 },
+        { id: 'ask', label: 'Request', sub: '/aav-explain', at: 0.4 },
         { id: 'evidence', label: 'Evidence', sub: 'analysis.json', at: 3 },
         { id: 'plan', label: 'Plan', sub: 'format and scenes', at: 5.5 },
         { id: 'spec', label: 'Spec', sub: 'video.spec.json', tone: 'accent', at: 8 },
@@ -238,7 +238,7 @@ merged.scenes = [
     duration: 10.5,
     narration: 'Planning runs with network access. Rendering runs in a separate session that reads only the spec and local files, with the network blocked.',
     evidenceIds: ['ev-sessions'],
-    props: { title: 'Two sessions', asset: 'sessions', effect: 'zoom-in', caption: 'Diagram generated with eav diagram' },
+    props: { title: 'Two sessions', asset: 'sessions', effect: 'zoom-in', caption: 'Diagram generated with aav diagram' },
   },
   {
     id: 'pr',
@@ -278,7 +278,7 @@ merged.scenes = [
     type: 'UIDemoScene',
     duration: r2(uiEnd - uiStart),
     transitionIn: 'push-left',
-    narration: 'Give it a running app, and eav capture clicks through it in a local browser. It records real screens, highlights each click and masks the password.',
+    narration: 'Give it a running app, and aav capture clicks through it in a local browser. It records real screens, highlights each click and masks the password.',
     evidenceIds: ['ev-signup-recording', 'ev-signup-error', 'ev-signup-success'],
     props: {
       title: 'A running app',
@@ -363,26 +363,26 @@ merged.scenes = [
     type: 'TerminalScene',
     duration: 12,
     transitionIn: 'push-left',
-    narration: 'Before anything renders, eav checks the spec. Every factual scene needs evidence, and the direction rules catch problems like too much text on screen.',
+    narration: 'Before anything renders, aav checks the spec. Every factual scene needs evidence, and the direction rules catch problems like too much text on screen.',
     evidenceIds: ['ev-terminal-1', 'ev-terminal-2', 'ev-terminal-3'],
-    props: { title: 'Checked before it renders', source: 'inputs/terminal/session.json', window: 'everything-as-video', lines: termLines },
+    props: { title: 'Checked before it renders', source: 'inputs/terminal/session.json', window: 'anything-as-video', lines: termLines },
   },
   {
     id: 'result',
     type: 'ResultScene',
     duration: 6,
     transitionIn: 'fade',
-    narration: 'Install it, ask your agent, get the video. This one was made with eav.',
+    narration: 'Install it, ask your agent, get the video. This one was made with aav.',
     evidenceIds: ['ev-install', 'ev-skill', 'ev-output'],
     props: {
       title: 'Try it',
       points: ['One command installs the skills', 'Ask your agent for a video', 'Get the MP4, captions and QA report'],
-      footer: 'github.com/brabos-ai/everything-as-video',
+      footer: 'github.com/brabos-ai/anything-as-video',
     },
   },
 ];
 fs.writeFileSync(specFile, JSON.stringify(merged, null, 2) + '\n');
 fs.rmSync(shimDir, { recursive: true, force: true });
-eav('spec', 'validate', out);
-eav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []), ...(voice ? [] : ['--no-voice']));
+aav('spec', 'validate', out);
+aav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []), ...(voice ? [] : ['--no-voice']));
 console.log(`\nDemo ready at ${path.join(out, 'video.mp4')}`);

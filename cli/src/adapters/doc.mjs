@@ -7,7 +7,7 @@ import { chartColumns, makeTable, parseDelimited, parseMarkdownTables, parseNumb
 
 /**
  * Document and spreadsheet adapter: PDF, Word, PowerPoint and Excel become Markdown through MarkItDown
- * (eav setup --docs); CSV and TSV are read directly. Every table becomes data in tables.json, which
+ * (aav setup --docs); CSV and TSV are read directly. Every table becomes data in tables.json, which
  * ChartScene points to so its numbers can be checked against the file.
  */
 
@@ -75,7 +75,7 @@ export function collectDocs(files, runDir, { kit, opts = {}, startId = 1 } = {})
         tables = parseMarkdownTables(md);
       } else {
         note = conv.reason === 'not-installed'
-          ? 'not converted: run "eav setup --docs" to turn it into text and tables (the original is in inputs/)'
+          ? 'not converted: run "aav setup --docs" to turn it into text and tables (the original is in inputs/)'
           : `MarkItDown could not convert it: ${conv.detail ?? 'unknown error'}`;
       }
     }

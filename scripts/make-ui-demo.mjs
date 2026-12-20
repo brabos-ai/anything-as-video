@@ -1,6 +1,6 @@
 // Builds the phase 3 demo video with real screens, going through the planning session flow:
-// eav plan (materials) -> eav capture --add-to-spec (sample app running) -> scenes from capture.json
-// -> eav spec validate -> eav render --offline.
+// aav plan (materials) -> aav capture --add-to-spec (sample app running) -> scenes from capture.json
+// -> aav spec validate -> aav render --offline.
 // Usage: node scripts/make-ui-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline] [--no-voice]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,19 +18,19 @@ const quality = flag('--quality') ?? 'looks';
 const offline = !args.includes('--no-offline');
 const voice = !args.includes('--no-voice');
 const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(ROOT, 'demo-out', 'ui-demo'));
-const eav = (...a) => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), ...a], { stdio: 'inherit' });
+const aav = (...a) => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'aav.mjs'), ...a], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 const r2 = (x) => Math.round(x * 100) / 100;
 
 fs.rmSync(out, { recursive: true, force: true });
-eav('plan', path.join(APP, 'public', 'app.js'), '--title', 'Orchard signup validates the email', '--out', out);
+aav('plan', path.join(APP, 'public', 'app.js'), '--title', 'Orchard signup validates the email', '--out', out);
 
 // Spec skeleton written by the agent; the capture merges in the assets and the observed evidence.
 const specFile = path.join(out, 'video.spec.json');
 const spec = {
-  $schema: 'https://everything-as-video/schemas/video.spec.schema.json',
+  $schema: 'https://anything-as-video/schemas/video.spec.schema.json',
   schemaVersion: 1,
   meta: {
     title: 'Orchard signup validates the email',
@@ -55,7 +55,7 @@ const spec = {
   scenes: [],
 };
 fs.writeFileSync(specFile, JSON.stringify(spec, null, 2) + '\n');
-eav('capture', path.join(APP, 'capture.json'), '--run', out, '--add-to-spec');
+aav('capture', path.join(APP, 'capture.json'), '--run', out, '--add-to-spec');
 
 // The agent reads capture.json and picks the recording segments.
 const cap = JSON.parse(fs.readFileSync(path.join(out, 'capture', 'signup', 'capture.json'), 'utf8'));
@@ -144,6 +144,6 @@ merged.scenes = [
   },
 ];
 fs.writeFileSync(specFile, JSON.stringify(merged, null, 2) + '\n');
-eav('spec', 'validate', out);
-eav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []), ...(voice ? [] : ['--no-voice']));
+aav('spec', 'validate', out);
+aav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []), ...(voice ? [] : ['--no-voice']));
 console.log(`\nDemo ready at ${path.join(out, 'video.mp4')}`);

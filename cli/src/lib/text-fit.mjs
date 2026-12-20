@@ -24,9 +24,9 @@ import { browserExecutable, loadPlaywright } from './engine.mjs';
 export async function textFit({ runDir, engine, compDir = null, zones = [], warnZones = [], minGap = 6 }) {
   const index = path.join(compDir ?? path.join(runDir, 'composition'), 'index.html');
   if (!exists(index)) return { skipped: `no ${path.relative(runDir, index)} in the run` };
-  if (!engine) return { skipped: 'render engine not found (run "eav setup")' };
+  if (!engine) return { skipped: 'render engine not found (run "aav setup")' };
   const exe = browserExecutable(engine);
-  if (!exe) return { skipped: 'Chromium not found (run "eav setup")' };
+  if (!exe) return { skipped: 'Chromium not found (run "aav setup")' };
   let pw;
   try {
     pw = await loadPlaywright(engine);
@@ -49,7 +49,7 @@ export async function textFit({ runDir, engine, compDir = null, zones = [], warn
     await page.evaluate(() => {
       for (const a of document.getAnimations()) {
         const frames = a.effect?.getKeyframes?.() ?? [];
-        if (frames.length > 2 && frames.some((f) => f.transform && f.transform !== 'none')) a.effect.target?.setAttribute('data-eav-moving', '');
+        if (frames.length > 2 && frames.some((f) => f.transform && f.transform !== 'none')) a.effect.target?.setAttribute('data-aav-moving', '');
       }
     });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
@@ -102,7 +102,7 @@ function measure({ minGap, zones = [], warnZones = [] }) {
     }
     return false;
   };
-  window.__eavInZones = inZones;
+  window.__aavInZones = inZones;
   // Texts at rest, to check that a chip (source, badge) does not sit on top of another text.
   const placed = [];
   for (const el of root.querySelectorAll('*')) {
@@ -121,18 +121,18 @@ function measure({ minGap, zones = [], warnZones = [] }) {
       right: Math.max(...rects.map((r) => r.right)),
       bottom: Math.max(...rects.map((r) => r.bottom)),
     };
-    const scene = el.closest('.eav-scene')?.id?.replace(/^scene-/, '') ?? (el.closest('.eav-cap') ? 'captions' : null);
+    const scene = el.closest('.aav-scene')?.id?.replace(/^scene-/, '') ?? (el.closest('.aav-cap') ? 'captions' : null);
     // A text on a moving layer is checked against a box on the same layer only (not the frame).
-    const moving = Boolean(el.closest('[data-eav-moving]'));
+    const moving = Boolean(el.closest('[data-aav-moving]'));
     let box = null;
     let detached = false;
     for (let e = el; e && e !== root; e = e.parentElement) {
-      if (e.classList.contains('eav-scene') || e.classList.contains('eav-in')) break;
+      if (e.classList.contains('aav-scene') || e.classList.contains('aav-in')) break;
       if (isBox(e) && e.tagName !== 'svg') {
         box = e;
         break;
       }
-      if (e.hasAttribute('data-eav-moving')) break;
+      if (e.hasAttribute('data-aav-moving')) break;
       const pos = getComputedStyle(e).position;
       if (pos === 'absolute' || pos === 'fixed') {
         detached = true;
@@ -158,7 +158,7 @@ function measure({ minGap, zones = [], warnZones = [] }) {
       return true;
     };
     checked++;
-    if (!moving) placed.push({ scene, t, label, chip: Boolean(el.closest('.eav-ev, .eav-badge')) });
+    if (!moving) placed.push({ scene, t, label, chip: Boolean(el.closest('.aav-ev, .aav-badge')) });
     // Chromium lays out a text cut with an ellipsis only up to the ellipsis, so ask the element itself.
     const cut = [el, box].find((e) => e && ellipsis(e) && e.scrollWidth > e.clientWidth + 1);
     if (cut) {
@@ -206,7 +206,7 @@ function measureSketch({ root, unit, issues }) {
   for (const board of root.querySelectorAll('.sk-board')) {
     const cam = board.querySelector('.sk-cam[data-sk-states]');
     if (!cam) continue;
-    const scene = board.closest('.eav-scene')?.id?.replace(/^scene-/, '') ?? null;
+    const scene = board.closest('.aav-scene')?.id?.replace(/^scene-/, '') ?? null;
     const states = JSON.parse(cam.getAttribute('data-sk-states'));
     const label = (t) => t.textContent.trim().replace(/\s+/g, ' ').slice(0, 60);
     const items = [];
@@ -272,7 +272,7 @@ function measureSketch({ root, unit, issues }) {
         const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v > 0.5).map(([k, v]) => [k, Math.round(v)]));
         if (!Object.keys(out).length) {
           // inside the board, but maybe under the app's interface at this camera step
-          if (window.__eavInZones?.(scene, label(it.text), r)) {
+          if (window.__aavInZones?.(scene, label(it.text), r)) {
             seen.add(it);
             const last = issues[issues.length - 1];
             last.where += ` at step ${i + 1}`;

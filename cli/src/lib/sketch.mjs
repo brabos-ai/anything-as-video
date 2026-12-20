@@ -4,13 +4,13 @@
  * - A mind map comes from Mermaid "mindmap" text. It is parsed and laid out here, in plain JS,
  *   so a spec can carry it inline.
  * - A graph comes from Mermaid "flowchart"/"graph" text laid out by Mermaid itself in the planning
- *   session (eav diagram --sketch) and saved as a .sketch.json asset.
+ *   session (aav diagram --sketch) and saved as a .sketch.json asset.
  * - Both end up in the same layout format, and the same camera plan drives the render, the
  *   direction lint and the QA frames, so what is checked is what is drawn.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, exists, readJson, slugify } from './util.mjs';
+import { AavError, exists, readJson, slugify } from './util.mjs';
 import { frameLayout } from './format.mjs';
 
 export { frameLayout };
@@ -108,7 +108,7 @@ export function parseMindmap(src) {
     }
     i++;
   }
-  if (!/^mindmap\b/.test(lines[i]?.trim() ?? '')) throw new EavError('Mermaid mind map must start with "mindmap".');
+  if (!/^mindmap\b/.test(lines[i]?.trim() ?? '')) throw new AavError('Mermaid mind map must start with "mindmap".');
   i++;
   const used = new Map();
   const uid = (base) => {
@@ -133,11 +133,11 @@ export function parseMindmap(src) {
       continue;
     }
     while (stack.length > 1 && stack.at(-1).indent >= indent) stack.pop();
-    if (stack.length === 1 && indent <= stack[0].indent) throw new EavError(`mind map has more than one root ("${n.label}"); indent it under "${root.label}".`);
+    if (stack.length === 1 && indent <= stack[0].indent) throw new AavError(`mind map has more than one root ("${n.label}"); indent it under "${root.label}".`);
     stack.at(-1).node.children.push(node);
     stack.push({ indent, node });
   }
-  if (!root) throw new EavError('Mermaid mind map has no nodes.');
+  if (!root) throw new AavError('Mermaid mind map has no nodes.');
   return root;
 }
 
@@ -304,7 +304,7 @@ export function checkLayout(layout) {
   const out = [];
   if (!layout || typeof layout !== 'object') return ['not a JSON object'];
   if (!['graph', 'mindmap'].includes(layout.kind)) out.push(`kind must be "graph" or "mindmap" (got ${layout.kind})`);
-  if (layout.version !== LAYOUT_VERSION) out.push(`version must be ${LAYOUT_VERSION} (made by eav diagram --sketch)`);
+  if (layout.version !== LAYOUT_VERSION) out.push(`version must be ${LAYOUT_VERSION} (made by aav diagram --sketch)`);
   if (!Array.isArray(layout.nodes) || !layout.nodes.length) out.push('no nodes');
   if (!Array.isArray(layout.edges)) out.push('no edges list');
   const ids = new Set();
@@ -325,10 +325,10 @@ export function sceneLayout(scene, { kit, assetFile }) {
   const p = scene.props;
   if (scene.type === 'MindMapScene' && p.mermaid) return layoutMindmap(parseMindmap(p.mermaid), { kit });
   const file = assetFile(p.layout);
-  if (!file || !exists(file)) throw new EavError(`layout asset not found: ${p.layout}`);
+  if (!file || !exists(file)) throw new AavError(`layout asset not found: ${p.layout}`);
   const layout = readJson(file);
   const bad = checkLayout(layout);
-  if (bad.length) throw new EavError(`invalid layout ${p.layout}: ${bad.join('; ')}`);
+  if (bad.length) throw new AavError(`invalid layout ${p.layout}: ${bad.join('; ')}`);
   if (!layout.bounds) finishLayout(layout);
   return layout;
 }
@@ -392,12 +392,13 @@ function boxOf(layout, ids, pad) {
  * board: { w, h } in video pixels; unit: video pixels per 1080p pixel.
  * Returns { times, states: [{ at, cam:{cx,cy,s}, focus:Set|null, ring:ids|null, minFont, overview }], reveal: Map(id -> s) }
  */
-export function planSketch(scene, layout, board, unit = 1) {
+export function planSketch(scene, layout, board, unit = 1, flow = {}) {
   const p = scene.props;
   const steps = p.steps ?? [];
   const times = stepTimes(scene);
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-  const maxFontPx = (scene.type === 'MindMapScene' ? 76 : 64) * unit;
+  const mind = scene.type === 'MindMapScene';
+  const maxFontPx = (mind ? 76 : 64) * unit;
   const camFor = (box, fill, nodes) => {
     const s0 = Math.min((board.w * fill) / box.w, (board.h * fill) / box.h);
     const biggest = Math.max(...nodes.map((n) => n.fontSize ?? layout.fontSize ?? 20));
@@ -409,13 +410,44 @@ export function planSketch(scene, layout, board, unit = 1) {
   const overview = { cam: camFor(overviewBox, 0.94, all), focus: null, ring: null, overview: true };
   overview.minFont = Math.min(...all.map((n) => n.fontSize ?? 20)) * overview.cam.s;
   const reveal = new Map();
-  const mind = scene.type === 'MindMapScene';
   const states = [];
+  // Nodes already drawn by the board scene this one continues: on the board from the first frame.
+  for (const id of flow.carried ?? []) if (byId.has(id)) reveal.set(id, CARRIED);
+  // Camera deep inside one node, its color filling the board: the way into and out of a detail.
+  const portal = (id) => {
+    const n = byId.get(id);
+    const s = Math.min(9, Math.max(board.w / n.w, board.h / n.h) * 1.25);
+    return { cam: { cx: r1(n.x), cy: r1(n.y), s: Math.round(s * 1000) / 1000 }, focus: new Set([id]), ring: null, overview: false, portal: true, minFont: (n.fontSize ?? 20) * s };
+  };
+  // The node with its children on the board: where the camera lands when it comes back from a detail.
+  const nodeView = (id) => {
+    const n = byId.get(id);
+    const ids = [id, ...(mind ? (n.children ?? []).filter((c) => reveal.has(c)) : [])];
+    const nodes = ids.map((x) => byId.get(x));
+    const cam = camFor(boxOf(layout, ids, 40), mind ? 0.86 : 0.8, nodes);
+    return { cam, focus: new Set(ids), ring: [id], overview: false, minFont: (n.fontSize ?? 20) * cam.s };
+  };
+  const enter = flow.enter && byId.has(flow.enter) ? flow.enter : null;
+  if (enter) {
+    if (!reveal.has(enter)) reveal.set(enter, CARRIED);
+    states.push({ at: 0, ...portal(enter) });
+    states.push({ at: 0.15, ...nodeView(enter) });
+    if (!steps.length) states.push({ at: Math.min(2.4, Math.max(1.4, scene.duration - 1.5)), ...overview });
+  }
   if (mind) {
     const root = layout.nodes.find((n) => !n.parent) ?? layout.nodes[0];
-    reveal.set(root.id, 0.2);
-    const box = boxOf(layout, [root.id], 60);
-    states.push({ at: 0, cam: camFor(box, 0.7, [root]), focus: null, ring: null, overview: false, minFont: root.fontSize * camFor(box, 0.7, [root]).s });
+    if (!reveal.has(root.id)) reveal.set(root.id, 0.2);
+    const carried = [...reveal.keys()];
+    if (!enter) {
+      if (carried.length > 1) {
+        // continuing a mind map: start where the board was left, everything drawn so far in view
+        const nodes = carried.map((id) => byId.get(id));
+        states.push({ at: 0, cam: camFor(boxOf(layout, carried, 50), 0.9, nodes), focus: null, ring: null, overview: false, minFont: Math.min(...nodes.map((n) => n.fontSize ?? 20)) * camFor(boxOf(layout, carried, 50), 0.9, nodes).s });
+      } else {
+        const box = boxOf(layout, [root.id], 60);
+        states.push({ at: 0, cam: camFor(box, 0.7, [root]), focus: null, ring: null, overview: false, minFont: root.fontSize * camFor(box, 0.7, [root]).s });
+      }
+    }
   } else {
     if ((p.reveal ?? 'all') === 'all') {
       // draw the whole graph at the start, left to right (or top to bottom)
@@ -425,10 +457,13 @@ export function planSketch(scene, layout, board, unit = 1) {
       const span = Math.max(0.12, Math.min(0.45, (Math.max(1.2, first) - 0.5) / Math.max(1, order.length)));
       order.forEach((n, i) => reveal.set(n.id, r2(0.25 + i * span)));
     }
-    states.push({ at: 0, ...overview });
+    if (!enter) states.push({ at: 0, ...overview });
   }
+  // Coming back from a detail, the pull-back to the node plays first; steps wait for it.
+  let floor = enter ? r2(0.15 + MOVE + 0.2) : 0;
   steps.forEach((st, i) => {
-    const at = times[i];
+    const at = enter ? r2(Math.max(times[i], floor)) : times[i];
+    if (enter) floor = r2(at + 0.6);
     const ids = focusList(st.focus);
     const extra = st.reveal === 'all' ? all.map((n) => n.id) : st.reveal ?? [];
     if (!ids) {
@@ -463,8 +498,94 @@ export function planSketch(scene, layout, board, unit = 1) {
     const ringNodes = ring.map((id) => byId.get(id));
     states.push({ at, cam, focus, ring, overview: false, minFont: Math.min(...ringNodes.map((n) => n.fontSize ?? layout.fontSize ?? 20)) * cam.s });
   });
+  // Leaving for a detail: the camera dives into the node until its color fills the board.
+  const exit = flow.exit && byId.has(flow.exit) ? flow.exit : null;
+  if (exit) {
+    if (!reveal.has(exit)) reveal.set(exit, r2(Math.max(0, scene.duration - 1.6)));
+    const at = r2(Math.min(scene.duration - 0.35, Math.max(states.at(-1).at + 0.4, scene.duration - PORTAL_OUT)));
+    states.push({ at, ...portal(exit) });
+  }
   // anything never revealed by a step (mind map) stays hidden; graph nodes with reveal "steps" too
   return { times, states, reveal };
+}
+
+/** reveal time of a node carried over from the board scene before: drawn from the first frame */
+export const CARRIED = -1;
+/** seconds before the end of a board scene when the camera starts diving into a node */
+export const PORTAL_OUT = 1.1;
+/** seconds the node color takes to cover (or uncover) the frame at a dive */
+export const PORTAL_FADE = 0.45;
+
+/** The scene whose props hold the board a sketch scene draws (follows props.continues). */
+export function boardRoot(scene, spec) {
+  const byId = new Map((spec.scenes ?? []).map((s) => [s.id, s]));
+  let s = scene;
+  const seen = new Set([s.id]);
+  while (s.props?.continues) {
+    const next = byId.get(s.props.continues);
+    if (!next || !SKETCH_SCENES.has(next.type) || seen.has(next.id)) break;
+    seen.add(next.id);
+    s = next;
+  }
+  return s;
+}
+
+/** Board root id of a scene's detailOf target, or null. */
+function detailRoot(scene, spec) {
+  if (!scene?.detailOf) return null;
+  const target = (spec.scenes ?? []).find((s) => s.id === scene.detailOf.scene);
+  return target && SKETCH_SCENES.has(target.type) ? boardRoot(target, spec).id : null;
+}
+
+/**
+ * How a board scene links to the scenes around it:
+ * - exit: node the camera dives into at the end (the next scene is a detail of it, detailOf);
+ * - enter: node the camera comes back out of (this scene continues the board right after a detail of it);
+ * - carried: nodes already drawn by the board scene this one continues.
+ * Also for any scene, detailIn / detailOut: the node color to fade from at the start or into at the end.
+ */
+export function sketchFlow(spec, index, opts = {}) {
+  const scenes = spec.scenes ?? [];
+  const scene = scenes[index];
+  const prev = scenes[index - 1];
+  const next = scenes[index + 1];
+  const out = { carried: null, enter: null, exit: null, detailIn: null, detailOut: null };
+  if (!scene) return out;
+  if (SKETCH_SCENES.has(scene.type)) {
+    const root = boardRoot(scene, spec).id;
+    if (next && detailRoot(next, spec) === root) out.exit = next.detailOf.node;
+    if (scene.props.continues && prev && detailRoot(prev, spec) === root) out.enter = prev.detailOf.node;
+    if (scene.props.continues) {
+      const from = scenes.findIndex((s) => s.id === scene.props.continues);
+      if (from >= 0 && from < index) {
+        try {
+          const plan = planBoardScene(spec, from, opts);
+          out.carried = new Set(plan.reveal.keys());
+        } catch {
+          out.carried = null;
+        }
+      }
+    }
+  }
+  if (scene.detailOf) {
+    const root = detailRoot(scene, spec);
+    if (root) {
+      const before = prev && (SKETCH_SCENES.has(prev.type) && boardRoot(prev, spec).id === root);
+      if (before) out.detailIn = { board: root, node: scene.detailOf.node };
+      const back = next && SKETCH_SCENES.has(next.type) && next.props.continues && boardRoot(next, spec).id === root;
+      if (back) out.detailOut = { board: root, node: scene.detailOf.node };
+    }
+  }
+  return out;
+}
+
+/** Full camera plan of the board scene at index, with its links to the scenes around it. */
+export function planBoardScene(spec, index, opts = {}) {
+  const scene = spec.scenes[index];
+  const layout = layoutFor(scene, spec, opts);
+  const frame = opts.frame ?? frameLayout(opts.format ?? spec.format, opts.kit);
+  const b = boardRect(frame, Boolean(scene.props.title));
+  return planSketch(scene, layout, b, frame.unit, sketchFlow(spec, index, { ...opts, frame }));
 }
 
 /** When each edge appears: once both ends are on the board. */
@@ -482,25 +603,28 @@ export function edgeTimes(layout, reveal) {
 /** Reads the layout of a sketch scene for the lint, the QA and the render. */
 export function layoutFor(scene, spec, { kit, runDir }) {
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
-  return sceneLayout(scene, { kit, assetFile: (id) => (assets.get(id) && runDir ? path.join(runDir, assets.get(id).path) : null) });
+  return sceneLayout(boardRoot(scene, spec), { kit, assetFile: (id) => (assets.get(id) && runDir ? path.join(runDir, assets.get(id).path) : null) });
 }
 
 /** Moments a QA frame is worth taking: once the camera settles on each step. */
 export function sketchFrameTimes(scene, spec, opts) {
-  let layout;
+  let plan;
   try {
-    layout = layoutFor(scene, spec, opts);
+    const index = spec.scenes.indexOf(scene);
+    plan = planBoardScene(spec, index >= 0 ? index : spec.scenes.findIndex((s) => s.id === scene.id), opts);
   } catch {
     return null;
   }
-  const frame = frameLayout(opts.format ?? spec.format, opts.kit);
-  const b = boardRect(frame, Boolean(scene.props.title));
-  const plan = planSketch(scene, layout, b, frame.unit);
-  const marks = plan.states.map((s, i) => {
-    const next = plan.states[i + 1]?.at ?? scene.duration;
-    return Math.min(next - 0.15, s.at + FLY + 0.6);
+  // frames once the camera settles on each step; the dives into a node (portal) are not worth a frame
+  const states = plan.states;
+  const marks = states.map((s, i) => {
+    const next = states[i + 1]?.at ?? scene.duration;
+    return s.portal ? null : Math.min(next - 0.15, s.at + FLY + 0.6);
   });
-  return marks.filter((t, i) => i > 0 || plan.states.length === 1 || plan.states[1].at > 2).map((t) => r2(Math.max(0.3, t)));
+  const real = states.filter((s) => !s.portal);
+  return marks
+    .filter((t, i) => t !== null && (i > 0 || real.length === 1 || (states[1]?.at ?? scene.duration) > 2))
+    .map((t) => r2(Math.max(0.3, t)));
 }
 
 export function readLayoutFile(file) {

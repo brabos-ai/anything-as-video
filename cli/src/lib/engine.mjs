@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EavError, exists, readJson, run } from './util.mjs';
+import { AavError, exists, readJson, run } from './util.mjs';
 import { findInstall, locateSelf } from './paths.mjs';
 
 /**
  * The "engine" is the folder with node_modules of the render tools
- * (hyperframes, shiki, fonts, mermaid-cli). Installed by eav setup in
+ * (hyperframes, shiki, fonts, mermaid-cli). Installed by aav setup in
  * <root>/engine; in a repository checkout, it uses the repo's own node_modules.
  */
 export function resolveEngine(opts = {}) {
   const candidates = [];
-  if (process.env.EAV_ENGINE_DIR) candidates.push({ dir: path.resolve(process.env.EAV_ENGINE_DIR), root: null });
+  if (process.env.AAV_ENGINE_DIR) candidates.push({ dir: path.resolve(process.env.AAV_ENGINE_DIR), root: null });
   const inst = findInstall(opts);
   if (inst) candidates.push({ dir: path.join(inst.layout.root, 'engine'), root: inst.layout.root });
   try {
@@ -52,7 +52,7 @@ export function describeEngine(dir, root) {
 
 export function requireEngine(opts) {
   const e = resolveEngine(opts);
-  if (!e) throw new EavError('The render dependencies are not installed.', { hint: 'Run "eav setup" (once, needs network).', code: 'engine-missing' });
+  if (!e) throw new AavError('The render dependencies are not installed.', { hint: 'Run "aav setup" (once, needs network).', code: 'engine-missing' });
   return e;
 }
 
@@ -84,7 +84,7 @@ export function browserExecutable(engine) {
 let playwrightModule;
 export async function loadPlaywright(engine) {
   if (!engine.playwright.version) {
-    throw new EavError('playwright-core is not installed.', { hint: 'Run "eav setup" again (phase 3 added playwright-core to the engine).', code: 'playwright-missing' });
+    throw new AavError('playwright-core is not installed.', { hint: 'Run "aav setup" again (phase 3 added playwright-core to the engine).', code: 'playwright-missing' });
   }
   if (!playwrightModule) playwrightModule = await import(pathToFileURL(engine.playwright.entry).href);
   return playwrightModule;
@@ -94,7 +94,7 @@ let roughModule;
 /** roughjs (the library Excalidraw draws with): hand-drawn strokes for MindMapScene and GraphScene. */
 export async function loadRough(engine) {
   if (!engine.rough?.version) {
-    throw new EavError('roughjs is not installed.', { hint: 'Run "eav setup" again (whiteboard scenes added roughjs and the Virgil font to the engine).', code: 'rough-missing' });
+    throw new AavError('roughjs is not installed.', { hint: 'Run "aav setup" again (whiteboard scenes added roughjs and the Virgil font to the engine).', code: 'rough-missing' });
   }
   if (!roughModule) roughModule = (await import(pathToFileURL(engine.rough.entry).href)).default;
   return roughModule;

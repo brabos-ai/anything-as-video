@@ -8,12 +8,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Finds out where the CLI is running from:
- *  - installed: ~/.eav/lib/eav.mjs (the kit is in ~/.eav)
- *  - release: extracted zip (<x>/eav.mjs and <x>/kit/)
+ *  - installed: ~/.aav/lib/aav.mjs (the kit is in ~/.aav)
+ *  - release: extracted zip (<x>/aav.mjs and <x>/kit/)
  *  - repo: repository checkout (cli/src/... and kit/)
  */
 export function locateSelf() {
-  if (process.env.EAV_SOURCE_DIR) return describeSource(process.env.EAV_SOURCE_DIR);
+  if (process.env.AAV_SOURCE_DIR) return describeSource(process.env.AAV_SOURCE_DIR);
   if (path.basename(HERE) === 'lib' && fs.existsSync(path.join(HERE, '..', 'manifest.json')) && fs.existsSync(path.join(HERE, '..', 'schemas'))) {
     const root = path.resolve(HERE, '..');
     return {
@@ -22,27 +22,27 @@ export function locateSelf() {
       kitEav: root,
       skillsSrc: path.join(root, 'skills'),
       providerMap: path.join(root, 'provider-map.json'),
-      bundle: path.join(root, 'lib', 'eav.mjs'),
+      bundle: path.join(root, 'lib', 'aav.mjs'),
     };
   }
   let dir = HERE;
   for (let i = 0; i < 5; i++) {
-    if (fs.existsSync(path.join(dir, 'kit', '.eav', 'schemas'))) return describeSource(dir);
+    if (fs.existsSync(path.join(dir, 'kit', '.aav', 'schemas'))) return describeSource(dir);
     dir = path.dirname(dir);
   }
-  throw new Error('Could not find the everything-as-video kit near the CLI.');
+  throw new Error('Could not find the anything-as-video kit near the CLI.');
 }
 
 /** Describes a source folder (extracted release or repo checkout). */
 export function describeSource(dir) {
   const base = path.resolve(dir);
   const kit = path.join(base, 'kit');
-  const bundle = [path.join(base, 'eav.mjs'), path.join(base, 'dist', 'eav.mjs')].find((p) => fs.existsSync(p));
+  const bundle = [path.join(base, 'aav.mjs'), path.join(base, 'dist', 'aav.mjs')].find((p) => fs.existsSync(p));
   const isRepo = fs.existsSync(path.join(base, 'cli', 'src'));
   return {
     kind: isRepo ? 'repo' : 'release',
     base,
-    kitEav: path.join(kit, '.eav'),
+    kitEav: path.join(kit, '.aav'),
     skillsSrc: path.join(kit, 'skills'),
     providerMap: path.join(kit, 'provider-map.json'),
     bundle: bundle ?? null,
@@ -51,11 +51,11 @@ export function describeSource(dir) {
 }
 
 export function userHome() {
-  return process.env.EAV_USER_HOME || os.homedir();
+  return process.env.AAV_USER_HOME || os.homedir();
 }
 
 export function globalRoot() {
-  return process.env.EAV_HOME ? path.resolve(process.env.EAV_HOME) : path.join(userHome(), '.eav');
+  return process.env.AAV_HOME ? path.resolve(process.env.AAV_HOME) : path.join(userHome(), '.aav');
 }
 
 export function expandHome(p) {
@@ -66,7 +66,7 @@ export function expandHome(p) {
 export function targetLayout(scope, projectDir = process.cwd()) {
   if (scope === 'project') {
     const pd = path.resolve(projectDir);
-    return { scope, projectDir: pd, root: path.join(pd, '.eav') };
+    return { scope, projectDir: pd, root: path.join(pd, '.aav') };
   }
   return { scope: 'global', projectDir: null, root: globalRoot() };
 }
@@ -81,10 +81,10 @@ export function skillsDirFor(providerMap, provider, layout) {
 /**
  * Finds the installation a command should use.
  * --project forces the one in the current directory; --global forces the global one; with no flag,
- * uses .eav/ in the current directory if it exists, otherwise the global one.
+ * uses .aav/ in the current directory if it exists, otherwise the global one.
  */
 export function findInstall({ project = false, global = false, cwd = process.cwd() } = {}) {
-  const projectRoot = path.join(cwd, '.eav');
+  const projectRoot = path.join(cwd, '.aav');
   const projectManifest = readJson(path.join(projectRoot, 'manifest.json'));
   if (project) return projectManifest ? { layout: targetLayout('project', cwd), manifest: projectManifest } : null;
   if (!global && projectManifest && projectManifest.scope === 'project') {
