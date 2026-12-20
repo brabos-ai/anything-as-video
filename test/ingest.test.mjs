@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, eav, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
+import { ROOT, aav, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
 import { cleanUrl, passages, shotsFromCuts } from '../cli/src/lib/ingest.mjs';
 import { speechChunks, readTranscript } from '../cli/src/lib/transcribe.mjs';
 import { clipSpan, frameFor } from '../cli/src/scenes/media-clip.mjs';
@@ -12,10 +12,10 @@ import { validateSpec } from '../cli/src/lib/spec.mjs';
 import { lintDirection } from '../cli/src/lib/direction.mjs';
 import { loadTheme } from '../cli/src/lib/theme.mjs';
 
-const KIT = path.join(ROOT, 'kit', '.eav');
-const STUB = { EAV_TRANSCRIBE_STUB: '1', EAV_TRANSCRIBE_DIR: '' };
+const KIT = path.join(ROOT, 'kit', '.aav');
+const STUB = { AAV_TRANSCRIBE_STUB: '1', AAV_TRANSCRIBE_DIR: '' };
 const hasFfmpeg = sh('ffmpeg', ['-version']).code === 0;
-const skipE2E = process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
+const skipE2E = process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
 
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
@@ -33,8 +33,8 @@ function makeReel(dir) {
 }
 
 function newRun() {
-  const run = tmpDir('eav-ing-');
-  const r = eav(['plan', 'break down a reel', '--title', 'Ingest test', '--out', run]);
+  const run = tmpDir('aav-ing-');
+  const r = aav(['plan', 'break down a reel', '--title', 'Ingest test', '--out', run]);
   assert.equal(r.code, 0, r.out);
   return run;
 }
@@ -90,7 +90,7 @@ test('speech cut at pauses into short chunks', () => {
 });
 
 test('ready transcript: srt, vtt and txt', () => {
-  const dir = tmpDir('eav-tr-');
+  const dir = tmpDir('aav-tr-');
   fs.writeFileSync(path.join(dir, 'a.srt'), '1\n00:00:01,000 --> 00:00:02,500\nHello <i>world</i>\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n');
   fs.writeFileSync(path.join(dir, 'b.vtt'), 'WEBVTT\n\n00:01.000 --> 00:02.000 align:start\nHi\n');
   fs.writeFileSync(path.join(dir, 'c.txt'), 'running text without timings');
@@ -111,15 +111,15 @@ test('clip scene: played length, frame and transcript captions', () => {
   assert.equal(captionCues({ ...scene, narration: 'Something else.' })[0].text, 'Something else.');
 });
 
-test('eav ingest: local video becomes an asset with origin, transcript, shots and contact sheet', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
-  const src = tmpDir('eav-src-');
+test('aav ingest: local video becomes an asset with origin, transcript, shots and contact sheet', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const src = tmpDir('aav-src-');
   const reel = makeReel(src);
   const run = newRun();
-  const r = eav(['ingest', reel, '--run', run, '--add-to-spec', '--json'], { env: STUB });
+  const r = aav(['ingest', reel, '--run', run, '--add-to-spec', '--json'], { env: STUB });
   // without a spec, --add-to-spec fails with a clear message
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /--add-to-spec needs/);
-  const ok = eav(['ingest', reel, '--run', run, '--json'], { env: STUB });
+  const ok = aav(['ingest', reel, '--run', run, '--json'], { env: STUB });
   assert.equal(ok.code, 0, ok.out);
   const m = json(ok);
   assert.equal(m.kind, 'video');
@@ -155,25 +155,25 @@ test('eav ingest: local video becomes an asset with origin, transcript, shots an
   const d = lintDirection(spec, { kit: KIT, theme: loadTheme(KIT, 'default') });
   assert.equal(d.ok, true, JSON.stringify(d.errors));
   // --add-to-spec merges asset and evidence into the existing spec
-  const again = eav(['ingest', reel, '--run', run, '--name', 'reel2', '--add-to-spec', '--json'], { env: STUB });
+  const again = aav(['ingest', reel, '--run', run, '--name', 'reel2', '--add-to-spec', '--json'], { env: STUB });
   assert.equal(again.code, 0, again.out);
   const merged = JSON.parse(fs.readFileSync(path.join(run, 'video.spec.json'), 'utf8'));
   assert.ok(merged.assets.some((a) => a.id === 'media-reel2'));
 });
 
-test('eav ingest: ready captions instead of transcription; image; audio with waveform', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
-  const src = tmpDir('eav-src-');
+test('aav ingest: ready captions instead of transcription; image; audio with waveform', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const src = tmpDir('aav-src-');
   const reel = makeReel(src);
   const srt = path.join(src, 'captions.srt');
   fs.writeFileSync(srt, '1\n00:00:00,500 --> 00:00:02,000\nFirst sentence.\n\n2\n00:00:02,500 --> 00:00:05,000\nSecond sentence.\n');
   const run = newRun();
-  const a = json(eav(['ingest', reel, '--run', run, '--transcript', srt, '--json'], { env: STUB }));
+  const a = json(aav(['ingest', reel, '--run', run, '--transcript', srt, '--json'], { env: STUB }));
   assert.equal(a.transcript.engine, 'file');
   assert.equal(a.passages[0].text, 'First sentence. Second sentence.');
 
   const png = path.join(src, 'print.png');
   assert.equal(sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x336699:s=800x600:d=1', '-frames:v', '1', png]).code, 0);
-  const img = json(eav(['ingest', png, '--run', run, '--json'], { env: STUB }));
+  const img = json(aav(['ingest', png, '--run', run, '--json'], { env: STUB }));
   assert.equal(img.kind, 'image');
   assert.equal(img.asset.path, 'assets/ingest/print.png');
   assert.equal(img.transcript, null);
@@ -181,35 +181,35 @@ test('eav ingest: ready captions instead of transcription; image; audio with wav
 
   const mp3 = path.join(src, 'podcast.m4a');
   assert.equal(sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*300*t)*lt(mod(t,3),2)':d=7:s=44100", '-c:a', 'aac', mp3]).code, 0);
-  const au = json(eav(['ingest', mp3, '--run', run, '--json'], { env: STUB }));
+  const au = json(aav(['ingest', mp3, '--run', run, '--json'], { env: STUB }));
   assert.equal(au.kind, 'audio');
   assert.equal(au.asset.width, null);
   assert.ok(au.waveform && fs.existsSync(path.join(run, au.waveform.path)));
   assert.equal(au.suggested.scenes[0].props.visual, au.waveform.id);
   assert.equal(au.suggested.assets[1].provenance, 'generated');
 
-  const bad = eav(['ingest', path.join(src, 'captions.srt'), '--run', run]);
+  const bad = aav(['ingest', path.join(src, 'captions.srt'), '--run', run]);
   assert.equal(bad.code, 1);
   assert.match(bad.out, /Unsupported format/);
 });
 
-test('eav ingest with URL: only with --rights-confirmed and through the user\'s yt-dlp; URL stored without query', { skip: (!hasFfmpeg || process.platform === 'win32') && 'no ffmpeg or Windows' }, () => {
-  const src = tmpDir('eav-src-');
+test('aav ingest with URL: only with --rights-confirmed and through the user\'s yt-dlp; URL stored without query', { skip: (!hasFfmpeg || process.platform === 'win32') && 'no ffmpeg or Windows' }, () => {
+  const src = tmpDir('aav-src-');
   const reel = makeReel(src);
   const run = newRun();
   const url = 'https://www.example.com/videos/reel-42?utm_source=x&token=abc';
-  const refused = eav(['ingest', url, '--run', run], { env: STUB });
+  const refused = aav(['ingest', url, '--run', run], { env: STUB });
   assert.equal(refused.code, 1);
   assert.match(refused.out, /--rights-confirmed/);
   // without yt-dlp on PATH, it explains and does not try to download another way
-  const noTool = eav(['ingest', url, '--run', run, '--rights-confirmed'], { env: { ...STUB, PATH: path.dirname(sh('which', ['ffmpeg']).stdout.trim()) + path.delimiter + path.dirname(process.execPath), EAV_YTDLP: '' } });
+  const noTool = aav(['ingest', url, '--run', run, '--rights-confirmed'], { env: { ...STUB, PATH: path.dirname(sh('which', ['ffmpeg']).stdout.trim()) + path.delimiter + path.dirname(process.execPath), AAV_YTDLP: '' } });
   assert.equal(noTool.code, 1, noTool.out);
   assert.match(noTool.out, /yt-dlp must be installed/);
   // fake yt-dlp: copies the local video to the requested destination
   const bin = path.join(src, 'yt-dlp');
   fs.writeFileSync(bin, `#!/bin/sh\nfor a in "$@"; do case "$prev" in -o) out="$a";; esac; prev="$a"; done\ndest=$(echo "$out" | sed 's/%(ext)s/mp4/')\ncp "${reel}" "$dest"\necho "$dest"\n`);
   fs.chmodSync(bin, 0o755);
-  const r = eav(['ingest', url, '--run', run, '--rights-confirmed', '--json'], { env: { ...STUB, EAV_YTDLP: bin } });
+  const r = aav(['ingest', url, '--run', run, '--rights-confirmed', '--json'], { env: { ...STUB, AAV_YTDLP: bin } });
   assert.equal(r.code, 0, r.out);
   const m = json(r);
   assert.equal(m.source.origin, 'url');
@@ -222,7 +222,7 @@ test('eav ingest with URL: only with --rights-confirmed and through the user\'s 
 });
 
 test('media direction rules: recorded origin, no narration over the original sound, short clip', () => {
-  const run = tmpDir('eav-ing-');
+  const run = tmpDir('aav-ing-');
   fs.mkdirSync(path.join(run, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(run, 'assets', 'v.mp4'), 'x');
   const source = { origin: 'file', sha256: 'a'.repeat(64), rights: 'user-provided' };
@@ -258,19 +258,19 @@ test('media direction rules: recorded origin, no narration over the original sou
 });
 
 test('clip breakdown render: a clip with original sound goes into the track, with badge and clip captions', { skip: skipE2E || (!hasFfmpeg && 'no ffmpeg'), timeout: 600000 }, () => {
-  const src = tmpDir('eav-src-');
+  const src = tmpDir('aav-src-');
   const reel = makeReel(src);
   const run = newRun();
-  const m = json(eav(['ingest', reel, '--run', run, '--json'], { env: STUB }));
+  const m = json(aav(['ingest', reel, '--run', run, '--json'], { env: STUB }));
   fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(clipBreakdownSpec(m), null, 2));
-  const r = eav(['render', run, '--quality', 'draft', '--json']);
+  const r = aav(['render', run, '--quality', 'draft', '--json']);
   assert.equal(r.code, 0, r.out);
   const res = json(r);
   assert.equal(res.status, 'done', r.out);
   assert.equal(res.clipAudio.length, 1);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   assert.match(html, /original clip/);
-  assert.match(html, /eav-mc-time/);
+  assert.match(html, /aav-mc-time/);
   assert.match(html, /data-media-start="0"/);
   const srt = fs.readFileSync(path.join(run, 'captions.srt'), 'utf8');
   assert.match(srt, /test speech 1/);

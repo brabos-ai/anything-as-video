@@ -17,6 +17,6 @@ labels: bug
 
 - OS:
 - Node.js version:
-- Output of `eav doctor`:
+- Output of `aav doctor`:
 
 Do not paste tokens, private code or media you cannot share.

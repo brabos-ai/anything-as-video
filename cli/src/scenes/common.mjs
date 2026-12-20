@@ -45,5 +45,5 @@ export function timedKeyframes(name, duration, states, ramp = 0.3) {
 
 export function sceneTitle(text, ctx, delay = 0.1) {
   if (!text) return '';
-  return `<h2 class="eav-h" style="${anim('eav-rise', delay)}">${textNoBreak(text)}</h2>`;
+  return `<h2 class="aav-h" style="${anim('aav-rise', delay)}">${textNoBreak(text)}</h2>`;
 }

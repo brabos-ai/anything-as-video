@@ -1,10 +1,10 @@
-import { EavError } from '../lib/util.mjs';
+import { AavError } from '../lib/util.mjs';
 import { kitDir } from '../lib/paths.mjs';
 import { ASPECTS, ALIASES, placementTable, resolveFormat } from '../lib/format.mjs';
 
 export const summary = 'Lists the video sizes: aspects (16:9, 9:16, 4:5, 1:1, 3:4) and placements (instagram-reels, linkedin-feed...) with their safe areas';
-export const usage = 'eav formats [placement|aspect|WxH] [--json]';
-export const details = 'A spec picks its size with format.preset (an aspect), format.placement (where the video is posted) or format.width + format.height. format.variants (or eav render --formats) renders the same video in more sizes. The table lives in the kit, in .eav/formats/placements.json, with the date it was checked and its sources.';
+export const usage = 'aav formats [placement|aspect|WxH] [--json]';
+export const details = 'A spec picks its size with format.preset (an aspect), format.placement (where the video is posted) or format.width + format.height. format.variants (or aav render --formats) renders the same video in more sizes. The table lives in the kit, in .aav/formats/placements.json, with the date it was checked and its sources.';
 export const options = { project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 const px = (n) => Math.round(n);
@@ -17,7 +17,7 @@ export async function run(v, pos) {
     try {
       f = resolveFormat(pos[0].includes(':') || ASPECTS[pos[0]] || ALIASES[pos[0]] ? { preset: pos[0] } : /^\d+x\d+$/.test(pos[0]) ? { width: Number(pos[0].split('x')[0]), height: Number(pos[0].split('x')[1]) } : { placement: pos[0] }, kit);
     } catch (err) {
-      throw new EavError(err.message, { hint: err.hint });
+      throw new AavError(err.message, { hint: err.hint });
     }
     const p = f.placement ? table.placements[f.placement] : null;
     const lines = [`${f.label}: ${f.width}x${f.height} (${f.aspect})`];
@@ -32,7 +32,7 @@ export async function run(v, pos) {
   const placements = Object.entries(table.placements ?? {}).map(([id, p]) => ({ id, label: p.label, aspect: p.aspect, width: p.width, height: p.height, maxSeconds: p.maxSeconds ?? null, safeArea: p.safeArea ?? null }));
   const lines = ['Aspects (no safe area; any N:M also works, short side 1080):'];
   for (const a of aspects) lines.push(`  ${a.id.padEnd(6)} ${`${a.width}x${a.height}`.padEnd(10)}${a.aliases.length ? ` also ${a.aliases.join(', ')}` : ''}`);
-  lines.push(`Placements (checked ${table.checked ?? 'unknown'}; eav formats <name> for details):`);
+  lines.push(`Placements (checked ${table.checked ?? 'unknown'}; aav formats <name> for details):`);
   for (const p of placements) {
     const sa = p.safeArea && Object.values(p.safeArea).some(Boolean) ? ' safe area' : '';
     lines.push(`  ${p.id.padEnd(24)} ${p.aspect.padEnd(5)} ${`${p.width}x${p.height}`.padEnd(10)}${p.maxSeconds ? ` up to ${p.maxSeconds}s` : ''}${sa}`);

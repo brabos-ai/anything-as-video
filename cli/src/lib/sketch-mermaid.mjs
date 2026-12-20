@@ -1,10 +1,10 @@
 /**
  * Lays a Mermaid flowchart out with Mermaid itself (in the render Chromium, offline) and reads the
  * result back as a sketch layout: node boxes, edge routes, labels and subgraphs. Used in the
- * planning session by "eav diagram --sketch"; the render never needs a browser for this.
+ * planning session by "aav diagram --sketch"; the render never needs a browser for this.
  */
 import fs from 'node:fs';
-import { EavError } from './util.mjs';
+import { AavError } from './util.mjs';
 import { browserExecutable, handFontFile, loadPlaywright } from './engine.mjs';
 import { LAYOUT_VERSION, finishLayout, layoutMindmap, parseMindmap } from './sketch.mjs';
 
@@ -105,11 +105,11 @@ export async function sketchFromMermaid(src, { engine, kit }) {
   const kind = mermaidKind(src);
   if (kind === 'mindmap') return layoutMindmap(parseMindmap(src), { kit });
   if (kind !== 'graph') {
-    throw new EavError(`--sketch supports "flowchart"/"graph" and "mindmap" diagrams (got "${kind}").`, { hint: 'For other Mermaid diagrams, run eav diagram without --sketch and use a DiagramScene.' });
+    throw new AavError(`--sketch supports "flowchart"/"graph" and "mindmap" diagrams (got "${kind}").`, { hint: 'For other Mermaid diagrams, run aav diagram without --sketch and use a DiagramScene.' });
   }
   const browser = browserExecutable(engine);
-  if (!browser) throw new EavError('Render Chromium not found.', { hint: 'eav setup' });
-  if (!engine.mermaidLib?.version || !fs.existsSync(engine.mermaidLib.entry)) throw new EavError('mermaid is not installed in the engine.', { hint: 'eav setup' });
+  if (!browser) throw new AavError('Render Chromium not found.', { hint: 'aav setup' });
+  if (!engine.mermaidLib?.version || !fs.existsSync(engine.mermaidLib.entry)) throw new AavError('mermaid is not installed in the engine.', { hint: 'aav setup' });
   const font = handFontFile(engine);
   const { chromium } = await loadPlaywright(engine);
   const b = await chromium.launch({ executablePath: browser, args: ['--no-sandbox', '--disable-gpu'] });
@@ -121,7 +121,7 @@ export async function sketchFromMermaid(src, { engine, kit }) {
     await page.addScriptTag({ path: engine.mermaidLib.entry });
     raw = await page.evaluate(extract, src);
   } catch (err) {
-    throw new EavError(`Mermaid could not lay the diagram out: ${String(err.message ?? err).split('\n')[0]}`);
+    throw new AavError(`Mermaid could not lay the diagram out: ${String(err.message ?? err).split('\n')[0]}`);
   } finally {
     await b.close();
   }

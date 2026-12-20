@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, hasEngine, json } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, hasEngine, json } from './helpers/run.mjs';
 
 test('compose of the tour builds the HyperFrames composition, local assets and captions', { skip: !hasEngine() && 'render dependencies missing' }, () => {
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'tour'));
-  const r = eav(['compose', run, '--json']);
+  const r = aav(['compose', run, '--json']);
   assert.equal(r.code, 0, r.out);
   const index = path.join(run, 'composition', 'index.html');
   const html = fs.readFileSync(index, 'utf8');
@@ -14,7 +14,7 @@ test('compose of the tour builds the HyperFrames composition, local assets and c
   assert.match(html, /data-width="1920"/);
   assert.match(html, /data-duration="49"/);
   // one clip per scene on track 1
-  assert.equal((html.match(/class="clip eav-scene/g) ?? []).length, 7);
+  assert.equal((html.match(/class="clip aav-scene/g) ?? []).length, 7);
   // nothing comes from the network: only local paths (SVG xmlns are not loaded)
   const urls = (html.match(/https?:\/\/[^"' )]+/g) ?? []).filter((u) => !u.startsWith('http://www.w3.org/'));
   assert.deepEqual(urls, []);

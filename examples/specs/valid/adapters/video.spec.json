@@ -60,7 +60,7 @@
     {
       "id": "ev-terminal-1",
       "type": "observed",
-      "claim": "`node cli/bin/eav.mjs plan examples/adapters/checkout.log` exits with code 0 in 0.18s; last line:   next step: Write analysis.json and video.spec.json (skills eav-analyze and eav-plan).",
+      "claim": "`node cli/bin/aav.mjs plan examples/adapters/checkout.log` exits with code 0 in 0.18s; last line:   next step: Write analysis.json and video.spec.json (skills aav-analyze and aav-plan).",
       "ref": {
         "material": "terminal",
         "path": "inputs/terminal/session.json",
@@ -213,15 +213,15 @@
       "props": {
         "title": "A real terminal session",
         "source": "inputs/terminal/session.json",
-        "window": "everything-as-video",
+        "window": "anything-as-video",
         "lines": [
           {
             "kind": "cmd",
-            "text": "node cli/bin/eav.mjs plan examples/adapters/checkout.log"
+            "text": "node cli/bin/aav.mjs plan examples/adapters/checkout.log"
           },
           {
             "kind": "out",
-            "text": "Run created: ./.eav/runs/20261217-231433-checkout-log",
+            "text": "Run created: ./.aav/runs/20261217-231433-checkout-log",
             "highlight": true
           },
           {
@@ -234,7 +234,7 @@
           },
           {
             "kind": "out",
-            "text": "  next step: Write analysis.json and video.spec.json (skills eav-analyze and …"
+            "text": "  next step: Write analysis.json and video.spec.json (skills aav-analyze and …"
           }
         ]
       }

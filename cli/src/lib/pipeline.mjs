@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { EavError, readJson, run, runLogged, writeJson } from './util.mjs';
+import { AavError, readJson, run, runLogged, writeJson } from './util.mjs';
 import { kitDir } from './paths.mjs';
 import { loadSpec, validateSpec } from './spec.mjs';
 import { lintDirection } from './direction.mjs';
@@ -63,7 +63,7 @@ export async function renderRun(target, opts = {}) {
   const runDir = c.runDir;
   const base = { run: runDir, video: null, qaReport: null };
   if (!c.validation.ok) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'invalid spec', errors: c.validation.errors, next: 'Fix video.spec.json and run eav render again.' });
+    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'invalid spec', errors: c.validation.errors, next: 'Fix video.spec.json and run aav render again.' });
   }
   if (!c.direction.ok && !opts.force) {
     return writeResult(runDir, {
@@ -99,7 +99,7 @@ export async function renderRun(target, opts = {}) {
     fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });
     clips = prepareClipAudio({ spec, runDir });
   } catch (err) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run eav ingest again if needed).' });
+    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run aav ingest again if needed).' });
   }
   const withAudio = Boolean(voice) || clips.length > 0;
   // The sound is the same for every size: mix it once.
@@ -220,7 +220,7 @@ function writeRunManifest(runDir, c, engine, result) {
     run: path.basename(runDir),
     title: c.spec.meta.title,
     renderedAt: new Date().toISOString(),
-    tools: { eav: (readJson(path.join(c.kit, 'manifest.json')) ?? {}).version ?? null, hyperframes: engine.hyperframes.version, shiki: engine.shiki.version, ffmpeg: ff, node: process.version },
+    tools: { aav: (readJson(path.join(c.kit, 'manifest.json')) ?? {}).version ?? null, hyperframes: engine.hyperframes.version, shiki: engine.shiki.version, ffmpeg: ff, node: process.version },
     networkIsolated: result.networkIsolated,
     outputs: {
       video: result.video ? path.relative(runDir, result.video) : null,
@@ -232,4 +232,4 @@ function writeRunManifest(runDir, c, engine, result) {
   });
 }
 
-export { EavError };
+export { AavError };

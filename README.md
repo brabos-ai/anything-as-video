@@ -1,4 +1,4 @@
-# everything-as-video
+# anything-as-video
 
 A set of skills and tools that lets an LLM explain anything and, at the end, deliver a video.
 
@@ -6,19 +6,19 @@ The input can be almost any content: a Pull Request, a feature, a log analysis, 
 
 ## Demo
 
-Three short videos, all made with eav itself (narrated in English, with captions).
+Three short videos, all made with aav itself (narrated in English, with captions).
 
 <!-- DEMO VIDEOS: the video files are not kept in this repository. For each one, drag the MP4 into a GitHub issue or
      PR comment box, copy the https://github.com/user-attachments/assets/... address it gives you, and put it alone
      on the line under its placeholder, in place of the old one. GitHub then shows an inline player. -->
 
-**A 2 minute tour of the project:** what eav is and the inputs it takes.
+**A 2 minute tour of the project:** what aav is and the inputs it takes.
 
 <!-- VIDEO tour: rebuild it with `npm run demo:readme`. -->
 
 https://github.com/user-attachments/assets/02fcf6a2-6ee1-4b64-9d2e-fcf271f216c9
 
-**How it works, on a whiteboard:** the parts of eav and one run end to end, with the camera zooming into each step.
+**How it works, on a whiteboard:** the parts of aav and one run end to end, with the camera zooming into each step.
 
 <!-- VIDEO how-it-works: the whiteboard explainer (MindMapScene and GraphScene). -->
 
@@ -48,63 +48,63 @@ Requires Node.js 22.19 or newer and FFmpeg.
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/brabos-ai/everything-as-video/main/install.sh | sh -s -- --providers claude,codex
+curl -fsSL https://raw.githubusercontent.com/brabos-ai/anything-as-video/main/install.sh | sh -s -- --providers claude,codex
 ```
 
 Windows (PowerShell):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/brabos-ai/everything-as-video/main/install.ps1))) -Providers claude,codex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/brabos-ai/anything-as-video/main/install.ps1))) -Providers claude,codex
 ```
 
-A GitHub token is only needed when installing from a private fork. The installer then looks for one in this order: `EAV_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`. The token is used only for the downloads and is never saved.
+A GitHub token is only needed when installing from a private fork. The installer then looks for one in this order: `AAV_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`. The token is used only for the downloads and is never saved.
 
-Without a terminal (agent or CI) the installer never asks anything: without `--providers` it exits with code 1 and says which flag is missing. Other options: `--project` (installs into `./.eav` and the project's skill folders), `--version X.Y.Z`, `--channel beta`, `--main`, `--ref <branch>` (builds on the spot, needs npm), `--zip <file>` (local zip), `--force` and `--json`.
+Without a terminal (agent or CI) the installer never asks anything: without `--providers` it exits with code 1 and says which flag is missing. Other options: `--project` (installs into `./.aav` and the project's skill folders), `--version X.Y.Z`, `--channel beta`, `--main`, `--ref <branch>` (builds on the spot, needs npm), `--zip <file>` (local zip), `--force` and `--json`.
 
 After installing:
 
 ```sh
-eav setup     # downloads and pins the render dependencies (once, with network)
-eav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
-                    # voices per language and pronunciation: kit/.eav/voice/VOICES.md
-eav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
-eav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDown (Python 3.12 or 3.13, pinned and hashed)
-eav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
+aav setup     # downloads and pins the render dependencies (once, with network)
+aav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
+                    # voices per language and pronunciation: kit/.aav/voice/VOICES.md
+aav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
+aav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDown (Python 3.12 or 3.13, pinned and hashed)
+aav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .gitignore
 ```
 
-The skills `eav-explain`, `eav-analyze`, `eav-plan`, `eav-capture`, `eav-ingest-media`, `eav-research`, `eav-terminal`, `eav-whiteboard`, `eav-social`, `eav-render` and `eav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder eav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
+The skills `aav-explain`, `aav-analyze`, `aav-plan`, `aav-capture`, `aav-ingest-media`, `aav-research`, `aav-terminal`, `aav-whiteboard`, `aav-social`, `aav-render` and `aav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder aav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
 ## Usage
 
-In the agent, ask for the video with the `/eav-explain` skill. From the terminal, the flow is:
+In the agent, ask for the video with the `/aav-explain` skill. From the terminal, the flow is:
 
 ```sh
-eav plan --pr main..my-branch --repo . --draft   # creates the run with the diff, the analysis and a draft spec
-eav diagram flow.mmd --run <run-folder> --id flow  # turns a Mermaid diagram into a local SVG
-eav capture script.json --run <run-folder> --add-to-spec  # starts the app, follows the clicks, records and takes screenshots
-eav ingest my-reel.mp4 --run <run-folder> --add-to-spec  # brings in video, image or audio with source, transcript and cuts
-eav ingest my-assets/ --run <run-folder> --role material --add-to-spec  # your logo, photos, prints and videos as material
-eav spec validate <run-folder>                    # schema, evidence and direction rules
-eav render <run-folder> --offline                 # composes, renders without network and runs QA
+aav plan --pr main..my-branch --repo . --draft   # creates the run with the diff, the analysis and a draft spec
+aav diagram flow.mmd --run <run-folder> --id flow  # turns a Mermaid diagram into a local SVG
+aav capture script.json --run <run-folder> --add-to-spec  # starts the app, follows the clicks, records and takes screenshots
+aav ingest my-reel.mp4 --run <run-folder> --add-to-spec  # brings in video, image or audio with source, transcript and cuts
+aav ingest my-assets/ --run <run-folder> --role material --add-to-spec  # your logo, photos, prints and videos as material
+aav spec validate <run-folder>                    # schema, evidence and direction rules
+aav render <run-folder> --offline                 # composes, renders without network and runs QA
 ```
 
-With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.eav/voice/lexicon.json` without changing the captions; `eav render --no-voice` ignores the voice. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `eav plan notes.md "explain the deploy" --draft`.
+With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
 
 ### Adapters
 
-Each adapter improves one kind of input that already works through the generic path. They record what they read in the run, and `eav spec validate` checks the scenes against it. Details in `kit/.eav/adapters/`.
+Each adapter improves one kind of input that already works through the generic path. They record what they read in the run, and `aav spec validate` checks the scenes against it. Details in `kit/.aav/adapters/`.
 
 ```sh
-eav plan app.log --draft                          # log: masked copy, events, first error; LogTimelineScene
-eav plan report.pdf orders.csv --draft            # documents and spreadsheets (MarkItDown for PDF and Office); ChartScene
-eav plan --site https://example.com --draft       # website: headings, links, text and real screenshots
-eav plan --terminal "npm test" --cwd . --draft    # terminal: the real output of each command; TerminalScene
-eav plan --tape demo.tape --draft                 # terminal: a VHS recording, with the VHS you installed
-eav plan --topic "How does HTTP caching work?" --draft  # topic: research with sources
-eav source add <run> https://... --title "..." --quote "..." --check  # records a checked source for the SourcesScene
+aav plan app.log --draft                          # log: masked copy, events, first error; LogTimelineScene
+aav plan report.pdf orders.csv --draft            # documents and spreadsheets (MarkItDown for PDF and Office); ChartScene
+aav plan --site https://example.com --draft       # website: headings, links, text and real screenshots
+aav plan --terminal "npm test" --cwd . --draft    # terminal: the real output of each command; TerminalScene
+aav plan --tape demo.tape --draft                 # terminal: a VHS recording, with the VHS you installed
+aav plan --topic "How does HTTP caching work?" --draft  # topic: research with sources
+aav source add <run> https://... --title "..." --quote "..." --check  # records a checked source for the SourcesScene
 ```
 
-A number in a chart must match its table, a log event must point to its line, a terminal line must be in the recorded session and a researched topic must show its sources. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so `eav source add --check` can reach the page. `npm run demo:adapters` puts them all in one narrated video.
+A number in a chart must match its table, a log event must point to its line, a terminal line must be in the recorded session and a researched topic must show its sources. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so `aav source add --check` can reach the page. `npm run demo:adapters` puts them all in one narrated video.
 
 ### Sizes for social media
 
@@ -119,17 +119,17 @@ The size of a video depends on where it is shown, not on the network: Instagram 
 A placement also keeps the titles, chips and captions out of the parts the app covers (profile, caption, like and share buttons), and QA fails any text found there. `format.variants` renders the same video in more sizes in one command, each in `formats/<name>/` with its own captions and QA, with the narration made once:
 
 ```sh
-eav formats                                       # aspects and placements (Reels, Stories, feed, Shorts, TikTok, LinkedIn, X...)
-eav formats youtube-shorts                        # one placement: size, safe area, length, sources
-eav plan notes.md --draft --format instagram-reels --variants instagram-feed,linkedin-feed,youtube
-eav render <run-folder> --formats tiktok,1:1      # only these sizes
+aav formats                                       # aspects and placements (Reels, Stories, feed, Shorts, TikTok, LinkedIn, X...)
+aav formats youtube-shorts                        # one placement: size, safe area, length, sources
+aav plan notes.md --draft --format instagram-reels --variants instagram-feed,linkedin-feed,youtube
+aav render <run-folder> --formats tiktok,1:1      # only these sizes
 ```
 
-The table is `kit/.eav/formats/placements.json`, with the date it was checked and its sources; platforms change these often. The `eav-social` skill guides the agent (hook in the first seconds, captions for muted feeds, length per placement).
+The table is `kit/.aav/formats/placements.json`, with the date it was checked and its sources; platforms change these often. The `aav-social` skill guides the agent (hook in the first seconds, captions for muted feeds, length per placement).
 
 ### One video, many forms
 
-A format (`kit/.eav/direction/formats.md`) is a starting point, not a mold. Each scene can take the form that explains its part best, and `"recipe": "mixed"` says the video mixes them: a mind map that dives into one node and comes back, a photo with a zoom on a detail, a video paused on a frame, a chart, text over a dimmed picture.
+A format (`kit/.aav/direction/formats.md`) is a starting point, not a mold. Each scene can take the form that explains its part best, and `"recipe": "mixed"` says the video mixes them: a mind map that dives into one node and comes back, a photo with a zoom on a detail, a video paused on a frame, a chart, text over a dimmed picture.
 
 ```jsonc
 { "id": "map", "type": "MindMapScene", "props": { "mermaid": "mindmap ...", "steps": [...] } },
@@ -138,17 +138,17 @@ A format (`kit/.eav/direction/formats.md`) is a starting point, not a mold. Each
 { "id": "back", "type": "MindMapScene", "props": { "continues": "map", "steps": [...] } }  // opens in the node and zooms out
 ```
 
-The person's own material comes in with `eav ingest --role material` (several files, a folder or `--list` with one file per line and what it shows). It keeps its source and sha256 but is not quoted: the plan puts it in a `MediaScene` (zoom and label on a detail, a video paused on a keyframe with `pauseAt`), as the `TitleScene` logo, as a scene `background`, or as the screen of a `UIDemoScene` without running a capture. `examples/specs/valid/mixed` shows all of it.
+The person's own material comes in with `aav ingest --role material` (several files, a folder or `--list` with one file per line and what it shows). It keeps its source and sha256 but is not quoted: the plan puts it in a `MediaScene` (zoom and label on a detail, a video paused on a keyframe with `pauseAt`), as the `TitleScene` logo, as a scene `background`, or as the screen of a `UIDemoScene` without running a capture. `examples/specs/valid/mixed` shows all of it.
 
 ### Screen capture
 
-`eav capture` opens the system in a local Chromium with Playwright, follows a script of steps (open, click, type, wait, take a screenshot) and records the whole flow as MP4, with a fixed viewport. The script follows `kit/.eav/schemas/capture.schema.json`; the full example is `examples/demo-app/capture.json`. By default the browser only talks to the app itself and blocks everything else. Password fields, `[data-eav-mask]` and steps with `"secret": true` are masked in screenshots and in the recording, and the value never goes into the run files. Use test data; for a value that cannot live in the script, use `"valueEnv"`.
+`aav capture` opens the system in a local Chromium with Playwright, follows a script of steps (open, click, type, wait, take a screenshot) and records the whole flow as MP4, with a fixed viewport. The script follows `kit/.aav/schemas/capture.schema.json`; the full example is `examples/demo-app/capture.json`. By default the browser only talks to the app itself and blocks everything else. Password fields, `[data-aav-mask]` and steps with `"secret": true` are masked in screenshots and in the recording, and the value never goes into the run files. Use test data; for a value that cannot live in the script, use `"valueEnv"`.
 
 The capture enters the video through the `UIDemoScene` scene, which shows the screenshot or a clip of the recording inside a browser frame, with click highlights, zoom and cursor. Captured screens carry a "real capture" badge; a mockup must be marked as a simulation, and QA fails a scene that shows a generated screen as if it were real. To see it all together, `npm run demo:ui` captures the example app and renders a narrated video.
 
 ### User media
 
-`eav ingest` brings into the run a video, reel, image or audio that the person provided as input. Video is normalized into `assets/ingest/` (H.264, 30 fps, AAC sound) and `ingest/<name>/media.json` records the source (file or link, sha256 of the original, date and tool), the transcript, shot cuts, keyframes, a contact sheet and the passages that can be quoted, with suggested scenes and evidence. Transcription runs on the machine, with no external service, after `eav setup --transcribe`; if you already have captions, pass `--transcript captions.srt`. A link is only downloaded with `--rights-confirmed`, after the person confirms they may use the content, and through the `yt-dlp` they installed themselves; the URL is stored without tracking parameters.
+`aav ingest` brings into the run a video, reel, image or audio that the person provided as input. Video is normalized into `assets/ingest/` (H.264, 30 fps, AAC sound) and `ingest/<name>/media.json` records the source (file or link, sha256 of the original, date and tool), the transcript, shot cuts, keyframes, a contact sheet and the passages that can be quoted, with suggested scenes and evidence. Transcription runs on the machine, with no external service, after `aav setup --transcribe`; if you already have captions, pass `--transcript captions.srt`. A link is only downloaded with `--rights-confirmed`, after the person confirms they may use the content, and through the `yt-dlp` they installed themselves; the URL is stored without tracking parameters.
 
 Media enters the video through the `MediaClipScene` scene: the clip plays with its original sound, inside a phone frame (vertical video) or a window, with the "original clip" badge, the source timestamp, notes and the speech as captions. The `clip-breakdown` format alternates a quoted clip and a narrated explanation. QA fails media without a recorded source and narration over the original sound. To see it all together, `npm run demo:media` creates an example reel, ingests it and renders a narrated clip breakdown.
 
@@ -164,11 +164,11 @@ npm run demo:media    # example reel ingested and explained in demo-out/media-de
 npm run demo:adapters # log, spreadsheet, site, terminal and sources in demo-out/adapters-demo
 npm run demo:readme   # the README demo video in demo-out/readme-demo (needs voice)
 npm run fixtures      # draws the sample media the example specs use (the repository holds no media)
-npm run build         # dist/eav.mjs
+npm run build         # dist/aav.mjs
 npm run pack:release  # release zip with SHA256SUMS
 ```
 
-Folders: `cli/` (the eav command), `kit/` (what gets installed: schemas, direction guides, theme, skills), `examples/` (valid specs, invalid specs and specs that break the direction rules), `test/` and `scripts/`.
+Folders: `cli/` (the aav command), `kit/` (what gets installed: schemas, direction guides, theme, skills), `examples/` (valid specs, invalid specs and specs that break the direction rules), `test/` and `scripts/`.
 
 ## Reference document
 
@@ -176,14 +176,14 @@ The technical specification of the agent is in [docs/code-to-video-agent-spec.md
 
 ## Status
 
-Done: phases 0 to 2 (MVP: installers, the `eav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `eav capture`, the `UIDemoScene` scene and the `eav-capture` skill), phase 4 (media ingestion with `eav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `eav-ingest-media` skill), phase 5 (voice and captions: with `voice` in the spec and `eav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio; the same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings) and phase 6 (adapters for logs, documents and spreadsheets, websites, terminal sessions and researched topics, with the `LogTimelineScene`, `ChartScene`, `TerminalScene` and `SourcesScene` scenes, `eav source` and the `eav-research` and `eav-terminal` skills). Since then: whiteboard scenes, sizes for social media, and videos that mix forms (`mixed`, diving into a board node and back, `MediaScene`, backgrounds, logo, the person's material).
+Done: phases 0 to 2 (MVP: installers, the `aav` CLI, spec with schema and direction rules, offline rendering with HyperFrames, QA and the PR adapter), phase 3 (screen capture with Playwright, `aav capture`, the `UIDemoScene` scene and the `aav-capture` skill), phase 4 (media ingestion with `aav ingest`, local transcription, the `MediaClipScene` scene, the `clip-breakdown` format and the `aav-ingest-media` skill), phase 5 (voice and captions: with `voice` in the spec and `aav setup --voice` done, the render produces the narration offline with the right voice for the language, fits scene durations to the speech, syncs the captions, and QA checks the audio; the same spec renders with or without voice, and the scene tour ships in en-US (`examples/specs/valid/tour`) and pt-BR (`examples/specs/valid/tour-pt-br`) with the same scenes and timings) and phase 6 (adapters for logs, documents and spreadsheets, websites, terminal sessions and researched topics, with the `LogTimelineScene`, `ChartScene`, `TerminalScene` and `SourcesScene` scenes, `aav source` and the `aav-research` and `aav-terminal` skills). Since then: whiteboard scenes, sizes for social media, and videos that mix forms (`mixed`, diving into a board node and back, `MediaScene`, backgrounds, logo, the person's material).
 
 ### Wishlist
 
 Outside the phases, these come in when there is a real use for them:
 
-- **Non-interactive mode.** In normal use eav already runs inside an agent (Claude Code or Codex), through the skills. A non-interactive mode only makes sense when nobody is talking to the agent, such as CI producing a video for every opened PR, or a scheduled script: something calls the agent with `claude -p` or `codex exec` and reads `result.json` in the format of `kit/.eav/schemas/result.schema.json` (`done`, `stopped`, `needs-approval` or `failed`).
-- **Automatic fixing.** It does not depend on the non-interactive mode and can go into the `eav-render` and `eav-qa` skills: fix what QA fails and render again, with up to 2 attempts, recording the cause when the failure persists.
+- **Non-interactive mode.** In normal use aav already runs inside an agent (Claude Code or Codex), through the skills. A non-interactive mode only makes sense when nobody is talking to the agent, such as CI producing a video for every opened PR, or a scheduled script: something calls the agent with `claude -p` or `codex exec` and reads `result.json` in the format of `kit/.aav/schemas/result.schema.json` (`done`, `stopped`, `needs-approval` or `failed`).
+- **Automatic fixing.** It does not depend on the non-interactive mode and can go into the `aav-render` and `aav-qa` skills: fix what QA fails and render again, with up to 2 attempts, recording the cause when the failure persists.
 
 ## Third-party licenses
 

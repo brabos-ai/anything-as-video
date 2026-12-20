@@ -74,9 +74,9 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
     const a = assets.get(id);
     if (!a || a.simulated || s.simulated) return;
     if (a.provenance === 'user' || a.provenance === 'downloaded') {
-      if (!a.source?.sha256) add('media-provenance', s, `${where} "${a.id}" has no source.sha256: add the file with eav ingest so its origin is recorded`);
+      if (!a.source?.sha256) add('media-provenance', s, `${where} "${a.id}" has no source.sha256: add the file with aav ingest so its origin is recorded`);
       if (a.provenance === 'downloaded' && (a.source?.rights !== 'confirmed' || !a.source?.url)) {
-        add('media-provenance', s, `${where} "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
+        add('media-provenance', s, `${where} "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (aav ingest <url> --rights-confirmed)`);
       }
     }
   };
@@ -199,7 +199,7 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
       for (const l of p.lines) if (l.at !== undefined && l.at >= s.duration) add('step-inside-scene', s, `terminal line at ${l.at}s is after the end of the scene (${s.duration}s)`);
       if (!s.simulated) {
         if (!runDir) {
-          if (!p.source) add('terminal-provenance', s, 'TerminalScene without props.source: record the session with eav plan --terminal or mark the scene simulated: true');
+          if (!p.source) add('terminal-provenance', s, 'TerminalScene without props.source: record the session with aav plan --terminal or mark the scene simulated: true');
         } else for (const m of checkTerminalScene(s, runDir)) add('terminal-provenance', s, m);
       }
     }
@@ -225,12 +225,12 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
         if (z.until !== undefined && z.until <= z.at) add('step-inside-scene', s, `zoom has until (${z.until}s) before at (${z.at}s)`);
       }
       const a = assets.get(p.media);
-      // a print the user handed over (eav ingest) is a real screen too, with its origin recorded
+      // a print the user handed over (aav ingest) is a real screen too, with its origin recorded
       const handed = a && ['user', 'downloaded'].includes(a.provenance) && a.source?.sha256;
       if (a && a.provenance === 'captured' && a.simulated) {
         add('capture-provenance', s, `asset "${a.id}" says provenance captured and simulated true at the same time; a real capture is not a simulation`);
       } else if (a && a.provenance !== 'captured' && !handed && !a.simulated && !s.simulated) {
-        add('capture-provenance', s, `UIDemoScene shows "${a.id}" (provenance ${a.provenance}) as if it were a real screen; use eav capture, add the user's print with eav ingest, or mark the asset with simulated: true`);
+        add('capture-provenance', s, `UIDemoScene shows "${a.id}" (provenance ${a.provenance}) as if it were a real screen; use aav capture, add the user's print with aav ingest, or mark the asset with simulated: true`);
       }
       if (handed) checkMaterial(s, p.media, 'screen');
     }
@@ -242,11 +242,11 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
       const kind = kindOf(p.media);
       if (a && !s.simulated && !a.simulated) {
         if (a.provenance === 'generated') {
-          add('media-provenance', s, `MediaClipScene shows "${a.id}" (provenance generated) as if it were real media; use the user's media (eav ingest) or mark simulated: true`);
+          add('media-provenance', s, `MediaClipScene shows "${a.id}" (provenance generated) as if it were real media; use the user's media (aav ingest) or mark simulated: true`);
         } else if (a.provenance === 'user' || a.provenance === 'downloaded') {
-          if (!a.source?.sha256) add('media-provenance', s, `asset "${a.id}" has no source.sha256: ingest the media with eav ingest to record its origin`);
+          if (!a.source?.sha256) add('media-provenance', s, `asset "${a.id}" has no source.sha256: ingest the media with aav ingest to record its origin`);
           if (a.provenance === 'downloaded' && (a.source?.rights !== 'confirmed' || !a.source?.url)) {
-            add('media-provenance', s, `asset "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (eav ingest <url> --rights-confirmed)`);
+            add('media-provenance', s, `asset "${a.id}" was downloaded and needs source.url and source.rights "confirmed" (aav ingest <url> --rights-confirmed)`);
           }
         }
       } else if (a && a.simulated && a.provenance === 'captured') {
@@ -313,7 +313,7 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
   const listed = new Set(spec.scenes.filter((s) => s.type === 'SourcesScene').flatMap((s) => s.props.items.map((it) => it.evidence)));
   const unlisted = [...usedWeb.keys()].filter((id) => !listed.has(id));
   if (unlisted.length) add('cited-sources', null, `web sources used by the scenes but not shown in a SourcesScene: ${unlisted.join(', ')}`, topic ? 'error' : undefined);
-  else if (topic && !listed.size) add('cited-sources', null, 'a researched topic (eav plan --topic) needs web evidence and a SourcesScene that lists it', 'error');
+  else if (topic && !listed.size) add('cited-sources', null, 'a researched topic (aav plan --topic) needs web evidence and a SourcesScene that lists it', 'error');
 
   // Material the user handed over is there to be shown: say so when the plan leaves some out.
   const used = new Set();

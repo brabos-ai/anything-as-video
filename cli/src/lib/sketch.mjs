@@ -4,13 +4,13 @@
  * - A mind map comes from Mermaid "mindmap" text. It is parsed and laid out here, in plain JS,
  *   so a spec can carry it inline.
  * - A graph comes from Mermaid "flowchart"/"graph" text laid out by Mermaid itself in the planning
- *   session (eav diagram --sketch) and saved as a .sketch.json asset.
+ *   session (aav diagram --sketch) and saved as a .sketch.json asset.
  * - Both end up in the same layout format, and the same camera plan drives the render, the
  *   direction lint and the QA frames, so what is checked is what is drawn.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, exists, readJson, slugify } from './util.mjs';
+import { AavError, exists, readJson, slugify } from './util.mjs';
 import { frameLayout } from './format.mjs';
 
 export { frameLayout };
@@ -108,7 +108,7 @@ export function parseMindmap(src) {
     }
     i++;
   }
-  if (!/^mindmap\b/.test(lines[i]?.trim() ?? '')) throw new EavError('Mermaid mind map must start with "mindmap".');
+  if (!/^mindmap\b/.test(lines[i]?.trim() ?? '')) throw new AavError('Mermaid mind map must start with "mindmap".');
   i++;
   const used = new Map();
   const uid = (base) => {
@@ -133,11 +133,11 @@ export function parseMindmap(src) {
       continue;
     }
     while (stack.length > 1 && stack.at(-1).indent >= indent) stack.pop();
-    if (stack.length === 1 && indent <= stack[0].indent) throw new EavError(`mind map has more than one root ("${n.label}"); indent it under "${root.label}".`);
+    if (stack.length === 1 && indent <= stack[0].indent) throw new AavError(`mind map has more than one root ("${n.label}"); indent it under "${root.label}".`);
     stack.at(-1).node.children.push(node);
     stack.push({ indent, node });
   }
-  if (!root) throw new EavError('Mermaid mind map has no nodes.');
+  if (!root) throw new AavError('Mermaid mind map has no nodes.');
   return root;
 }
 
@@ -304,7 +304,7 @@ export function checkLayout(layout) {
   const out = [];
   if (!layout || typeof layout !== 'object') return ['not a JSON object'];
   if (!['graph', 'mindmap'].includes(layout.kind)) out.push(`kind must be "graph" or "mindmap" (got ${layout.kind})`);
-  if (layout.version !== LAYOUT_VERSION) out.push(`version must be ${LAYOUT_VERSION} (made by eav diagram --sketch)`);
+  if (layout.version !== LAYOUT_VERSION) out.push(`version must be ${LAYOUT_VERSION} (made by aav diagram --sketch)`);
   if (!Array.isArray(layout.nodes) || !layout.nodes.length) out.push('no nodes');
   if (!Array.isArray(layout.edges)) out.push('no edges list');
   const ids = new Set();
@@ -325,10 +325,10 @@ export function sceneLayout(scene, { kit, assetFile }) {
   const p = scene.props;
   if (scene.type === 'MindMapScene' && p.mermaid) return layoutMindmap(parseMindmap(p.mermaid), { kit });
   const file = assetFile(p.layout);
-  if (!file || !exists(file)) throw new EavError(`layout asset not found: ${p.layout}`);
+  if (!file || !exists(file)) throw new AavError(`layout asset not found: ${p.layout}`);
   const layout = readJson(file);
   const bad = checkLayout(layout);
-  if (bad.length) throw new EavError(`invalid layout ${p.layout}: ${bad.join('; ')}`);
+  if (bad.length) throw new AavError(`invalid layout ${p.layout}: ${bad.join('; ')}`);
   if (!layout.bounds) finishLayout(layout);
   return layout;
 }

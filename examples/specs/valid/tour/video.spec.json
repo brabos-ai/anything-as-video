@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Tour of the everything-as-video scenes",
+    "title": "Tour of the anything-as-video scenes",
     "language": "en-US",
     "recipe": "demo",
     "recipeReason": "Example that uses each scene type once.",
@@ -14,7 +14,7 @@
     { "id": "pipeline", "path": "assets/pipeline.svg", "provenance": "generated", "note": "example diagram drawn by hand" }
   ],
   "evidence": [
-    { "id": "ev-schema", "type": "code", "claim": "The spec has schemaVersion, meta, format, assets, evidence and scenes.", "ref": { "path": "kit/.eav/schemas/video.spec.schema.json" } },
+    { "id": "ev-schema", "type": "code", "claim": "The spec has schemaVersion, meta, format, assets, evidence and scenes.", "ref": { "path": "kit/.aav/schemas/video.spec.schema.json" } },
     { "id": "ev-code", "type": "code", "claim": "The example validates the email before creating the account.", "ref": { "path": "src/signup.js", "lines": "3-9", "label": "src/signup.js:3-9" } },
     { "id": "ev-flow", "type": "inference", "claim": "The flow goes from the input to the video through the spec.", "ref": { "material": "pipeline" } }
   ],
@@ -24,8 +24,8 @@
       "type": "TitleScene",
       "duration": 6,
       "transitionIn": "fade",
-      "narration": "This video shows each scene type that eav can build.",
-      "props": { "kicker": "everything-as-video", "title": "Scene tour", "subtitle": "One example of each, generated from a JSON" }
+      "narration": "This video shows each scene type that aav can build.",
+      "props": { "kicker": "anything-as-video", "title": "Scene tour", "subtitle": "One example of each, generated from a JSON" }
     },
     {
       "id": "list",
@@ -111,7 +111,7 @@
       "transitionIn": "fade",
       "narration": "Result: a checked MP4, with captions and a contact sheet.",
       "evidenceIds": ["ev-schema"],
-      "props": { "title": "Result", "points": ["Checked H.264 MP4", "Captions in SRT", "Contact sheet"], "footer": "eav render <run-folder>" }
+      "props": { "title": "Result", "points": ["Checked H.264 MP4", "Captions in SRT", "Contact sheet"], "footer": "aav render <run-folder>" }
     }
   ]
 }

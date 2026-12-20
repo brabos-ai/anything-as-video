@@ -9,18 +9,18 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: npm
-    directory: /kit/.eav/engine
+    directory: /kit/.aav/engine
     schedule:
       interval: weekly
   - package-ecosystem: npm
-    directory: /kit/.eav/transcribe
+    directory: /kit/.aav/transcribe
     schedule:
       interval: weekly
   - package-ecosystem: pip
-    directory: /kit/.eav/voice
+    directory: /kit/.aav/voice
     schedule:
       interval: weekly
   - package-ecosystem: pip
-    directory: /kit/.eav/docs
+    directory: /kit/.aav/docs
     schedule:
       interval: weekly

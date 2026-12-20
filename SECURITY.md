@@ -12,7 +12,7 @@ We will acknowledge the report, keep you updated while we work on a fix and cred
 
 Things we care about most:
 
-- The installers (`install.sh`, `install.ps1`) and `eav update`, which download and verify release files.
+- The installers (`install.sh`, `install.ps1`) and `aav update`, which download and verify release files.
 - Anything that could leak tokens, secrets or private code into a rendered video, a log or a run folder.
 - Rendering or capture escaping its isolated run folder, or reaching the network when it should be offline.
 

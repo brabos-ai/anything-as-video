@@ -1,5 +1,5 @@
 {
-  "$schema": "../../kit/.eav/schemas/capture.schema.json",
+  "$schema": "../../kit/.aav/schemas/capture.schema.json",
   "schemaVersion": 1,
   "name": "signup",
   "app": {

@@ -24,7 +24,7 @@ export function offlineWrapper() {
   if (probe.status !== 0) return null;
   return (cmd, args) => ({
     cmd: unshare,
-    args: [...flags, '--', 'sh', '-c', 'python3 -I -c "$EAV_LO_UP" && exec "$@"', 'eav-offline', cmd, ...args],
-    env: { EAV_LO_UP: LO_UP },
+    args: [...flags, '--', 'sh', '-c', 'python3 -I -c "$AAV_LO_UP" && exec "$@"', 'aav-offline', cmd, ...args],
+    env: { AAV_LO_UP: LO_UP },
   });
 }

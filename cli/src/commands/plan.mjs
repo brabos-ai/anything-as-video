@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, exists, slugify, timestampId, writeJson, writeText } from '../lib/util.mjs';
+import { AavError, exists, slugify, timestampId, writeJson, writeText } from '../lib/util.mjs';
 import { defaultRunsDir, kitDir } from '../lib/paths.mjs';
 import { ensureGitignore, gitRoot } from '../lib/gitignore.mjs';
 import { collectGeneric, genericDraft } from '../adapters/generic.mjs';
@@ -15,7 +15,7 @@ import { schemaValidator } from '../lib/spec.mjs';
 import { parseEntry, specFormats } from '../lib/format.mjs';
 
 export const summary = 'Creates the run folder with the materials (any input); adapters read PRs, logs, documents, sites, terminal sessions and topics; --draft writes a draft spec';
-export const usage = `eav plan [files | folders | URLs | "text"...] [--pr base..head --repo <folder>] [--log <file>] [--doc <file>]
+export const usage = `aav plan [files | folders | URLs | "text"...] [--pr base..head --repo <folder>] [--log <file>] [--doc <file>]
          [--site <url>] [--terminal "command" ... --cwd <folder> --timeout <s>] [--tape <file.tape>] [--topic "question"]
          [--title "..."] [--lang en-US|pt-BR] [--draft] [--format 9:16|instagram-reels|1080x1620] [--variants a,b] [--out <folder>] [--json]`;
 export const details = `This is part of the planning session (with network). The agent reads materials.json and analysis.json,
@@ -24,15 +24,15 @@ The render later reads only the run folder.
 
 Adapters (each one only improves an input that the generic path already accepts):
   --log <file>         log with timestamps: masked copy, events.json and a timeline draft (.log files are detected)
-  --doc <file>         PDF, Word, PowerPoint, Excel (needs eav setup --docs) or CSV/TSV: text, tables.json, chart draft
+  --doc <file>         PDF, Word, PowerPoint, Excel (needs aav setup --docs) or CSV/TSV: text, tables.json, chart draft
                        (these extensions are detected among the inputs)
   --site <url>         opens the page in the local Chromium (read only): text, headings and up to 3 screenshots
   --terminal "cmd"     runs the command (repeat the flag for several, in order) in --cwd and records its real output
-  --tape <file.tape>   records a VHS tape with the VHS you installed (eav never runs "vhs publish")
-  --topic "question"   a theme or theory to research; record each source with eav source add
+  --tape <file.tape>   records a VHS tape with the VHS you installed (aav never runs "vhs publish")
+  --topic "question"   a theme or theory to research; record each source with aav source add
 
 Size (with --draft): --format sets the draft's size (an aspect like 9:16, a placement like instagram-reels, or WxH);
---variants adds more sizes rendered from the same spec. eav formats lists them all.`;
+--variants adds more sizes rendered from the same spec. aav formats lists them all.`;
 export const options = {
   pr: { type: 'string' },
   repo: { type: 'string' },
@@ -64,9 +64,9 @@ function safeHost(raw) {
 
 export async function run(v, inputs) {
   const adapted = Boolean(v.pr || v.log?.length || v.doc?.length || v.site?.length || v.terminal?.length || v.tape || v.topic);
-  if (!inputs.length && !adapted) throw new EavError('Say what to explain: files, folders, URLs, a quoted text, --pr, --log, --doc, --site, --terminal, --tape or --topic.');
+  if (!inputs.length && !adapted) throw new AavError('Say what to explain: files, folders, URLs, a quoted text, --pr, --log, --doc, --site, --terminal, --tape or --topic.');
   const language = v.lang ?? 'en-US';
-  if (!['pt-BR', 'en-US'].includes(language)) throw new EavError('--lang accepts en-US or pt-BR.');
+  if (!['pt-BR', 'en-US'].includes(language)) throw new AavError('--lang accepts en-US or pt-BR.');
   // The default PR title is shown in the video, so a pt-BR video keeps a Portuguese title.
   const prHead = v.pr ? v.pr.split(/\.\.\.?/).pop() : null;
   const firstInput = String(inputs[0] ?? v.log?.[0] ?? v.doc?.[0] ?? v.site?.[0] ?? v.tape ?? v.terminal?.[0] ?? '');
@@ -76,13 +76,13 @@ export async function run(v, inputs) {
   let runDir;
   if (v.out) runDir = path.resolve(v.out);
   else {
-    const base = defaultRunsDir(v) ?? path.join(process.cwd(), '.eav', 'runs');
+    const base = defaultRunsDir(v) ?? path.join(process.cwd(), '.aav', 'runs');
     runDir = path.join(base, `${timestampId()}-${slugify(title, 32)}`);
   }
-  if (exists(runDir) && fs.readdirSync(runDir).length) throw new EavError(`The run folder already exists and is not empty: ${runDir}`);
+  if (exists(runDir) && fs.readdirSync(runDir).length) throw new AavError(`The run folder already exists and is not empty: ${runDir}`);
   fs.mkdirSync(path.join(runDir, 'assets'), { recursive: true });
-  // Run inside a git repository: the folder created by eav gets a .gitignore with "*"
-  if (!defaultRunsDir(v) && !v.out) ensureGitignore(path.join(process.cwd(), '.eav'));
+  // Run inside a git repository: the folder created by aav gets a .gitignore with "*"
+  if (!defaultRunsDir(v) && !v.out) ensureGitignore(path.join(process.cwd(), '.aav'));
   else if (v.out && gitRoot(runDir)) ensureGitignore(runDir);
 
   // Files that an adapter reads better leave the generic path.
@@ -95,7 +95,7 @@ export async function run(v, inputs) {
     else if (isFile(raw) && (path.extname(raw).toLowerCase() === '.log' || (fs.statSync(path.resolve(raw)).size < 50 * 1024 * 1024 && /\.(txt|out)$/i.test(raw) && looksLikeLog(fs.readFileSync(path.resolve(raw), 'utf8'))))) logFiles.push(raw);
     else rest.push(raw);
   }
-  for (const f of [...logFiles, ...docFiles, ...(v.tape ? [v.tape] : [])]) if (!isFile(f)) throw new EavError(`File not found: ${f}`);
+  for (const f of [...logFiles, ...docFiles, ...(v.tape ? [v.tape] : [])]) if (!isFile(f)) throw new AavError(`File not found: ${f}`);
   const kit = kitDir(v);
   const progress = [];
   const materials = collectGeneric(rest, runDir);
@@ -106,7 +106,7 @@ export async function run(v, inputs) {
   if (v.site?.length) extra.site = await collectSite({ urls: v.site, runDir, engine: requireEngine(v), log: (m) => progress.push(m) });
   if (v.terminal?.length) {
     const timeout = v.timeout ? Number(v.timeout) : 30;
-    if (!(timeout > 0 && timeout <= 600)) throw new EavError('--timeout is in seconds, from 1 to 600.');
+    if (!(timeout > 0 && timeout <= 600)) throw new AavError('--timeout is in seconds, from 1 to 600.');
     extra.terminal = await collectTerminal({ commands: v.terminal, cwd: v.cwd, runDir, timeoutSeconds: timeout, log: (m) => progress.push(m) });
   }
   if (v.tape) extra.tape = recordTape({ tapeFile: v.tape, runDir, cwd: v.cwd, log: (m) => progress.push(m) });
@@ -166,7 +166,7 @@ export async function run(v, inputs) {
       try {
         specFormats(draft, kit);
       } catch (err) {
-        throw new EavError(err.message, { hint: err.hint ?? 'eav formats lists the sizes.' });
+        throw new AavError(err.message, { hint: err.hint ?? 'aav formats lists the sizes.' });
       }
     }
     writeJson(path.join(runDir, 'video.spec.json'), draft);
@@ -181,12 +181,12 @@ export async function run(v, inputs) {
       '## Materials',
       ...materials.map((m) => `- ${m.id} (${m.kind}): ${m.path ?? m.ref}${m.redactions ? ` (${m.redactions} secrets masked)` : ''}`),
       '',
-      '## Next steps (skill eav-plan)',
+      '## Next steps (skill aav-plan)',
       '1. Complete analysis.json: every claim with evidence (code, observed, inference or web).',
       '2. Pick the format in direction/formats.md and write the script here.',
       '3. Write video.spec.json following the direction guides; remove meta.draft once reviewed.',
-      '4. Run eav spec validate and eav qa --spec-only until there are no errors.',
-      '5. In an isolated session: eav render <run> --offline.',
+      '4. Run aav spec validate and aav qa --spec-only until there are no errors.',
+      '5. In an isolated session: aav render <run> --offline.',
       '',
     ].join('\n'),
   );
@@ -200,14 +200,14 @@ export async function run(v, inputs) {
     redactions,
     analysisValid: analysisOk,
     spec: draft ? path.join(runDir, 'video.spec.json') : null,
-    next: draft ? 'Review the draft spec (skill eav-plan) and run eav spec validate.' : 'Write analysis.json and video.spec.json (skills eav-analyze and eav-plan).',
+    next: draft ? 'Review the draft spec (skill aav-plan) and run aav spec validate.' : 'Write analysis.json and video.spec.json (skills aav-analyze and aav-plan).',
   };
   const text = [
     `Run created: ${runDir}`,
     ...progress.map((m) => `  ${m}`),
     `  ${materials.length} materials, ${analysis.claims.length} initial claims${redactions ? `, ${redactions} secrets masked` : ''}`,
     ...materials.filter((m) => /not converted|could not convert/.test(m.note ?? '')).map((m) => `  ${m.id}: ${m.note}`),
-    ...(v.topic ? ['  research the topic and record each source: eav source add <run> <url> --title "..." --quote "..." --check'] : []),
+    ...(v.topic ? ['  research the topic and record each source: aav source add <run> <url> --title "..." --quote "..." --check'] : []),
     draft ? `  draft spec: ${result.spec}` : '  no spec yet (use --draft for a draft)',
     `  next step: ${result.next}`,
   ].join('\n');

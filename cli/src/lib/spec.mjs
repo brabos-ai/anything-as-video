@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { EavError, exists, readJson } from './util.mjs';
+import { AavError, exists, readJson } from './util.mjs';
 import { mediaKind } from './media.mjs';
 import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 import { parseMindmap } from './sketch.mjs';
@@ -15,7 +15,7 @@ export function schemaValidator(kit, name) {
   const file = path.join(kit, 'schemas', `${name}.schema.json`);
   if (cache.has(file)) return cache.get(file);
   const schema = readJson(file);
-  if (!schema) throw new EavError(`Schema ${name} not found at ${file}.`);
+  if (!schema) throw new AavError(`Schema ${name} not found at ${file}.`);
   const ajv = new Ajv2020({ allErrors: true, strict: false, useDefaults: true });
   addFormats(ajv);
   const v = ajv.compile(schema);
@@ -47,7 +47,7 @@ export function loadSpec(target) {
   const abs = path.resolve(target);
   let specFile = abs;
   if (exists(abs) && fs.statSync(abs).isDirectory()) specFile = path.join(abs, 'video.spec.json');
-  if (!exists(specFile)) throw new EavError(`Spec not found at ${specFile}.`, { hint: 'Pass the run folder or the path to video.spec.json.' });
+  if (!exists(specFile)) throw new AavError(`Spec not found at ${specFile}.`, { hint: 'Pass the run folder or the path to video.spec.json.' });
   const spec = readJson(specFile);
   return { spec, specFile, runDir: path.dirname(specFile) };
 }
@@ -85,7 +85,7 @@ export function validateSpec(spec, { kit, runDir }) {
       if (!real.startsWith(fs.realpathSync(root) + path.sep)) errors.push({ code: 'asset-outside-run', path: `/assets/${i}/path`, message: `symbolic link points outside the run: ${a.path}` });
     }
   }
-  // materials registered in the run (eav plan, eav capture, eav ingest) also count as sources
+  // materials registered in the run (aav plan, aav capture, aav ingest) also count as sources
   let runMaterials = new Set();
   try {
     const mf = runDir ? path.join(runDir, 'materials.json') : null;
@@ -203,7 +203,7 @@ export function validateSpec(spec, { kit, runDir }) {
       if (p.layout !== undefined) {
         const a = assets.get(p.layout);
         if (!a) errors.push({ code: 'asset-unknown', path: `${at}/layout`, message: `unknown asset: ${p.layout}` });
-        else if (!a.path.toLowerCase().endsWith('.sketch.json')) errors.push({ code: 'sketch-layout', path: `${at}/layout`, message: `layout must be a .sketch.json made by eav diagram --sketch (got ${a.path})` });
+        else if (!a.path.toLowerCase().endsWith('.sketch.json')) errors.push({ code: 'sketch-layout', path: `${at}/layout`, message: `layout must be a .sketch.json made by aav diagram --sketch (got ${a.path})` });
       }
       if (p.mermaid) {
         try {

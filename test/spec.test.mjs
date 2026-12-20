@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, json } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, json } from './helpers/run.mjs';
 
 const SPECS = path.join(ROOT, 'examples', 'specs');
 const dirs = (kind) => fs.readdirSync(path.join(SPECS, kind)).map((d) => path.join(SPECS, kind, d));
 
 for (const dir of dirs('valid')) {
   test(`valid spec passes: ${path.basename(dir)}`, () => {
-    const r = eav(['spec', 'validate', dir, '--json']);
+    const r = aav(['spec', 'validate', dir, '--json']);
     assert.equal(r.code, 0, r.out);
     const res = json(r);
     assert.equal(res.status, 'done');
@@ -19,23 +19,23 @@ for (const dir of dirs('valid')) {
 for (const dir of dirs('invalid')) {
   test(`invalid spec is rejected: ${path.basename(dir)}`, () => {
     const expect = JSON.parse(fs.readFileSync(path.join(dir, 'expect.json'), 'utf8'));
-    const r = eav(['spec', 'validate', dir]);
+    const r = aav(['spec', 'validate', dir]);
     assert.equal(r.code, 1, r.out);
     assert.ok(r.out.includes(expect.match), `expected "${expect.match}" in:\n${r.out}`);
   });
 }
 
 for (const dir of dirs('bad-direction')) {
-  test(`eav qa fails specs that break the guides: ${path.basename(dir)}`, () => {
+  test(`aav qa fails specs that break the guides: ${path.basename(dir)}`, () => {
     const expect = JSON.parse(fs.readFileSync(path.join(dir, 'expect.json'), 'utf8'));
-    const r = eav(['qa', dir, '--spec-only', '--json']);
+    const r = aav(['qa', dir, '--spec-only', '--json']);
     assert.equal(r.code, 1, r.out);
     const res = json(r);
     const hit = res.direction.errors.find((e) => e.rule === expect.rule);
     assert.ok(hit, `rule ${expect.rule} did not show up: ${JSON.stringify(res.direction.errors)}`);
     assert.equal(hit.guide, expect.guide);
     // the human-readable text also names the rule and the guide
-    const t = eav(['qa', dir, '--spec-only']);
+    const t = aav(['qa', dir, '--spec-only']);
     assert.match(t.out, new RegExp(`\\[${expect.rule}\\]`));
     assert.ok(t.out.includes(expect.guide));
   });
@@ -43,7 +43,7 @@ for (const dir of dirs('bad-direction')) {
 
 test('render rejects a spec that breaks direction without --force', () => {
   const dir = copySpec(path.join(SPECS, 'bad-direction', 'too-much-text'));
-  const r = eav(['render', dir, '--json']);
+  const r = aav(['render', dir, '--json']);
   assert.equal(r.code, 1, r.out);
   assert.equal(json(r).status, 'failed');
   assert.ok(!fs.existsSync(path.join(dir, 'video.mp4')));

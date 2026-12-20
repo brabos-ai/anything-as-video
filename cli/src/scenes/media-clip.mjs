@@ -1,10 +1,10 @@
 import { anim, esc, sceneTitle, textNoBreak } from './common.mjs';
 
 /**
- * MediaClipScene: a clip of the user's media (video, image or audio) brought in by eav ingest.
+ * MediaClipScene: a clip of the user's media (video, image or audio) brought in by aav ingest.
  * Shows the media in a frame (phone for portrait video, window for the rest), the quoted time
  * ("0:12 to 0:18") and, beside or below it, notes that appear at the given moments. The clip's original
- * audio does not come from the browser: eav cuts it and mixes it into the final track (audio: "original").
+ * audio does not come from the browser: aav cuts it and mixes it into the final track (audio: "original").
  */
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -65,22 +65,22 @@ export function render(scene, ctx) {
     viewH = (viewW * mh) / mw;
   }
   const radius = frame === 'phone' ? 40 : frame === 'window' ? 18 : 0;
-  css.push(`.${c} .eav-mc{flex:1;min-height:0;display:flex;${side ? 'flex-direction:row;' : 'flex-direction:column;'}align-items:center;justify-content:center;gap:${r2(gap)}px}
-.${c} .eav-mc-media{flex:none;display:flex;flex-direction:column;align-items:center;gap:${ctx.u(14)}}
-.${c} .eav-mc-frame{position:relative;flex:none;width:${r2(viewW + 2 * pad)}px;height:${r2(viewH + 2 * pad)}px;padding:${r2(pad)}px;border-radius:${ctx.u(radius + (frame === 'phone' ? 12 : 0))};${frame === 'none' ? '' : `background:${frame === 'phone' ? '#05070d' : 'var(--surface)'};box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45);`}${frame === 'phone' ? `border:${ctx.u(3)} solid var(--surface2);` : ''}}
-.${c} .eav-mc-view{position:relative;width:100%;height:100%;border-radius:${ctx.u(radius)};overflow:hidden;background:#000}
-.${c} .eav-mc-view img,.${c} .eav-mc-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.${c} .eav-mc-time{font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(24)};color:var(--muted);padding:${ctx.u(6)} ${ctx.u(16)};border-radius:999px;background:var(--surface)}
-.${c} .eav-mc-time b{color:var(--accent);font-weight:700}
-.${c} .eav-mc-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:${ctx.u(26)};${side ? '' : 'width:100%;'}}
-.${c} .eav-mc-note{display:flex;gap:${ctx.u(20)};align-items:flex-start;font-size:${ctx.u(ctx.vertical ? 40 : 38)};line-height:1.3;font-weight:650}
-.${c} .eav-mc-note i{flex:none;margin-top:${ctx.u(14)};width:${ctx.u(16)};height:${ctx.u(16)};border-radius:50%;background:var(--accent)}
-.${c} .eav-mc-quote{font-size:${ctx.u(ctx.vertical ? 38 : 36)};line-height:1.35;font-style:italic;color:var(--ink);border-left:${ctx.u(6)} solid var(--accent2);padding:${ctx.u(8)} 0 ${ctx.u(8)} ${ctx.u(26)}}
-.${c} .eav-mc-wave{position:absolute;inset:0;background:var(--surface)}
-.${c} .eav-mc-wave img{object-fit:fill}
-.${c} .eav-mc-range{position:absolute;top:0;bottom:0;background:rgba(125,211,252,0.16);border-left:${ctx.u(2)} solid var(--accent);border-right:${ctx.u(2)} solid var(--accent)}
-.${c} .eav-mc-head{position:absolute;top:0;bottom:0;width:${ctx.u(4)};margin-left:${ctx.u(-2)};background:var(--accent2);box-shadow:0 0 ${ctx.u(14)} var(--accent2)}
-.${c} .eav-mc-audio{position:absolute;left:${ctx.u(20)};top:${ctx.u(16)};font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(22)};color:var(--muted)}`);
+  css.push(`.${c} .aav-mc{flex:1;min-height:0;display:flex;${side ? 'flex-direction:row;' : 'flex-direction:column;'}align-items:center;justify-content:center;gap:${r2(gap)}px}
+.${c} .aav-mc-media{flex:none;display:flex;flex-direction:column;align-items:center;gap:${ctx.u(14)}}
+.${c} .aav-mc-frame{position:relative;flex:none;width:${r2(viewW + 2 * pad)}px;height:${r2(viewH + 2 * pad)}px;padding:${r2(pad)}px;border-radius:${ctx.u(radius + (frame === 'phone' ? 12 : 0))};${frame === 'none' ? '' : `background:${frame === 'phone' ? '#05070d' : 'var(--surface)'};box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45);`}${frame === 'phone' ? `border:${ctx.u(3)} solid var(--surface2);` : ''}}
+.${c} .aav-mc-view{position:relative;width:100%;height:100%;border-radius:${ctx.u(radius)};overflow:hidden;background:#000}
+.${c} .aav-mc-view img,.${c} .aav-mc-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.${c} .aav-mc-time{font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(24)};color:var(--muted);padding:${ctx.u(6)} ${ctx.u(16)};border-radius:999px;background:var(--surface)}
+.${c} .aav-mc-time b{color:var(--accent);font-weight:700}
+.${c} .aav-mc-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:${ctx.u(26)};${side ? '' : 'width:100%;'}}
+.${c} .aav-mc-note{display:flex;gap:${ctx.u(20)};align-items:flex-start;font-size:${ctx.u(ctx.vertical ? 40 : 38)};line-height:1.3;font-weight:650}
+.${c} .aav-mc-note i{flex:none;margin-top:${ctx.u(14)};width:${ctx.u(16)};height:${ctx.u(16)};border-radius:50%;background:var(--accent)}
+.${c} .aav-mc-quote{font-size:${ctx.u(ctx.vertical ? 38 : 36)};line-height:1.35;font-style:italic;color:var(--ink);border-left:${ctx.u(6)} solid var(--accent2);padding:${ctx.u(8)} 0 ${ctx.u(8)} ${ctx.u(26)}}
+.${c} .aav-mc-wave{position:absolute;inset:0;background:var(--surface)}
+.${c} .aav-mc-wave img{object-fit:fill}
+.${c} .aav-mc-range{position:absolute;top:0;bottom:0;background:rgba(125,211,252,0.16);border-left:${ctx.u(2)} solid var(--accent);border-right:${ctx.u(2)} solid var(--accent)}
+.${c} .aav-mc-head{position:absolute;top:0;bottom:0;width:${ctx.u(4)};margin-left:${ctx.u(-2)};background:var(--accent2);box-shadow:0 0 ${ctx.u(14)} var(--accent2)}
+.${c} .aav-mc-audio{position:absolute;left:${ctx.u(20)};top:${ctx.u(16)};font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(22)};color:var(--muted)}`);
 
   const span = clipSpan(scene, m.duration);
   let media;
@@ -94,15 +94,15 @@ export function render(scene, ctx) {
     const b = total ? (span.end / total) * 100 : 100;
     css.push(`@keyframes ${c}-head{from{left:${r2(a)}%}to{left:${r2(b)}%}}`);
     const img = p.visual && ctx.assetSrc(p.visual) ? `<img src="${esc(ctx.assetSrc(p.visual))}" alt=""/>` : '';
-    media = `<div class="eav-mc-wave">${img}<div class="eav-mc-range" style="left:${r2(a)}%;width:${r2(b - a)}%"></div><div class="eav-mc-head" style="left:${r2(a)}%;animation:${c}-head ${r2(Math.max(0.1, Math.min(D, span.length || D)))}s linear 0s both"></div><span class="eav-mc-audio">${esc(ctx.strings.audio ?? 'audio')}</span></div>`;
+    media = `<div class="aav-mc-wave">${img}<div class="aav-mc-range" style="left:${r2(a)}%;width:${r2(b - a)}%"></div><div class="aav-mc-head" style="left:${r2(a)}%;animation:${c}-head ${r2(Math.max(0.1, Math.min(D, span.length || D)))}s linear 0s both"></div><span class="aav-mc-audio">${esc(ctx.strings.audio ?? 'audio')}</span></div>`;
   } else {
     css.push(`@keyframes ${c}-kb{from{transform:scale(1)}to{transform:scale(1.06)}}`);
     media = `<img src="${esc(ctx.assetSrc(p.media))}" alt="" style="animation:${c}-kb ${D}s linear 0s both"/>`;
   }
-  const time = kind === 'image' ? '' : `<span class="eav-mc-time"><b>${clock(span.start)}</b> ${esc(ctx.strings.to ?? 'to')} <b>${clock(span.end)}</b></span>`;
-  const items = notes.map((n) => `<div class="eav-mc-note" style="${anim('eav-rise', n.at, 0.5)}"><i></i><span>${textNoBreak(n.text)}</span></div>`);
-  const quote = p.quote ? `<div class="eav-mc-quote" style="${anim('eav-fade', 0.4, 0.6)}">“${esc(p.quote)}”</div>` : '';
-  const sideHtml = items.length || quote ? `<div class="eav-mc-side">${quote}${items.join('')}</div>` : '';
-  const html = `${sceneTitle(p.title, ctx)}<div class="eav-mc"><div class="eav-mc-media" style="${anim('eav-pop', 0.05, 0.5)}"><div class="eav-mc-frame"><div class="eav-mc-view">${media}</div></div>${time}</div>${sideHtml}</div>${p.caption ? `<div class="eav-footer" style="${anim('eav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
+  const time = kind === 'image' ? '' : `<span class="aav-mc-time"><b>${clock(span.start)}</b> ${esc(ctx.strings.to ?? 'to')} <b>${clock(span.end)}</b></span>`;
+  const items = notes.map((n) => `<div class="aav-mc-note" style="${anim('aav-rise', n.at, 0.5)}"><i></i><span>${textNoBreak(n.text)}</span></div>`);
+  const quote = p.quote ? `<div class="aav-mc-quote" style="${anim('aav-fade', 0.4, 0.6)}">“${esc(p.quote)}”</div>` : '';
+  const sideHtml = items.length || quote ? `<div class="aav-mc-side">${quote}${items.join('')}</div>` : '';
+  const html = `${sceneTitle(p.title, ctx)}<div class="aav-mc"><div class="aav-mc-media" style="${anim('aav-pop', 0.05, 0.5)}"><div class="aav-mc-frame"><div class="aav-mc-view">${media}</div></div>${time}</div>${sideHtml}</div>${p.caption ? `<div class="aav-footer" style="${anim('aav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
   return { html, css: css.join('\n') };
 }

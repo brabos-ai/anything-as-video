@@ -14,7 +14,7 @@
   "theme": "default",
   "voice": null,
   "assets": [
-    { "id": "answers", "path": "assets/answers.svg", "provenance": "generated", "note": "generated with eav diagram from answers.mmd" }
+    { "id": "answers", "path": "assets/answers.svg", "provenance": "generated", "note": "generated with aav diagram from answers.mmd" }
   ],
   "evidence": [
     { "id": "ev-before", "type": "code", "claim": "Before the PR, signup saved input.email without validating it or checking for duplicates.", "ref": { "path": "src/signup.js", "lines": "3-7", "revision": "main", "label": "main: src/signup.js:3-7" } },
@@ -134,7 +134,7 @@
       "duration": 8,
       "narration": "In the diagram, the three responses: 422 for invalid format, 409 for a duplicate and 201 for a new signup.",
       "evidenceIds": ["ev-flow"],
-      "props": { "title": "The three responses", "asset": "answers", "effect": "zoom-in", "caption": "Diagram generated with eav diagram from the code" }
+      "props": { "title": "The three responses", "asset": "answers", "effect": "zoom-in", "caption": "Diagram generated with aav diagram from the code" }
     },
     {
       "id": "caution",

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const FAKE_TOKEN = ['ghp', '_', 'eavFixtureToken', 'x'.repeat(10), 'ABCDEFGHIJK'].join('');
+export const FAKE_TOKEN = ['ghp', '_', 'aavFixtureToken', 'x'.repeat(10), 'ABCDEFGHIJK'].join('');
 
 const BASE = {
   'package.json': JSON.stringify({ name: 'signup-demo', version: '1.0.0', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
