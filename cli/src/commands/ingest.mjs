@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, exists, readJson } from '../lib/util.mjs';
+import { AavError, exists, readJson } from '../lib/util.mjs';
 import { kitDir } from '../lib/paths.mjs';
 import { addMaterial, clock, folderInputs, ingestMedia, isUrl, mergeIntoSpec, readInputList, ROLES } from '../lib/ingest.mjs';
 
 export const summary = 'Ingests your video, image or audio into the run: provenance, transcript, cuts and keyframes (planning session)';
-export const usage = 'eav ingest <file|url|folder>... --run <run-folder> [--list <list.txt|list.json>] [--role quote|material] [--description <text>] [--name <name>] [--transcript <file.srt>] [--no-transcribe] [--rights-confirmed] [--add-to-spec] [--json]';
+export const usage = 'aav ingest <file|url|folder>... --run <run-folder> [--list <list.txt|list.json>] [--role quote|material] [--description <text>] [--name <name>] [--transcript <file.srt>] [--no-transcribe] [--rights-confirmed] [--add-to-spec] [--json]';
 export const details = `Copies the media into the run and records what the plan needs to quote it:
   assets/ingest/<name>.mp4|.m4a|.png     the normalized media (video as MP4 H.264 30 fps, audio as AAC)
   ingest/<name>/media.json               origin, sha256, rights, shots, passages, suggested assets/evidence/scenes
-  ingest/<name>/transcript.json|.srt     timed transcript (local, offline, after "eav setup --transcribe")
+  ingest/<name>/transcript.json|.srt     timed transcript (local, offline, after "aav setup --transcribe")
   ingest/<name>/contact-sheet.jpg        contact sheet, one frame per shot (video)
 A local file is the preferred path. A URL goes through the yt-dlp you installed (on PATH) and only with
 --rights-confirmed, which records that you have the right to reuse the video. The URL is stored in the spec without a query.
@@ -47,37 +47,37 @@ function inputs(v, pos) {
   for (const p of pos) {
     if (!isUrl(p) && exists(p) && fs.statSync(p).isDirectory()) {
       const files = folderInputs(p);
-      if (!files.length) throw new EavError(`No video, image or audio in folder: ${p}`);
+      if (!files.length) throw new AavError(`No video, image or audio in folder: ${p}`);
       for (const input of files) items.push({ input });
     } else items.push({ input: p });
   }
   if (v.list) {
-    if (!exists(v.list)) throw new EavError(`List not found: ${v.list}`);
+    if (!exists(v.list)) throw new AavError(`List not found: ${v.list}`);
     items.push(...readInputList(v.list));
   }
   return items;
 }
 
 export async function run(v, pos) {
-  if (!pos.length && !v.list) throw new EavError(`Usage: ${usage}`);
-  if (!v.run) throw new EavError('Pass --run <run-folder> (create the run with "eav plan").');
+  if (!pos.length && !v.list) throw new AavError(`Usage: ${usage}`);
+  if (!v.run) throw new AavError('Pass --run <run-folder> (create the run with "aav plan").');
   const runDir = path.resolve(v.run);
-  if (!exists(runDir)) throw new EavError(`Run folder does not exist: ${runDir}`);
-  if (v.role !== undefined && !ROLES.includes(v.role)) throw new EavError(`--role ${v.role}: use ${ROLES.join(' or ')}.`);
+  if (!exists(runDir)) throw new AavError(`Run folder does not exist: ${runDir}`);
+  if (v.role !== undefined && !ROLES.includes(v.role)) throw new AavError(`--role ${v.role}: use ${ROLES.join(' or ')}.`);
   const items = inputs(v, pos);
-  if (!items.length) throw new EavError(`Usage: ${usage}`);
-  for (const it of items) if (!isUrl(it.input) && !exists(it.input)) throw new EavError(`File not found: ${it.input}`);
-  if (v.name && items.length > 1) throw new EavError('--name works with one file; a list can give each item its own "name".');
-  if (v.transcript && items.length > 1) throw new EavError('--transcript works with one file.');
-  if (v.transcript && !exists(v.transcript)) throw new EavError(`Transcript not found: ${v.transcript}`);
+  if (!items.length) throw new AavError(`Usage: ${usage}`);
+  for (const it of items) if (!isUrl(it.input) && !exists(it.input)) throw new AavError(`File not found: ${it.input}`);
+  if (v.name && items.length > 1) throw new AavError('--name works with one file; a list can give each item its own "name".');
+  if (v.transcript && items.length > 1) throw new AavError('--transcript works with one file.');
+  if (v.transcript && !exists(v.transcript)) throw new AavError(`Transcript not found: ${v.transcript}`);
   const kit = kitDir(v);
   const specFile = path.join(runDir, 'video.spec.json');
   const spec = readJson(specFile);
-  if (v.addToSpec && !spec) throw new EavError(`--add-to-spec needs ${specFile}.`);
+  if (v.addToSpec && !spec) throw new AavError(`--add-to-spec needs ${specFile}.`);
   const language = v.language ?? spec?.meta?.language ?? 'en-US';
-  if (!['pt-BR', 'en-US'].includes(language)) throw new EavError(`--language ${language}: use pt-BR or en-US.`);
+  if (!['pt-BR', 'en-US'].includes(language)) throw new AavError(`--language ${language}: use pt-BR or en-US.`);
   const threshold = v.threshold ? Number(v.threshold) : 0.3;
-  if (!(threshold > 0 && threshold < 1)) throw new EavError('--threshold ranges from 0 to 1 (default 0.3).');
+  if (!(threshold > 0 && threshold < 1)) throw new AavError('--threshold ranges from 0 to 1 (default 0.3).');
   const logs = [];
   const done = [];
   for (const it of items) {

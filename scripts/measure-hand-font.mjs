@@ -1,5 +1,5 @@
 // Measures the advance width of every printable Latin-1 character in the hand-drawn font (Virgil)
-// and writes kit/.eav/fonts/virgil-widths.json. The sketch layout (MindMapScene, GraphScene notes)
+// and writes kit/.aav/fonts/virgil-widths.json. The sketch layout (MindMapScene, GraphScene notes)
 // uses this table to size boxes without a browser. Run again only when the font version changes.
 // Usage: node scripts/measure-hand-font.mjs <chromium-executable>
 import fs from 'node:fs';
@@ -32,5 +32,5 @@ const widths = await page.evaluate(async (chars) => {
 await browser.close();
 const out = { font: 'Virgil', package: `@fontsource/virgil@${version}`, unit: 'em', ...widths, fallback: widths.widths.n };
 // the kit text is checked for em dashes, so that glyph is written as an escape
-fs.writeFileSync(path.join(root, 'kit', '.eav', 'fonts', 'virgil-widths.json'), `${JSON.stringify(out, null, 0).replace(/\u2014/g, '\\u2014')}\n`);
+fs.writeFileSync(path.join(root, 'kit', '.aav', 'fonts', 'virgil-widths.json'), `${JSON.stringify(out, null, 0).replace(/\u2014/g, '\\u2014')}\n`);
 console.log(`ok: ${Object.keys(out.widths).length} characters, ascent ${out.ascent}em, descent ${out.descent}em`);

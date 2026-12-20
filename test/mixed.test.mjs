@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
 import { CARRIED, boardRoot, frameLayout, layoutFor, planBoardScene, sketchFlow } from '../cli/src/lib/sketch.mjs';
 import { boxZoom, mediaRect } from '../cli/src/scenes/media.mjs';
 import { validateSpec } from '../cli/src/lib/spec.mjs';
 import { lintDirection } from '../cli/src/lib/direction.mjs';
 import { folderInputs, readInputList } from '../cli/src/lib/ingest.mjs';
 
-const KIT = path.join(ROOT, 'kit', '.eav');
+const KIT = path.join(ROOT, 'kit', '.aav');
 const MIXED = path.join(ROOT, 'examples', 'specs', 'valid', 'mixed');
 const hasFfmpeg = sh('ffmpeg', ['-version']).code === 0;
-const skipE2E = process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
+const skipE2E = process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
 
 const mixed = () => JSON.parse(fs.readFileSync(path.join(MIXED, 'video.spec.json'), 'utf8'));
 const at = (spec, id) => spec.scenes.findIndex((s) => s.id === id);
@@ -162,7 +162,7 @@ test('direction rules for mixed videos: unknown node, dark background, unused ma
 });
 
 test('a print the user handed over can be the screen of a UIDemoScene without a capture', () => {
-  const run = tmpDir('eav-mix-');
+  const run = tmpDir('aav-mix-');
   fs.mkdirSync(path.join(run, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(run, 'assets', 'print.png'), 'x');
   const spec = {
@@ -180,7 +180,7 @@ test('a print the user handed over can be the screen of a UIDemoScene without a 
 });
 
 test('a list of files to ingest: text with descriptions, or JSON with roles', () => {
-  const dir = tmpDir('eav-list-');
+  const dir = tmpDir('aav-list-');
   fs.mkdirSync(path.join(dir, 'photos'));
   const txt = path.join(dir, 'assets.txt');
   fs.writeFileSync(txt, '# my material\nphotos/logo.png  # the company logo\n\n/abs/shop.jpg\n');
@@ -201,17 +201,17 @@ test('a list of files to ingest: text with descriptions, or JSON with roles', ()
   assert.deepEqual(folderInputs(path.join(dir, 'photos')).map((f) => path.basename(f)), ['a.mp4', 'b.png']);
 });
 
-test('eav ingest --role material: a folder of pictures and a video, with keyframes to pause on', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
-  const src = tmpDir('eav-mat-');
+test('aav ingest --role material: a folder of pictures and a video, with keyframes to pause on', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const src = tmpDir('aav-mat-');
   const r1 = sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x336699:s=640x360:d=1', '-frames:v', '1', path.join(src, 'logo.png')]);
   assert.equal(r1.code, 0, r1.out);
   const r2 = sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:d=3', '-f', 'lavfi', '-i', 'color=c=white:s=320x180:d=3',
     '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(src, 'app.mp4')]);
   assert.equal(r2.code, 0, r2.out);
-  const run = tmpDir('eav-matrun-');
-  assert.equal(eav(['plan', 'a brand video', '--title', 'Material test', '--draft', '--out', run]).code, 0);
-  const env = { EAV_TRANSCRIBE_STUB: '1', EAV_TRANSCRIBE_DIR: '' };
-  const r = eav(['ingest', src, '--run', run, '--role', 'material', '--description', 'brand kit', '--no-transcribe', '--add-to-spec', '--json'], { env });
+  const run = tmpDir('aav-matrun-');
+  assert.equal(aav(['plan', 'a brand video', '--title', 'Material test', '--draft', '--out', run]).code, 0);
+  const env = { AAV_TRANSCRIBE_STUB: '1', AAV_TRANSCRIBE_DIR: '' };
+  const r = aav(['ingest', src, '--run', run, '--role', 'material', '--description', 'brand kit', '--no-transcribe', '--add-to-spec', '--json'], { env });
   assert.equal(r.code, 0, r.out);
   const res = json(r);
   assert.equal(res.items.length, 2);
@@ -233,27 +233,27 @@ test('eav ingest --role material: a folder of pictures and a video, with keyfram
   const materials = JSON.parse(fs.readFileSync(path.join(run, 'materials.json'), 'utf8'));
   assert.ok(materials.filter((m) => m.role === 'material').length >= 2);
   // --name only goes with one file
-  const named = eav(['ingest', src, '--run', run, '--name', 'x', '--no-transcribe'], { env });
+  const named = aav(['ingest', src, '--run', run, '--name', 'x', '--no-transcribe'], { env });
   assert.equal(named.code, 1);
   assert.match(named.out, /--name works with one file/);
-  const role = eav(['ingest', src, '--run', run, '--role', 'decor'], { env });
+  const role = aav(['ingest', src, '--run', run, '--role', 'decor'], { env });
   assert.equal(role.code, 1);
   assert.match(role.out, /--role decor/);
 });
 
 test('compose of the mixed example: portals between board and details, background, logo, paused video', { skip: !hasEngine() && 'render dependencies missing' }, () => {
   const run = copySpec(MIXED);
-  const r = eav(['compose', run, '--json']);
+  const r = aav(['compose', run, '--json']);
   assert.equal(r.code, 0, r.out);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   // map -> detail, detail -> map-back, map-back -> detail, detail -> map-end: two covers each
-  assert.equal((html.match(/class="eav-portal"/g) ?? []).length, 8);
-  assert.match(html, /eav-portal-in/);
-  assert.match(html, /eav-portal-out/);
-  assert.equal((html.match(/class="eav-bg"/g) ?? []).length, 2);
-  assert.match(html, /class="eav-logo"/);
-  assert.match(html, /class="eav-ms-pause"/);
-  assert.match(html, /class="eav-ms-label"/);
+  assert.equal((html.match(/class="aav-portal"/g) ?? []).length, 8);
+  assert.match(html, /aav-portal-in/);
+  assert.match(html, /aav-portal-out/);
+  assert.equal((html.match(/class="aav-bg"/g) ?? []).length, 2);
+  assert.match(html, /class="aav-logo"/);
+  assert.match(html, /class="aav-ms-pause"/);
+  assert.match(html, /class="aav-ms-label"/);
   // nothing from the network
   const urls = (html.match(/https?:\/\/[^"' )]+/g) ?? []).filter((u) => !u.startsWith('http://www.w3.org/'));
   assert.deepEqual(urls, []);
@@ -263,7 +263,7 @@ test('render of the mixed example passes QA', { skip: skipE2E || (!hasFfmpeg && 
   const run = copySpec(MIXED);
   // cut the network where the system allows it (GitHub's runners do not)
   const offline = sh('unshare', ['-r', '-n', 'true']).code === 0 || sh('unshare', ['-n', 'true']).code === 0;
-  const r = eav(['render', run, '--quality', 'draft', '--json', ...(offline ? ['--offline'] : [])], { timeout: 900000 });
+  const r = aav(['render', run, '--quality', 'draft', '--json', ...(offline ? ['--offline'] : [])], { timeout: 900000 });
   assert.equal(r.code, 0, r.out);
   const res = json(r);
   assert.equal(res.status, 'done', r.out);

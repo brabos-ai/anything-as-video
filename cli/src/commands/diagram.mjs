@@ -1,27 +1,27 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { EavError, exists, run as exec, slugify, writeJson } from '../lib/util.mjs';
+import { AavError, exists, run as exec, slugify, writeJson } from '../lib/util.mjs';
 import { browserExecutable, requireEngine } from '../lib/engine.mjs';
 import { kitDir } from '../lib/paths.mjs';
 import { sketchFromMermaid } from '../lib/sketch-mermaid.mjs';
 
 export const summary = 'Converts a Mermaid diagram (.mmd) into a local SVG for a DiagramScene, or with --sketch into a hand-drawn layout for a GraphScene/MindMapScene (planning session)';
-export const usage = 'eav diagram <file.mmd> (--out file | --run <run-folder> [--id name]) [--sketch] [--json]';
+export const usage = 'aav diagram <file.mmd> (--out file | --run <run-folder> [--id name]) [--sketch] [--json]';
 export const options = { out: { type: 'string' }, run: { type: 'string' }, id: { type: 'string' }, sketch: { type: 'boolean' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
-/** --sketch: Mermaid lays the flowchart out (mind maps are laid out by eav), saved as <id>.sketch.json. */
+/** --sketch: Mermaid lays the flowchart out (mind maps are laid out by aav), saved as <id>.sketch.json. */
 async function runSketch(v, input) {
   const engine = requireEngine(v);
   const kit = kitDir(v);
   const id = v.id ?? slugify(path.basename(input, path.extname(input)));
   const out = path.resolve(v.out ?? path.join(v.run, 'assets', `${id}.sketch.json`));
-  if (!out.endsWith('.sketch.json')) throw new EavError('--sketch writes a .sketch.json file (e.g. --out flow.sketch.json).');
+  if (!out.endsWith('.sketch.json')) throw new AavError('--sketch writes a .sketch.json file (e.g. --out flow.sketch.json).');
   const layout = await sketchFromMermaid(fs.readFileSync(input, 'utf8'), { engine, kit });
   layout.source.file = path.basename(input);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   writeJson(out, layout);
-  const asset = v.run ? { id, path: path.relative(path.resolve(v.run), out).split(path.sep).join('/'), provenance: 'generated', note: `hand-drawn layout of ${path.basename(input)} (eav diagram --sketch)` } : null;
+  const asset = v.run ? { id, path: path.relative(path.resolve(v.run), out).split(path.sep).join('/'), provenance: 'generated', note: `hand-drawn layout of ${path.basename(input)} (aav diagram --sketch)` } : null;
   const scene = layout.kind === 'graph' ? 'GraphScene' : 'MindMapScene';
   const nodes = layout.nodes.map((n) => `${n.id} (${n.label})`).join(', ');
   return {
@@ -32,17 +32,17 @@ async function runSketch(v, input) {
 
 export async function run(v, pos) {
   const input = pos[0];
-  if (!input || !exists(input)) throw new EavError('Usage: eav diagram <file.mmd> --out file.svg');
-  if (!v.out && !v.run) throw new EavError('Pass --out <file.svg> or --run <run-folder>.');
+  if (!input || !exists(input)) throw new AavError('Usage: aav diagram <file.mmd> --out file.svg');
+  if (!v.out && !v.run) throw new AavError('Pass --out <file.svg> or --run <run-folder>.');
   if (v.sketch) return runSketch(v, input);
   const engine = requireEngine(v);
-  if (!engine.mermaid.version) throw new EavError('mermaid-cli is not installed.', { hint: 'eav setup' });
+  if (!engine.mermaid.version) throw new AavError('mermaid-cli is not installed.', { hint: 'aav setup' });
   const browser = browserExecutable(engine);
-  if (!browser) throw new EavError('Render Chromium not found.', { hint: 'eav setup' });
+  if (!browser) throw new AavError('Render Chromium not found.', { hint: 'aav setup' });
   const id = v.id ?? slugify(path.basename(input, path.extname(input)));
   const out = path.resolve(v.out ?? path.join(v.run, 'assets', `${id}.svg`));
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eav-mmd-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aav-mmd-'));
   const pcfg = path.join(tmp, 'puppeteer.json');
   writeJson(pcfg, { executablePath: browser, args: ['--no-sandbox', '--disable-gpu'] });
   const cfg = path.join(tmp, 'mermaid.json');
@@ -51,7 +51,7 @@ export async function run(v, pos) {
     env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' },
   });
   fs.rmSync(tmp, { recursive: true, force: true });
-  if (r.status !== 0 || !exists(out)) throw new EavError(`mermaid-cli failed: ${(r.stderr || r.stdout).slice(-800)}`);
+  if (r.status !== 0 || !exists(out)) throw new AavError(`mermaid-cli failed: ${(r.stderr || r.stdout).slice(-800)}`);
   const asset = v.run ? { id, path: path.relative(path.resolve(v.run), out).split(path.sep).join('/'), provenance: 'generated', note: `generated from ${path.basename(input)} with mermaid-cli` } : null;
   return {
     result: { status: 'done', svg: out, asset },

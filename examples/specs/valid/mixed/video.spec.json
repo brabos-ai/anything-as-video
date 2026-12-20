@@ -20,7 +20,7 @@
       "height": 240,
       "role": "material",
       "description": "The Lumen Coffee logo: an orange square mark and the wordmark",
-      "source": { "origin": "file", "name": "logo.png", "sha256": "9b1f0c2d1e6a4b3f8c7d5e2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "source": { "origin": "file", "name": "logo.png", "sha256": "9b1f0c2d1e6a4b3f8c7d5e2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "aav ingest" },
       "note": "provided by the user: logo.png"
     },
     {
@@ -32,7 +32,7 @@
       "height": 640,
       "role": "material",
       "description": "Front of the first Lumen Coffee shop",
-      "source": { "origin": "file", "name": "shop.png", "sha256": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "source": { "origin": "file", "name": "shop.png", "sha256": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "aav ingest" },
       "note": "provided by the user: shop.png"
     },
     {
@@ -46,7 +46,7 @@
       "hasAudio": false,
       "role": "material",
       "description": "Short recording of the ordering app: the order card appears at 2 s",
-      "source": { "origin": "file", "name": "app-clip.mp4", "sha256": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "eav ingest" },
+      "source": { "origin": "file", "name": "app-clip.mp4", "sha256": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "rights": "user-provided", "ingestedAt": "2026-12-18T12:00:00Z", "tool": "aav ingest" },
       "note": "provided by the user: app-clip.mp4"
     }
   ],

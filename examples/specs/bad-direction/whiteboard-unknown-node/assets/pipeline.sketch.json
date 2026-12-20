@@ -23,9 +23,9 @@
     },
     {
       "id": "plan",
-      "label": "eav plan",
+      "label": "aav plan",
       "lines": [
-        "eav plan"
+        "aav plan"
       ],
       "fontSize": 20,
       "shape": "rect",

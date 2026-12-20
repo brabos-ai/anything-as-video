@@ -1,4 +1,4 @@
-/** Secret patterns. The collector masks them and eav qa fails if any shows up. */
+/** Secret patterns. The collector masks them and aav qa fails if any shows up. */
 export const SECRET_PATTERNS = [
   { id: 'github-token', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g },
   { id: 'github-pat', re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g },

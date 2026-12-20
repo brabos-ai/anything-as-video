@@ -26,18 +26,18 @@ export function render(scene, ctx) {
       const date = ev?.ref?.accessed ? ` · ${ctx.strings.accessed} ${ev.ref.accessed}` : '';
       // The quote that was checked against the page, when there is room for it (up to 4 sources).
       const q = p.items.length <= 4 && ev?.ref?.quote ? ev.ref.quote.trim() : '';
-      const quote = q ? `<span class="eav-src-quote">“${esc(q.length > 110 ? `${q.slice(0, 109).trimEnd()}…` : q)}”</span>` : '';
-      return `<li class="eav-src" style="${anim('eav-slide-in', times[i], 0.5)}"><span class="eav-src-n">${i + 1}</span><span class="eav-src-body"><span class="eav-src-title">${textNoBreak(title)}</span>${quote}<span class="eav-src-meta">${esc(hostOf(url))}${esc(date)}</span></span></li>`;
+      const quote = q ? `<span class="aav-src-quote">“${esc(q.length > 110 ? `${q.slice(0, 109).trimEnd()}…` : q)}”</span>` : '';
+      return `<li class="aav-src" style="${anim('aav-slide-in', times[i], 0.5)}"><span class="aav-src-n">${i + 1}</span><span class="aav-src-body"><span class="aav-src-title">${textNoBreak(title)}</span>${quote}<span class="aav-src-meta">${esc(hostOf(url))}${esc(date)}</span></span></li>`;
     })
     .join('\n');
   return {
-    html: `${sceneTitle(p.title, ctx)}<ol class="eav-srcs">${rows}</ol>`,
-    css: `.${c} .eav-srcs{list-style:none;margin:auto 0;padding:0;display:flex;flex-direction:column;gap:${ctx.u(26)}}
-.${c} .eav-src{display:flex;align-items:flex-start;gap:${ctx.u(26)}}
-.${c} .eav-src-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${ctx.u(54)};height:${ctx.u(54)};border-radius:${ctx.u(14)};background:var(--surface2);color:var(--accent);font-weight:800;font-size:${ctx.u(28)}}
-.${c} .eav-src-body{display:flex;flex-direction:column;gap:${ctx.u(6)}}
-.${c} .eav-src-title{font-size:${ctx.u(ctx.vertical ? 38 : 40)};font-weight:700;line-height:1.25}
-.${c} .eav-src-quote{font-size:${ctx.u(ctx.vertical ? 28 : 30)};font-style:italic;color:var(--ink);opacity:0.82;line-height:1.35;max-width:${ctx.u(1500)}}
-.${c} .eav-src-meta{font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(26)};color:var(--muted)}`,
+    html: `${sceneTitle(p.title, ctx)}<ol class="aav-srcs">${rows}</ol>`,
+    css: `.${c} .aav-srcs{list-style:none;margin:auto 0;padding:0;display:flex;flex-direction:column;gap:${ctx.u(26)}}
+.${c} .aav-src{display:flex;align-items:flex-start;gap:${ctx.u(26)}}
+.${c} .aav-src-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${ctx.u(54)};height:${ctx.u(54)};border-radius:${ctx.u(14)};background:var(--surface2);color:var(--accent);font-weight:800;font-size:${ctx.u(28)}}
+.${c} .aav-src-body{display:flex;flex-direction:column;gap:${ctx.u(6)}}
+.${c} .aav-src-title{font-size:${ctx.u(ctx.vertical ? 38 : 40)};font-weight:700;line-height:1.25}
+.${c} .aav-src-quote{font-size:${ctx.u(ctx.vertical ? 28 : 30)};font-style:italic;color:var(--ink);opacity:0.82;line-height:1.35;max-width:${ctx.u(1500)}}
+.${c} .aav-src-meta{font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(26)};color:var(--muted)}`,
   };
 }

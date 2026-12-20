@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, slugify, writeJson, writeText } from '../lib/util.mjs';
+import { AavError, slugify, writeJson, writeText } from '../lib/util.mjs';
 import { redact } from '../lib/secrets.mjs';
 import { ALWAYS_MASK, displayUrl, maskCss } from '../lib/capture.mjs';
 import { browserExecutable, loadPlaywright } from '../lib/engine.mjs';
 
 /**
- * Site adapter: opens a page the user named, in the same local Chromium as eav capture, reads its text
+ * Site adapter: opens a page the user named, in the same local Chromium as aav capture, reads its text
  * (title, description, headings with their place on screen, links) and takes up to 3 screenshots
  * (top of the page and the next sections). Read only: it clicks nothing and fills nothing.
  * The screenshots are captured assets, so the video shows the site as it was on that day.
@@ -65,7 +65,7 @@ function readPage() {
 /** Collects one page per URL: site/<id>/site.json, page.md and assets/site/<id>-<n>.png. */
 export async function collectSite({ urls, runDir, engine, log = () => {}, startId = 1 }) {
   const exe = browserExecutable(engine);
-  if (!exe) throw new EavError('Chromium not found to read the site.', { hint: 'Run "eav setup".' });
+  if (!exe) throw new AavError('Chromium not found to read the site.', { hint: 'Run "aav setup".' });
   const pw = await loadPlaywright(engine);
   const out = { materials: [], claims: [], sites: [], assets: [], evidence: [] };
   const browser = await pw.chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none', '--hide-scrollbars'] });
@@ -75,9 +75,9 @@ export async function collectSite({ urls, runDir, engine, log = () => {}, startI
       try {
         url = new URL(raw);
       } catch {
-        throw new EavError(`Not a web address: ${raw}`);
+        throw new AavError(`Not a web address: ${raw}`);
       }
-      if (!/^https?:$/.test(url.protocol)) throw new EavError(`--site accepts http(s) addresses (got ${raw}).`);
+      if (!/^https?:$/.test(url.protocol)) throw new AavError(`--site accepts http(s) addresses (got ${raw}).`);
       const id = `site${startId + k}`;
       const shown = displayUrl(url.href);
       log(`reading ${shown}`);
@@ -93,9 +93,9 @@ export async function collectSite({ urls, runDir, engine, log = () => {}, startI
       });
       await context.addInitScript((css) => {
         const add = () => {
-          if (!document.documentElement || document.getElementById('__eav_mask')) return;
+          if (!document.documentElement || document.getElementById('__aav_mask')) return;
           const s = document.createElement('style');
-          s.id = '__eav_mask';
+          s.id = '__aav_mask';
           s.textContent = css;
           (document.head ?? document.documentElement).appendChild(s);
         };
@@ -110,7 +110,7 @@ export async function collectSite({ urls, runDir, engine, log = () => {}, startI
         await page.evaluate(() => document.fonts.ready.then(() => true));
       } catch (err) {
         await context.close();
-        throw new EavError(`Could not open ${shown}: ${err.message.split('\n')[0]}`);
+        throw new AavError(`Could not open ${shown}: ${err.message.split('\n')[0]}`);
       }
       const finalUrl = cleanUrl(page.url());
       const info = await page.evaluate(readPage);
@@ -158,7 +158,7 @@ export async function collectSite({ urls, runDir, engine, log = () => {}, startI
       out.materials.push({ id, kind: 'site', path: siteRel, ref: finalUrl, text: mdRel, screenshots: shots.length, redactions: md.count, note: `page read on ${readAt.slice(0, 10)}: text in ${mdRel}, screenshots in assets/site/ (adapter site)` });
       out.claims.push({ id: `${id}-page`, type: 'observed', statement: `${finalUrl}${info.title ? ` ("${info.title.slice(0, 80)}")` : ''}${status ? ` answered ${status}` : ''}; sections: ${site.headings.slice(0, 5).map((h) => h.text.slice(0, 40)).join('; ') || 'none'}.`, confidence: 'high', refs: [{ material: id, path: siteRel }] });
       for (const s of shots) {
-        out.assets.push({ id: s.asset, path: s.path, provenance: 'captured', simulated: false, width: s.width, height: s.height, note: `eav plan --site: ${finalUrl} at scroll ${s.scrollY}px on ${readAt.slice(0, 10)}` });
+        out.assets.push({ id: s.asset, path: s.path, provenance: 'captured', simulated: false, width: s.width, height: s.height, note: `aav plan --site: ${finalUrl} at scroll ${s.scrollY}px on ${readAt.slice(0, 10)}` });
         out.evidence.push({ id: `ev-${s.asset}`, type: 'observed', claim: `Screenshot of ${finalUrl}${s.headings[0] ? ` showing "${s.headings[0].text.slice(0, 60)}"` : ''}`, ref: { material: id, path: s.path, label: `screenshot ${s.n} of ${finalUrl}` } });
       }
       out.sites.push({ id, url: finalUrl, site, shots, mdRel, siteRel });

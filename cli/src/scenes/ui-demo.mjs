@@ -1,7 +1,7 @@
 import { anim, esc, sceneTitle, timedKeyframes } from './common.mjs';
 
 /**
- * UIDemoScene: screen captured by eav capture (screenshot or recording), with a browser frame,
+ * UIDemoScene: screen captured by aav capture (screenshot or recording), with a browser frame,
  * click highlights and zoom. Boxes come in pixels of the captured media and become percentages,
  * so the scene works in any format.
  */
@@ -30,9 +30,9 @@ export function zoomTransform(z, mw, mh) {
 
 /** Tag side: outside the box, where there is room, so it does not cover the field above or below. */
 export function tagSide(box, mw, mh) {
-  if (box.x / mw > 0.22) return 'eav-left';
-  if ((box.x + box.w) / mw < 0.78) return 'eav-right';
-  return box.y / mh < 0.12 ? 'eav-below' : 'eav-above';
+  if (box.x / mw > 0.22) return 'aav-left';
+  if ((box.x + box.w) / mw < 0.78) return 'aav-right';
+  return box.y / mh < 0.12 ? 'aav-below' : 'aav-above';
 }
 
 export function render(scene, ctx) {
@@ -52,22 +52,22 @@ export function render(scene, ctx) {
   const availH = ctx.area.h - (p.title ? 102 * ctx.unit : 0) - (p.caption ? 64 * ctx.unit : 0);
   const viewW = Math.min(availW, ((availH - barH) * mw) / mh);
   const viewH = (viewW * mh) / mw;
-  css.push(`.${c} .eav-ui{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.${c} .eav-ui-win{position:relative;flex:none;width:${r2(viewW)}px;height:${r2(viewH + barH)}px;display:flex;flex-direction:column;border-radius:${ctx.u(18)};overflow:hidden;background:var(--surface);box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45)}
-.${c} .eav-ui-bar{flex:none;height:${r2(barH)}px;display:flex;align-items:center;gap:${ctx.u(16)};padding:0 ${ctx.u(20)};background:var(--surface2)}
-.${c} .eav-ui-url{flex:1;max-width:60%;margin:0 auto;padding:${ctx.u(6)} ${ctx.u(18)};border-radius:999px;background:var(--bg);color:var(--muted);font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(20)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-.${c} .eav-ui-view{position:relative;flex:1;min-height:0;overflow:hidden;background:#fff}
-.${c} .eav-ui-zoom{position:absolute;inset:0;transform-origin:0 0}
-.${c} .eav-ui-zoom img,.${c} .eav-ui-zoom video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
-.${c} .eav-ui-hl{position:absolute;border:${ctx.u(5)} solid var(--accent);border-radius:${ctx.u(12)};box-shadow:0 0 ${ctx.u(26)} rgba(125,211,252,0.75)}
-.${c} .eav-ui-tag{position:absolute;padding:${ctx.u(6)} ${ctx.u(14)};border-radius:${ctx.u(10)};background:var(--accent);color:var(--bg);font-size:${ctx.u(24)};font-weight:800;white-space:nowrap}
-.${c} .eav-ui-tag.eav-left{right:100%;top:50%;transform:translateY(-50%);margin-right:${ctx.u(14)}}
-.${c} .eav-ui-tag.eav-right{left:100%;top:50%;transform:translateY(-50%);margin-left:${ctx.u(14)}}
-.${c} .eav-ui-tag.eav-above{left:0;bottom:100%;margin-bottom:${ctx.u(10)}}
-.${c} .eav-ui-tag.eav-below{left:0;top:100%;margin-top:${ctx.u(10)}}
-.${c} .eav-ui-ripple{position:absolute;width:${ctx.u(70)};height:${ctx.u(70)};margin:${ctx.u(-35)} 0 0 ${ctx.u(-35)};border-radius:50%;border:${ctx.u(5)} solid var(--accent);opacity:0}
-.${c} .eav-ui-cursor{position:absolute;width:${ctx.u(34)};height:${ctx.u(46)};margin:${ctx.u(-4)} 0 0 ${ctx.u(-6)};z-index:3;filter:drop-shadow(0 ${ctx.u(3)} ${ctx.u(4)} rgba(0,0,0,0.45))}
-@keyframes eav-ripple{0%{opacity:0;transform:scale(0.3)}6%{opacity:0.95;transform:scale(0.4)}100%{opacity:0;transform:scale(2.4)}}`);
+  css.push(`.${c} .aav-ui{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.${c} .aav-ui-win{position:relative;flex:none;width:${r2(viewW)}px;height:${r2(viewH + barH)}px;display:flex;flex-direction:column;border-radius:${ctx.u(18)};overflow:hidden;background:var(--surface);box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45)}
+.${c} .aav-ui-bar{flex:none;height:${r2(barH)}px;display:flex;align-items:center;gap:${ctx.u(16)};padding:0 ${ctx.u(20)};background:var(--surface2)}
+.${c} .aav-ui-url{flex:1;max-width:60%;margin:0 auto;padding:${ctx.u(6)} ${ctx.u(18)};border-radius:999px;background:var(--bg);color:var(--muted);font-family:'${ctx.theme.fonts.mono}',monospace;font-size:${ctx.u(20)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.${c} .aav-ui-view{position:relative;flex:1;min-height:0;overflow:hidden;background:#fff}
+.${c} .aav-ui-zoom{position:absolute;inset:0;transform-origin:0 0}
+.${c} .aav-ui-zoom img,.${c} .aav-ui-zoom video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.${c} .aav-ui-hl{position:absolute;border:${ctx.u(5)} solid var(--accent);border-radius:${ctx.u(12)};box-shadow:0 0 ${ctx.u(26)} rgba(125,211,252,0.75)}
+.${c} .aav-ui-tag{position:absolute;padding:${ctx.u(6)} ${ctx.u(14)};border-radius:${ctx.u(10)};background:var(--accent);color:var(--bg);font-size:${ctx.u(24)};font-weight:800;white-space:nowrap}
+.${c} .aav-ui-tag.aav-left{right:100%;top:50%;transform:translateY(-50%);margin-right:${ctx.u(14)}}
+.${c} .aav-ui-tag.aav-right{left:100%;top:50%;transform:translateY(-50%);margin-left:${ctx.u(14)}}
+.${c} .aav-ui-tag.aav-above{left:0;bottom:100%;margin-bottom:${ctx.u(10)}}
+.${c} .aav-ui-tag.aav-below{left:0;top:100%;margin-top:${ctx.u(10)}}
+.${c} .aav-ui-ripple{position:absolute;width:${ctx.u(70)};height:${ctx.u(70)};margin:${ctx.u(-35)} 0 0 ${ctx.u(-35)};border-radius:50%;border:${ctx.u(5)} solid var(--accent);opacity:0}
+.${c} .aav-ui-cursor{position:absolute;width:${ctx.u(34)};height:${ctx.u(46)};margin:${ctx.u(-4)} 0 0 ${ctx.u(-6)};z-index:3;filter:drop-shadow(0 ${ctx.u(3)} ${ctx.u(4)} rgba(0,0,0,0.45))}
+@keyframes aav-ripple{0%{opacity:0;transform:scale(0.3)}6%{opacity:0.95;transform:scale(0.4)}100%{opacity:0;transform:scale(2.4)}}`);
 
   const hls = p.highlights ?? [];
   const parts = [];
@@ -79,11 +79,11 @@ export function render(scene, ctx) {
       { at: Math.max(0, w.at - 0.15), props: { opacity: 1, transform: 'scale(1)' } },
       { at: w.until, props: { opacity: 0, transform: 'scale(1)' } },
     ], 0.2));
-    const tag = h.label ? `<span class="eav-ui-tag ${tagSide(h.box, mw, mh)}">${esc(h.label)}</span>` : '';
+    const tag = h.label ? `<span class="aav-ui-tag ${tagSide(h.box, mw, mh)}">${esc(h.label)}</span>` : '';
     const pad = 6;
-    parts.push(`<div class="eav-ui-hl" style="left:${pct(h.box.x - pad, mw)};top:${pct(h.box.y - pad, mh)};width:${pct(h.box.w + 2 * pad, mw)};height:${pct(h.box.h + 2 * pad, mh)};animation:${name} ${D}s linear 0s both">${tag}</div>`);
+    parts.push(`<div class="aav-ui-hl" style="left:${pct(h.box.x - pad, mw)};top:${pct(h.box.y - pad, mh)};width:${pct(h.box.w + 2 * pad, mw)};height:${pct(h.box.h + 2 * pad, mh)};animation:${name} ${D}s linear 0s both">${tag}</div>`);
     if ((h.kind ?? 'click') === 'click') {
-      parts.push(`<div class="eav-ui-ripple" style="left:${pct(h.box.x + h.box.w / 2, mw)};top:${pct(h.box.y + h.box.h / 2, mh)};${anim('eav-ripple', h.at, 0.7, 'ease-out')}"></div>`);
+      parts.push(`<div class="aav-ui-ripple" style="left:${pct(h.box.x + h.box.w / 2, mw)};top:${pct(h.box.y + h.box.h / 2, mh)};${anim('aav-ripple', h.at, 0.7, 'ease-out')}"></div>`);
     }
   });
 
@@ -99,7 +99,7 @@ export function render(scene, ctx) {
     for (const h of clicks) states.push({ at: Math.max(states[states.length - 1].at + 0.05, h.at - 0.5), props: { ...pos(h), opacity: 1 } });
     css.push(timedKeyframes(`${c}-cur`, D, states, 0.45));
     // the animation sits on a div: the render does not advance CSS animations applied directly to an <svg>
-    parts.push(`<div class="eav-ui-cursor" style="left:${startLeft};top:${startTop};opacity:0;animation:${c}-cur ${D}s linear 0s both"><svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M2 2 L2 26 L8.5 20 L13 30 L17 28.2 L12.6 18.6 L21.5 18.6 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
+    parts.push(`<div class="aav-ui-cursor" style="left:${startLeft};top:${startTop};opacity:0;animation:${c}-cur ${D}s linear 0s both"><svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M2 2 L2 26 L8.5 20 L13 30 L17 28.2 L12.6 18.6 L21.5 18.6 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
   }
 
   // Zoom: zooms into the box and back out.
@@ -125,8 +125,8 @@ export function render(scene, ctx) {
     media = `<img src="${esc(src)}" alt=""/>`;
   }
   const bar = browser
-    ? `<div class="eav-ui-bar"><span class="eav-dots"><i></i><i></i><i></i></span><span class="eav-ui-url">${esc(p.url ?? '')}</span></div>`
+    ? `<div class="aav-ui-bar"><span class="aav-dots"><i></i><i></i><i></i></span><span class="aav-ui-url">${esc(p.url ?? '')}</span></div>`
     : '';
-  const html = `${sceneTitle(p.title, ctx)}<div class="eav-ui" style="${anim('eav-pop', 0.05, 0.5)}"><div class="eav-ui-win">${bar}<div class="eav-ui-view"><div class="eav-ui-zoom" style="${zoomStyle}">${media}${parts.join('')}</div></div></div></div>${p.caption ? `<div class="eav-footer" style="${anim('eav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
+  const html = `${sceneTitle(p.title, ctx)}<div class="aav-ui" style="${anim('aav-pop', 0.05, 0.5)}"><div class="aav-ui-win">${bar}<div class="aav-ui-view"><div class="aav-ui-zoom" style="${zoomStyle}">${media}${parts.join('')}</div></div></div></div>${p.caption ? `<div class="aav-footer" style="${anim('aav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
   return { html, css: css.join('\n') };
 }

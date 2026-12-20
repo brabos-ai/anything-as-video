@@ -1,10 +1,10 @@
 {
   "shell": "sh",
-  "cwd": "~/everything-as-video",
+  "cwd": "~/anything-as-video",
   "recordedAt": "2026-12-17T23:14:33.000Z",
   "commands": [
     {
-      "cmd": "node cli/bin/eav.mjs plan examples/adapters/checkout.log",
+      "cmd": "node cli/bin/aav.mjs plan examples/adapters/checkout.log",
       "exitCode": 0,
       "timedOut": false,
       "seconds": 0.18,
@@ -13,7 +13,7 @@
         {
           "t": 0.18,
           "stream": "out",
-          "text": "Run created: ./.eav/runs/20261217-231433-checkout-log"
+          "text": "Run created: ./.aav/runs/20261217-231433-checkout-log"
         },
         {
           "t": 0.18,
@@ -28,7 +28,7 @@
         {
           "t": 0.18,
           "stream": "out",
-          "text": "  next step: Write analysis.json and video.spec.json (skills eav-analyze and eav-plan)."
+          "text": "  next step: Write analysis.json and video.spec.json (skills aav-analyze and aav-plan)."
         }
       ]
     }

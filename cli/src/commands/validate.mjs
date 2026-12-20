@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, copyFile, sha256File, writeJson } from '../lib/util.mjs';
+import { AavError, copyFile, sha256File, writeJson } from '../lib/util.mjs';
 import { findInstall } from '../lib/paths.mjs';
 import { keyPath, plannedFiles, repairSource, trackList, verifyInstall } from '../lib/installer.mjs';
 import { ensureGitignore } from '../lib/gitignore.mjs';
 
 export const summary = 'Checks the installed files against the manifest hashes (--repair restores them)';
-export const usage = 'eav validate [--repair] [--from <folder>] [--project] [--json]';
+export const usage = 'aav validate [--repair] [--from <folder>] [--project] [--json]';
 export const options = { repair: { type: 'boolean' }, from: { type: 'string' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export async function run(v) {
   const inst = findInstall({ project: v.project, global: v.global });
-  if (!inst) throw new EavError('No installation found.');
+  if (!inst) throw new AavError('No installation found.');
   const { layout, manifest } = inst;
   let check = verifyInstall(layout, manifest);
   const repaired = [];
@@ -19,14 +19,14 @@ export async function run(v) {
   if (v.repair) {
     for (const g of check.gitignores) {
       if (g.state !== 'ok') {
-        ensureGitignore(g.dir, g.key === 'eav:' ? trackList(layout.root) : []);
+        ensureGitignore(g.dir, g.key === 'aav:' ? trackList(layout.root) : []);
         repaired.push(path.join(g.dir, '.gitignore'));
       }
     }
     const broken = [...check.missing, ...check.modified];
     if (broken.length) {
       const src = repairSource(manifest, v.from);
-      if (!src) errors.push('No source to restore files from. Use --from <release or repository folder> or "eav update".');
+      if (!src) errors.push('No source to restore files from. Use --from <release or repository folder> or "aav update".');
       else {
         const { files } = plannedFiles(src, manifest.providers);
         for (const key of broken) {
@@ -67,6 +67,6 @@ export async function run(v) {
   for (const g of giBad) lines.push(`  .gitignore ${g.state === 'missing' ? 'missing' : 'modified'}: ${g.dir}`);
   for (const r of repaired) lines.push(`  restored: ${r}`);
   for (const e of errors) lines.push(`  ${e}`);
-  if (!ok && !v.repair) lines.push('Run "eav validate --repair" to restore.');
+  if (!ok && !v.repair) lines.push('Run "aav validate --repair" to restore.');
   return { result, text: lines.join('\n') };
 }

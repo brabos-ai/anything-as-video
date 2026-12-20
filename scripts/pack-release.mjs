@@ -1,4 +1,4 @@
-// Builds the release zip: eav.mjs + kit/ + VERSION.json, plus SHA256SUMS next to it.
+// Builds the release zip: aav.mjs + kit/ + VERSION.json, plus SHA256SUMS next to it.
 // Usage: node scripts/pack-release.mjs [--channel stable|beta|main] [--out release]
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -22,16 +22,16 @@ const commit = (() => {
     return null;
   }
 })();
-const bundle = path.join(ROOT, 'dist', 'eav.mjs');
+const bundle = path.join(ROOT, 'dist', 'aav.mjs');
 if (!fs.existsSync(bundle)) {
-  console.error('Missing dist/eav.mjs: run npm run build.');
+  console.error('Missing dist/aav.mjs: run npm run build.');
   process.exit(1);
 }
-const name = `everything-as-video-${pkg.version}${channel === 'stable' ? '' : `-${channel}`}`;
+const name = `anything-as-video-${pkg.version}${channel === 'stable' ? '' : `-${channel}`}`;
 const stage = path.join(outDir, name);
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
-fs.copyFileSync(bundle, path.join(stage, 'eav.mjs'));
+fs.copyFileSync(bundle, path.join(stage, 'aav.mjs'));
 fs.cpSync(path.join(ROOT, 'kit'), path.join(stage, 'kit'), { recursive: true });
 for (const f of ['README.md', 'THIRD_PARTY_NOTICES.md', 'install.sh', 'install.ps1']) {
   if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));

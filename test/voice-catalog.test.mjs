@@ -9,7 +9,7 @@ import { tmpDir } from './helpers/run.mjs';
 
 // Voice catalog by language: the voice must speak the video language.
 // Portuguese narrations below are pt-BR test inputs on purpose.
-const KIT = path.resolve('kit/.eav');
+const KIT = path.resolve('kit/.aav');
 
 function spec(language, voice, narration = language === 'pt-BR' ? 'Uma cena curta.' : 'A short scene.') {
   const v = { engine: 'kokoro' };
@@ -56,7 +56,7 @@ test('catalog: every voice is in the lock, the default is recommended and no voi
 });
 
 test('validate: a voice from another language is an error, a character voice is a warning, no voice uses the default', () => {
-  const runDir = tmpDir('eav-voice-cat-');
+  const runDir = tmpDir('aav-voice-cat-');
   const v = (s) => validateSpec(s, { kit: KIT, runDir });
   let r = v(spec('pt-BR', 'af_heart'));
   assert.equal(r.ok, false);
@@ -97,7 +97,7 @@ test('the video lexicon overrides the kit and the longest term wins', () => {
   assert.equal(spokenText('O PR sobe o Kubernetes.', lex), 'O pull request sobe o cubernétis.');
   const ci = loadLexicon(KIT, 'pt-br', [{ match: 'docker', say: 'dóquer', ignoreCase: true }]);
   assert.equal(spokenText('Docker e docker.', ci), 'dóquer e dóquer.');
-  assert.equal(spokenText('Run eav.', loadLexicon(KIT, 'en-us')), 'Run E A V.');
+  assert.equal(spokenText('Run aav.', loadLexicon(KIT, 'en-us')), 'Run A A V.');
 });
 
 test('narration in another language than meta.language is one warning, not a lexicon entry per word', () => {

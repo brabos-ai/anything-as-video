@@ -93,7 +93,7 @@ export function scanSecrets(runDir, workDir = runDir) {
 
 /**
  * Is the voice that spoke the video in the video's language? Reads the voice from the render (or from
- * audio/timeline.json in a later "eav qa") and compares it with meta.language using the kit catalog.
+ * audio/timeline.json in a later "aav qa") and compares it with meta.language using the kit catalog.
  */
 function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
   const timeline = voice ? null : readJson(path.join(runDir, 'audio', 'timeline.json'));
@@ -138,7 +138,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
           add('audio-level', vol !== null && vol > -45, vol === null ? 'could not measure the volume' : `mean volume ${vol.toFixed(1)} dB`);
           add('audio-sync', Math.abs(Number(a.duration ?? dur) - dur) <= 0.3, `audio ${Number(a.duration ?? dur).toFixed(2)}s, video ${dur.toFixed(2)}s`);
         }
-        if (voice?.stub) add('voice-engine', false, 'narration made with the test voice (EAV_VOICE_STUB), do not use this video', 'warning');
+        if (voice?.stub) add('voice-engine', false, 'narration made with the test voice (AAV_VOICE_STUB), do not use this video', 'warning');
       } else if (a) add('audio', a.codec_name === 'aac', `audio ${a.codec_name}`);
       else add('audio', true, spec.voice ? 'no audio: render requested without voice (--no-voice)' : 'no audio (spec has no voice)', 'info');
       if (spec.voice && a && kit) voiceLanguageCheck({ spec, runDir, voice, kit, add });

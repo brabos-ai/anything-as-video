@@ -75,18 +75,18 @@ export function render(scene, ctx) {
   const rect = mediaRect(viewW, viewH, mw, mh, fit);
   const radius = frame === 'phone' ? 40 : frame === 'window' ? 18 : 16;
 
-  css.push(`.${c} .eav-ms{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${ctx.u(22)}}
-.${c} .eav-ms-frame{position:relative;flex:none;width:${r2(viewW + 2 * pad)}px;height:${r2(viewH + 2 * pad + bar)}px;padding:${r2(pad)}px;display:flex;flex-direction:column;border-radius:${ctx.u(radius + (frame === 'phone' ? 12 : 0))};${frame === 'none' ? '' : `background:${frame === 'phone' ? '#05070d' : 'var(--surface)'};`}box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45)}
-.${c} .eav-ms-bar{flex:none;height:${r2(bar)}px;display:flex;align-items:center;padding:0 ${ctx.u(18)};background:var(--surface2);border-radius:${ctx.u(radius)} ${ctx.u(radius)} 0 0}
-.${c} .eav-ms-view{position:relative;flex:none;width:${r2(viewW)}px;height:${r2(viewH)}px;border-radius:${frame === 'window' ? `0 0 ${ctx.u(radius)} ${ctx.u(radius)}` : ctx.u(radius)};overflow:hidden;background:#000}
-.${c} .eav-ms-cam{position:absolute;inset:0;transform-origin:0 0}
-.${c} .eav-ms-media{position:absolute;left:${r2(rect.x)}px;top:${r2(rect.y)}px;width:${r2(rect.w)}px;height:${r2(rect.h)}px}
-.${c} .eav-ms-media img,.${c} .eav-ms-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
-.${c} .eav-ms-mark{position:absolute;border:${ctx.u(5)} solid var(--accent);border-radius:${ctx.u(12)};box-shadow:0 0 0 ${ctx.u(4000)} rgba(0,0,0,0.28),0 0 ${ctx.u(24)} rgba(125,211,252,0.7)}
-.${c} .eav-ms-labels{position:relative;flex:none;width:${r2(Math.min(ctx.area.w, Math.max(viewW, ctx.area.w * 0.6)))}px;height:${r2(labelH)}px}
-.${c} .eav-ms-label{position:absolute;left:0;right:0;top:50%;margin:0 auto;width:fit-content;max-width:100%;transform:translateY(-50%);padding:${ctx.u(14)} ${ctx.u(30)};border-radius:${ctx.u(16)};background:var(--surface);border-left:${ctx.u(8)} solid var(--accent);font-size:${ctx.u(ctx.vertical ? 42 : 40)};font-weight:700;line-height:1.2;text-align:center;opacity:0}
-.${c} .eav-ms-pause{position:absolute;right:${ctx.u(18)};top:${ctx.u(18)};display:flex;gap:${ctx.u(8)};padding:${ctx.u(12)};border-radius:${ctx.u(12)};background:rgba(0,0,0,0.55);opacity:0}
-.${c} .eav-ms-pause i{display:block;width:${ctx.u(10)};height:${ctx.u(32)};border-radius:${ctx.u(3)};background:#fff}
+  css.push(`.${c} .aav-ms{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${ctx.u(22)}}
+.${c} .aav-ms-frame{position:relative;flex:none;width:${r2(viewW + 2 * pad)}px;height:${r2(viewH + 2 * pad + bar)}px;padding:${r2(pad)}px;display:flex;flex-direction:column;border-radius:${ctx.u(radius + (frame === 'phone' ? 12 : 0))};${frame === 'none' ? '' : `background:${frame === 'phone' ? '#05070d' : 'var(--surface)'};`}box-shadow:0 ${ctx.u(24)} ${ctx.u(70)} rgba(0,0,0,0.45)}
+.${c} .aav-ms-bar{flex:none;height:${r2(bar)}px;display:flex;align-items:center;padding:0 ${ctx.u(18)};background:var(--surface2);border-radius:${ctx.u(radius)} ${ctx.u(radius)} 0 0}
+.${c} .aav-ms-view{position:relative;flex:none;width:${r2(viewW)}px;height:${r2(viewH)}px;border-radius:${frame === 'window' ? `0 0 ${ctx.u(radius)} ${ctx.u(radius)}` : ctx.u(radius)};overflow:hidden;background:#000}
+.${c} .aav-ms-cam{position:absolute;inset:0;transform-origin:0 0}
+.${c} .aav-ms-media{position:absolute;left:${r2(rect.x)}px;top:${r2(rect.y)}px;width:${r2(rect.w)}px;height:${r2(rect.h)}px}
+.${c} .aav-ms-media img,.${c} .aav-ms-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.${c} .aav-ms-mark{position:absolute;border:${ctx.u(5)} solid var(--accent);border-radius:${ctx.u(12)};box-shadow:0 0 0 ${ctx.u(4000)} rgba(0,0,0,0.28),0 0 ${ctx.u(24)} rgba(125,211,252,0.7)}
+.${c} .aav-ms-labels{position:relative;flex:none;width:${r2(Math.min(ctx.area.w, Math.max(viewW, ctx.area.w * 0.6)))}px;height:${r2(labelH)}px}
+.${c} .aav-ms-label{position:absolute;left:0;right:0;top:50%;margin:0 auto;width:fit-content;max-width:100%;transform:translateY(-50%);padding:${ctx.u(14)} ${ctx.u(30)};border-radius:${ctx.u(16)};background:var(--surface);border-left:${ctx.u(8)} solid var(--accent);font-size:${ctx.u(ctx.vertical ? 42 : 40)};font-weight:700;line-height:1.2;text-align:center;opacity:0}
+.${c} .aav-ms-pause{position:absolute;right:${ctx.u(18)};top:${ctx.u(18)};display:flex;gap:${ctx.u(8)};padding:${ctx.u(12)};border-radius:${ctx.u(12)};background:rgba(0,0,0,0.55);opacity:0}
+.${c} .aav-ms-pause i{display:block;width:${ctx.u(10)};height:${ctx.u(32)};border-radius:${ctx.u(3)};background:#fff}
 @keyframes ${c}-kb{from{transform:scale(1)}to{transform:scale(1.07)}}`);
 
   // Camera over the media: one framing per step, eased.
@@ -113,12 +113,12 @@ export function render(scene, ctx) {
       css.push(timedKeyframes(name, D, [{ at: 0, props: { opacity: 0 } }, { at: from, props: { opacity: 1 } }, ...(to < D ? [{ at: to - 0.25, props: { opacity: 0 } }] : [])], 0.25));
       const b = st.box;
       const pad2 = 8;
-      marks.push(`<div class="eav-ms-mark" style="left:${r2(rect.x + (b.x - pad2) * rect.k)}px;top:${r2(rect.y + (b.y - pad2) * rect.k)}px;width:${r2((b.w + 2 * pad2) * rect.k)}px;height:${r2((b.h + 2 * pad2) * rect.k)}px;opacity:0;animation:${name} ${D}s linear 0s both"></div>`);
+      marks.push(`<div class="aav-ms-mark" style="left:${r2(rect.x + (b.x - pad2) * rect.k)}px;top:${r2(rect.y + (b.y - pad2) * rect.k)}px;width:${r2((b.w + 2 * pad2) * rect.k)}px;height:${r2((b.h + 2 * pad2) * rect.k)}px;opacity:0;animation:${name} ${D}s linear 0s both"></div>`);
     }
     if (st.label) {
       const name = `${c}-lb${k}`;
       css.push(timedKeyframes(name, D, [{ at: 0, props: { opacity: 0 } }, { at: times[k] + 0.3, props: { opacity: 1 } }, ...(to < D ? [{ at: to - 0.2, props: { opacity: 0 } }] : [])], 0.3));
-      labels.push(`<div class="eav-ms-label" style="animation:${name} ${D}s linear 0s both">${esc(st.label)}</div>`);
+      labels.push(`<div class="aav-ms-label" style="animation:${name} ${D}s linear 0s both">${esc(st.label)}</div>`);
     }
   });
 
@@ -129,13 +129,13 @@ export function render(scene, ctx) {
     const playFor = r2(Math.min(D, p.pauseAt ?? D));
     const poster = ctx.poster ? `<img src="${esc(ctx.poster)}" alt=""/>` : '';
     media = `${poster}<video id="${c}-video" class="clip" src="${esc(src)}" muted playsinline data-start="${ctx.start}" data-duration="${playFor}" data-media-start="${ms}" data-track-index="4"></video>`;
-    if (p.pauseAt !== undefined && p.pauseAt < D) pause = `<div class="eav-ms-pause" style="${anim('eav-fade', p.pauseAt, 0.3)}"><i></i><i></i></div>`;
+    if (p.pauseAt !== undefined && p.pauseAt < D) pause = `<div class="aav-ms-pause" style="${anim('aav-fade', p.pauseAt, 0.3)}"><i></i><i></i></div>`;
   } else {
     // a still with nothing to point at drifts slowly, so the frame never looks frozen
     const drift = !zoomed && (p.motion ?? 'drift') === 'drift' ? ` style="animation:${c}-kb ${D}s linear 0s both"` : '';
     media = `<img src="${esc(src)}" alt=""${drift}/>`;
   }
-  const barHtml = frame === 'window' ? `<div class="eav-ms-bar"><span class="eav-dots"><i></i><i></i><i></i></span></div>` : '';
-  const html = `${sceneTitle(p.title, ctx)}<div class="eav-ms" style="${anim('eav-pop', 0.05, 0.55)}"><div class="eav-ms-frame">${barHtml}<div class="eav-ms-view"><div class="eav-ms-cam" style="${camStyle}"><div class="eav-ms-media">${media}</div>${marks.join('')}</div>${pause}</div></div>${labels.length ? `<div class="eav-ms-labels">${labels.join('')}</div>` : ''}</div>${p.caption ? `<div class="eav-footer" style="${anim('eav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
+  const barHtml = frame === 'window' ? `<div class="aav-ms-bar"><span class="aav-dots"><i></i><i></i><i></i></span></div>` : '';
+  const html = `${sceneTitle(p.title, ctx)}<div class="aav-ms" style="${anim('aav-pop', 0.05, 0.55)}"><div class="aav-ms-frame">${barHtml}<div class="aav-ms-view"><div class="aav-ms-cam" style="${camStyle}"><div class="aav-ms-media">${media}</div>${marks.join('')}</div>${pause}</div></div>${labels.length ? `<div class="aav-ms-labels">${labels.join('')}</div>` : ''}</div>${p.caption ? `<div class="aav-footer" style="${anim('aav-fade', 0.8)}">${esc(p.caption)}</div>` : ''}`;
   return { html, css: css.join('\n') };
 }

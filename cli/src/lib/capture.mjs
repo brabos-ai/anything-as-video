@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { EavError, exists, readJson, run, slugify, writeJson, writeText } from './util.mjs';
+import { AavError, exists, readJson, run, slugify, writeJson, writeText } from './util.mjs';
 import { redact } from './secrets.mjs';
 import { ajvMessages, schemaValidator } from './spec.mjs';
 import { browserExecutable, loadPlaywright } from './engine.mjs';
@@ -16,10 +16,10 @@ import { browserExecutable, loadPlaywright } from './engine.mjs';
  *
  * The recording uses Chromium's own screencast (CDP) and the system FFmpeg, so it does not
  * depend on the ffmpeg that Playwright would download separately. The browser is the same
- * chrome-headless-shell that eav setup already installed for the render.
+ * chrome-headless-shell that aav setup already installed for the render.
  */
 
-export const ALWAYS_MASK = ['input[type="password"]', '[data-eav-mask]'];
+export const ALWAYS_MASK = ['input[type="password"]', '[data-aav-mask]'];
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const DEFAULT_VIEWPORT = { width: 1280, height: 720, deviceScaleFactor: 1.5 };
 const FPS = 30;
@@ -36,10 +36,10 @@ export function validateCaptureScript(script, kit) {
 export function loadCaptureScript(file, kit) {
   const abs = path.resolve(file);
   const script = readJson(abs);
-  if (!script) throw new EavError(`Could not read the capture script: ${abs}`);
+  if (!script) throw new AavError(`Could not read the capture script: ${abs}`);
   const val = validateCaptureScript(script, kit);
   if (!val.ok) {
-    throw new EavError(`Invalid capture script: ${val.errors.map((e) => `${e.path} ${e.message}`).join('; ')}`, { hint: 'See schemas/capture.schema.json.', code: 'capture-invalid' });
+    throw new AavError(`Invalid capture script: ${val.errors.map((e) => `${e.path} ${e.message}`).join('; ')}`, { hint: 'See schemas/capture.schema.json.', code: 'capture-invalid' });
   }
   return { script, scriptFile: abs, scriptDir: path.dirname(abs) };
 }
@@ -79,7 +79,7 @@ export function displayUrl(u) {
 
 function startApp(start, { scriptDir, port, logFile }) {
   const cwd = path.resolve(scriptDir, start.cwd ?? '.');
-  if (!exists(cwd)) throw new EavError(`app.start.cwd does not exist: ${cwd}`);
+  if (!exists(cwd)) throw new AavError(`app.start.cwd does not exist: ${cwd}`);
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const out = fs.openSync(logFile, 'w');
   const env = { ...process.env, ...(start.env ?? {}), ...(port ? { PORT: String(port), HOST: '127.0.0.1' } : {}) };
@@ -116,7 +116,7 @@ async function waitReady(url, { timeoutSeconds, app }) {
   const end = Date.now() + timeoutSeconds * 1000;
   let last = null;
   while (Date.now() < end) {
-    if (app?.state.exited) throw new EavError(`The app exited before responding (code ${app.state.code ?? app.state.error}).`, { hint: 'See the app log in the run capture/ folder.' });
+    if (app?.state.exited) throw new AavError(`The app exited before responding (code ${app.state.code ?? app.state.error}).`, { hint: 'See the app log in the run capture/ folder.' });
     try {
       const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(2000) });
       if (r.status < 500) return;
@@ -126,7 +126,7 @@ async function waitReady(url, { timeoutSeconds, app }) {
     }
     await new Promise((res) => setTimeout(res, 250));
   }
-  throw new EavError(`The app did not respond within ${timeoutSeconds}s (${url}: ${last}).`, { hint: 'Check app.start and app.url in the script.' });
+  throw new AavError(`The app did not respond within ${timeoutSeconds}s (${url}: ${last}).`, { hint: 'Check app.start and app.url in the script.' });
 }
 
 /** Records the screen with the Chromium screencast and encodes it with the system FFmpeg. */
@@ -157,7 +157,7 @@ async function startRecorder(context, page, { dir, width, height, clock }) {
 }
 
 function encodeFrames(frames, end, { out, width, height, dir }) {
-  if (!frames.length) throw new EavError('The recording got no frames from the browser.');
+  if (!frames.length) throw new AavError('The recording got no frames from the browser.');
   const lines = [];
   const first = frames[0];
   // from time 0 until the first frame, repeat the first frame
@@ -176,8 +176,8 @@ function encodeFrames(frames, end, { out, width, height, dir }) {
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-g', String(FPS), '-keyint_min', String(FPS),
     '-t', end.toFixed(3), '-movflags', '+faststart', '-an', out,
   ]);
-  if (r.missing) throw new EavError('The recording needs FFmpeg.', { hint: 'Install FFmpeg or use --no-record.' });
-  if (r.status !== 0) throw new EavError(`FFmpeg could not build the recording: ${r.stderr.slice(-600)}`);
+  if (r.missing) throw new AavError('The recording needs FFmpeg.', { hint: 'Install FFmpeg or use --no-record.' });
+  if (r.status !== 0) throw new AavError(`FFmpeg could not build the recording: ${r.stderr.slice(-600)}`);
   const p = run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]);
   return { duration: r2(Number(p.stdout.trim()) || end) };
 }
@@ -195,7 +195,7 @@ function scaleBox(b, dsf, vp) {
 function stepValue(step) {
   if (step.valueEnv) {
     const v = process.env[step.valueEnv];
-    if (v === undefined) throw new EavError(`The variable ${step.valueEnv} is not set (step ${step.action} ${step.selector}).`);
+    if (v === undefined) throw new AavError(`The variable ${step.valueEnv} is not set (step ${step.action} ${step.selector}).`);
     return v;
   }
   return step.value;
@@ -224,7 +224,7 @@ export async function runCapture({ script, scriptFile, scriptDir, runDir, engine
   const masks = [...new Set([...ALWAYS_MASK, ...(script.mask ?? []), ...secretSelectors])];
 
   const exe = browserExecutable(engine);
-  if (!exe) throw new EavError('Chromium not found for the capture.', { hint: 'Run "eav setup".' });
+  if (!exe) throw new AavError('Chromium not found for the capture.', { hint: 'Run "aav setup".' });
   const pw = await loadPlaywright(engine);
 
   let port = null;
@@ -275,9 +275,9 @@ export async function runCapture({ script, scriptFile, scriptDir, runDir, engine
     });
     await context.addInitScript((css) => {
       const add = () => {
-        if (!document.documentElement || document.getElementById('__eav_mask')) return;
+        if (!document.documentElement || document.getElementById('__aav_mask')) return;
         const s = document.createElement('style');
-        s.id = '__eav_mask';
+        s.id = '__aav_mask';
         s.textContent = css;
         (document.head ?? document.documentElement).appendChild(s);
       };
@@ -440,7 +440,7 @@ export async function runCapture({ script, scriptFile, scriptDir, runDir, engine
 
 /**
  * Assets, evidence and scenes suggested from the capture. The agent reviews them and copies them into the spec
- * (or uses eav capture --add-to-spec for the assets and the evidence).
+ * (or uses aav capture --add-to-spec for the assets and the evidence).
  */
 export function suggest(cap) {
   const assets = [];
@@ -448,7 +448,7 @@ export function suggest(cap) {
   const scenes = [];
   const when = cap.capturedAt.slice(0, 10);
   for (const s of cap.screenshots) {
-    assets.push({ id: s.asset, path: s.path, provenance: 'captured', simulated: false, width: s.width, height: s.height, note: `eav capture ${cap.name}: screen ${s.url} on ${when}` });
+    assets.push({ id: s.asset, path: s.path, provenance: 'captured', simulated: false, width: s.width, height: s.height, note: `aav capture ${cap.name}: screen ${s.url} on ${when}` });
     const ev = `ev-${s.asset}`;
     evidence.push({ id: ev, type: 'observed', claim: s.label ?? `Screen ${s.url} captured from the running app`, ref: { material: s.asset, label: `capture of ${s.url}` } });
     scenes.push({
@@ -467,7 +467,7 @@ export function suggest(cap) {
   }
   const rec = cap.recording;
   if (rec) {
-    assets.push({ id: rec.asset, path: rec.path, provenance: 'captured', simulated: false, width: rec.width, height: rec.height, duration: rec.duration, note: `eav capture ${cap.name}: recording of ${cap.app.url} on ${when}` });
+    assets.push({ id: rec.asset, path: rec.path, provenance: 'captured', simulated: false, width: rec.width, height: rec.height, duration: rec.duration, note: `aav capture ${cap.name}: recording of ${cap.app.url} on ${when}` });
     const ev = `ev-${rec.asset}`;
     const done = cap.steps.filter((s) => s.ok && s.label).map((s) => s.label);
     evidence.push({ id: ev, type: 'observed', claim: `Flow run in the running app${done.length ? `: ${done.slice(0, 4).join('; ')}` : ''}`, ref: { material: rec.asset, label: `recording of ${cap.app.url}` } });
@@ -497,7 +497,7 @@ export function suggest(cap) {
 /** Merges the suggested assets and evidence into the run spec (replaces those with the same id). */
 export function mergeIntoSpec(specFile, suggested) {
   const spec = readJson(specFile);
-  if (!spec) throw new EavError(`Could not find the spec at ${specFile}.`);
+  if (!spec) throw new AavError(`Could not find the spec at ${specFile}.`);
   const merge = (list = [], add) => {
     const ids = new Set(add.map((x) => x.id));
     return [...list.filter((x) => !ids.has(x.id)), ...add];

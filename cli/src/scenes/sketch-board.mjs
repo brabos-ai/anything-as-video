@@ -99,7 +99,7 @@ let OFFSET = 0;
 const t2 = (x) => (Math.max(0, x) + OFFSET).toFixed(2);
 // a node carried over from the board scene before (reveal time below 0) is on the board from the first frame
 const draw = (at, dur = 0.55) => (at < 0 ? '' : `stroke-dasharray:1;animation:sk-draw ${dur}s cubic-bezier(.3,.1,.3,1) ${t2(at)}s both`);
-const fade = (at, dur = 0.35) => (at < 0 ? '' : `animation:eav-fade ${dur}s ease-out ${t2(at)}s both`);
+const fade = (at, dur = 0.35) => (at < 0 ? '' : `animation:aav-fade ${dur}s ease-out ${t2(at)}s both`);
 
 /** Camera keyframes: ease between framings, flying out and back in when the jump is far. */
 function cameraCss(name, duration, states, bw, bh) {
@@ -254,7 +254,7 @@ export function renderBoard(scene, ctx, layout) {
 @keyframes sk-out{from{opacity:1}to{opacity:0}}`);
   const svg = `<svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}"><g class="sk-cam" data-sk-states="${esc(JSON.stringify(checkStates))}" style="animation:${cls}-cam ${scene.duration}s linear ${t2(0)}s both">${parts.join('\n')}</g></svg>`;
   return {
-    html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:eav-fade .4s ease-out 0s both">${svg}</div>`,
+    html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:aav-fade .4s ease-out 0s both">${svg}</div>`,
     css: css.join('\n'),
   };
 }
