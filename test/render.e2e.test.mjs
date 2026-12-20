@@ -3,18 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { FAKE_TOKEN, makePrRepo } from './fixtures/pr-repo.mjs';
-import { eav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
+import { aav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
 
 // End to end: repo with a planted token -> plan --pr -> short spec -> render with the network blocked -> QA.
-// Takes about a minute. Skip with EAV_SKIP_E2E=1.
+// Takes about a minute. Skip with AAV_SKIP_E2E=1.
 const canIsolate = () => sh('unshare', ['-r', '-n', 'true']).code === 0 || sh('unshare', ['-n', 'true']).code === 0;
-const skip = process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() ? 'render dependencies missing' : false;
+const skip = process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() ? 'render dependencies missing' : false;
 
 test('end-to-end offline render produces a checked MP4 without the token', { skip, timeout: 900000 }, () => {
-  const repo = tmpDir('eav-fx-');
+  const repo = tmpDir('aav-fx-');
   makePrRepo(repo);
-  const run = path.join(tmpDir('eav-e2e-'), 'run');
-  const p = eav(['plan', '--pr', 'main..feature/signup-validation', '--repo', repo, '--draft', '--out', run, '--json']);
+  const run = path.join(tmpDir('aav-e2e-'), 'run');
+  const p = aav(['plan', '--pr', 'main..feature/signup-validation', '--repo', repo, '--draft', '--out', run, '--json']);
   assert.equal(p.code, 0, p.out);
   // short reviewed spec: title + first code scene, square format
   const specFile = path.join(run, 'video.spec.json');
@@ -28,7 +28,7 @@ test('end-to-end offline render produces a checked MP4 without the token', { ski
   const offline = canIsolate();
   const args = ['render', run, '--quality', 'draft', '--force', '--json'];
   if (offline) args.push('--offline');
-  const r = eav(args, { timeout: 900000 });
+  const r = aav(args, { timeout: 900000 });
   assert.equal(r.code, 0, r.out);
   const res = json(r);
   assert.equal(res.status, 'done');

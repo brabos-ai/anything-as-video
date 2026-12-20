@@ -1,38 +1,38 @@
 #!/bin/sh
-# everything-as-video (eav) installer for Linux and macOS.
+# anything-as-video (aav) installer for Linux and macOS.
 #
 #   curl -fsSL <install.sh-url> | sh -s -- --providers claude,codex
 #
-# Never asks anything without a terminal: with no --providers (or EAV_PROVIDERS) and no TTY, exits with code 1.
+# Never asks anything without a terminal: with no --providers (or AAV_PROVIDERS) and no TTY, exits with code 1.
 # By default downloads the latest stable release. Options:
 #   --providers claude,codex   agents that get the skills (required without a terminal)
-#   --project                  installs in ./.eav and in the project skill folders
+#   --project                  installs in ./.aav and in the project skill folders
 #   --version X.Y.Z            specific release
 #   --channel stable|beta      channel (default stable)
 #   --main                     "main" pre-release (latest build of the main branch)
 #   --ref <branch|commit>      downloads the code and builds it on the spot (needs npm)
 #   --zip <file.zip>           installs from a local zip (with SHA256SUMS next to it, if present)
-#   --repo owner/name          source repository (default brabos-ai/everything-as-video)
+#   --repo owner/name          source repository (default brabos-ai/anything-as-video)
 #   --force                    overwrites hand-edited files
 #   --no-path                  does not touch PATH
-#   --json                     JSON output (with the absolute path of eav)
-# Variables: EAV_PROVIDERS, EAV_VERSION, EAV_CHANNEL, EAV_REF, EAV_REPO, EAV_ZIP, EAV_PROJECT, EAV_NO_PATH.
-# A token is only needed for a private repository or fork. Order: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token".
+#   --json                     JSON output (with the absolute path of aav)
+# Variables: AAV_PROVIDERS, AAV_VERSION, AAV_CHANNEL, AAV_REF, AAV_REPO, AAV_ZIP, AAV_PROJECT, AAV_NO_PATH.
+# A token is only needed for a private repository or fork. Order: AAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token".
 # The token is only used for downloads and is never written to disk.
 set -eu
 
-REPO="${EAV_REPO:-brabos-ai/everything-as-video}"
-PROVIDERS="${EAV_PROVIDERS:-}"
-VERSION="${EAV_VERSION:-}"
-CHANNEL="${EAV_CHANNEL:-stable}"
-REF="${EAV_REF:-}"
-ZIP="${EAV_ZIP:-}"
+REPO="${AAV_REPO:-brabos-ai/anything-as-video}"
+PROVIDERS="${AAV_PROVIDERS:-}"
+VERSION="${AAV_VERSION:-}"
+CHANNEL="${AAV_CHANNEL:-stable}"
+REF="${AAV_REF:-}"
+ZIP="${AAV_ZIP:-}"
 MAIN=0
-PROJECT="${EAV_PROJECT:-}"
+PROJECT="${AAV_PROJECT:-}"
 FORCE=0
-NO_PATH="${EAV_NO_PATH:-}"
+NO_PATH="${AAV_NO_PATH:-}"
 JSON=0
-API="${EAV_GITHUB_API:-https://api.github.com}"
+API="${AAV_GITHUB_API:-https://api.github.com}"
 
 say() { [ "$JSON" = 1 ] && return 0; printf '%s\n' "$*" >&2; }
 die() {
@@ -41,7 +41,7 @@ die() {
     msg=$(printf '%s' "$*" | sed 's/\\/\\\\/g; s/"/\\"/g')
     printf '{"status":"failed","error":"%s"}\n' "$msg"
   else
-    printf 'eav install: %s\n' "$*" >&2
+    printf 'aav install: %s\n' "$*" >&2
   fi
   exit "$code"
 }
@@ -86,10 +86,10 @@ fi
 command -v node >/dev/null 2>&1 || die 1 "needs Node.js 22.19 or newer (https://nodejs.org)."
 node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=19)?0:1)' || die 1 "needs Node.js 22.19 or newer (found $(node -v))."
 
-TMP=$(mktemp -d 2>/dev/null || mktemp -d -t eav)
+TMP=$(mktemp -d 2>/dev/null || mktemp -d -t aav)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-TOKEN="${EAV_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}"
+TOKEN="${AAV_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}"
 if [ -z "$TOKEN" ] && [ -z "$ZIP" ] && command -v gh >/dev/null 2>&1; then
   TOKEN=$(gh auth token 2>/dev/null || true)
 fi
@@ -108,7 +108,7 @@ fetch() { # fetch <url> <accept> <output>
 }
 api_get() { # api_get <path> <output>
   fetch "$API/repos/$REPO/$1" "application/vnd.github+json" "$2" || {
-    if [ -z "$TOKEN" ]; then die 1 "could not read $REPO ($1). If it is private, run \"gh auth login\" or set EAV_TOKEN."; fi
+    if [ -z "$TOKEN" ]; then die 1 "could not read $REPO ($1). If it is private, run \"gh auth login\" or set AAV_TOKEN."; fi
     die 1 "could not read $REPO ($1)."
   }
 }
@@ -171,11 +171,11 @@ else
   # tag, zip url, zip name, SHA256SUMS url
   info=$(node -e '
     const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    const z = (r.assets || []).find((a) => /^everything-as-video-.*\.zip$/.test(a.name));
+    const z = (r.assets || []).find((a) => /^anything-as-video-.*\.zip$/.test(a.name));
     const s = (r.assets || []).find((a) => a.name === "SHA256SUMS");
     if (!z) process.exit(3);
     console.log([r.tag_name, z.url, z.name, s ? s.url : ""].join("\t"));
-  ' "$TMP/release.json") || die 1 "the release has no everything-as-video-*.zip asset."
+  ' "$TMP/release.json") || die 1 "the release has no anything-as-video-*.zip asset."
   tag=$(printf '%s' "$info" | cut -f1)
   zip_url=$(printf '%s' "$info" | cut -f2)
   zip_name=$(printf '%s' "$info" | cut -f3)
@@ -192,8 +192,8 @@ else
   SOURCE_REF="$tag"
 fi
 
-[ -f "$SRC/eav.mjs" ] || [ -f "$SRC/dist/eav.mjs" ] || die 1 "the downloaded package has no eav.mjs."
-EAV_JS="$SRC/eav.mjs"; [ -f "$EAV_JS" ] || EAV_JS="$SRC/dist/eav.mjs"
+[ -f "$SRC/aav.mjs" ] || [ -f "$SRC/dist/aav.mjs" ] || die 1 "the downloaded package has no aav.mjs."
+AAV_JS="$SRC/aav.mjs"; [ -f "$AAV_JS" ] || AAV_JS="$SRC/dist/aav.mjs"
 
 set -- install --from "$SRC" --providers "$PROVIDERS" --yes --source-type "$SOURCE_TYPE" --source-repo "$REPO" --channel "$CHANNEL"
 [ -n "$SOURCE_REF" ] && set -- "$@" --source-ref "$SOURCE_REF"
@@ -201,19 +201,19 @@ set -- install --from "$SRC" --providers "$PROVIDERS" --yes --source-type "$SOUR
 [ "$FORCE" = 1 ] && set -- "$@" --force
 [ "$JSON" = 1 ] && set -- "$@" --json
 
-# eav does the actual install; stdin is closed so it never waits for an answer.
-node "$EAV_JS" "$@" </dev/null
+# aav does the actual install; stdin is closed so it never waits for an answer.
+node "$AAV_JS" "$@" </dev/null
 
 # PATH only for the global install.
 if [ "$PROJECT" != 1 ] && [ "$NO_PATH" != 1 ]; then
-  BIN_DIR="${EAV_HOME:-${EAV_USER_HOME:-$HOME}/.eav}/bin"
+  BIN_DIR="${AAV_HOME:-${AAV_USER_HOME:-$HOME}/.aav}/bin"
   case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
       line="export PATH=\"$BIN_DIR:\$PATH\""
-      for rc in "${EAV_USER_HOME:-$HOME}/.profile" "${EAV_USER_HOME:-$HOME}/.bashrc" "${EAV_USER_HOME:-$HOME}/.zshrc"; do
-        [ -f "$rc" ] || [ "$rc" = "${EAV_USER_HOME:-$HOME}/.profile" ] || continue
-        grep -qsF "$BIN_DIR" "$rc" 2>/dev/null || printf '\n# everything-as-video\n%s\n' "$line" >> "$rc"
+      for rc in "${AAV_USER_HOME:-$HOME}/.profile" "${AAV_USER_HOME:-$HOME}/.bashrc" "${AAV_USER_HOME:-$HOME}/.zshrc"; do
+        [ -f "$rc" ] || [ "$rc" = "${AAV_USER_HOME:-$HOME}/.profile" ] || continue
+        grep -qsF "$BIN_DIR" "$rc" 2>/dev/null || printf '\n# anything-as-video\n%s\n' "$line" >> "$rc"
       done
       say "Added $BIN_DIR to PATH in the profile files. Open a new terminal or run: $line"
       ;;

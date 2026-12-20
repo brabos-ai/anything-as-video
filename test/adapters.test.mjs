@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
 import { keyEvents, looksLikeLog, parseLog, redactLog, summarizeLog } from '../cli/src/adapters/log.mjs';
 import { chartColumns, makeTable, parseDelimited, parseMarkdownTables, parseNumber } from '../cli/src/lib/tables.mjs';
 import { addSource, htmlToText, quoteInText } from '../cli/src/adapters/topic.mjs';
@@ -52,13 +52,13 @@ test('log: masks secrets that plain text redaction misses', () => {
   assert.match(out, /page=2/);
 });
 
-test('log: eav plan detects the log, masks it and drafts a valid timeline', () => {
-  const run = tmpDir('eav-log-');
+test('log: aav plan detects the log, masks it and drafts a valid timeline', () => {
+  const run = tmpDir('aav-log-');
   const src = path.join(run, '..', `${path.basename(run)}-app.log`);
   fs.writeFileSync(src, fs.readFileSync(LOG, 'utf8') + `2026-12-17 10:02:22,000 INFO  [main] key=${fakeKey}\n`);
   process.on('exit', () => fs.rmSync(src, { force: true }));
   const out = path.join(run, 'r');
-  const r = eav(['plan', src, '--draft', '--out', out, '--json']);
+  const r = aav(['plan', src, '--draft', '--out', out, '--json']);
   assert.equal(r.code, 0, r.out);
   assert.ok(json(r).redactions >= 3);
   const mats = read(out, 'materials.json');
@@ -67,13 +67,13 @@ test('log: eav plan detects the log, masks it and drafts a valid timeline', () =
   const spec = read(out, 'video.spec.json');
   assert.equal(spec.meta.recipe, 'timeline');
   assert.ok(spec.scenes.some((s) => s.type === 'LogTimelineScene'));
-  const v = eav(['spec', 'validate', out]);
+  const v = aav(['spec', 'validate', out]);
   assert.equal(v.code, 0, v.out);
   // A line that is not in the log is caught.
   const tl = spec.scenes.find((s) => s.type === 'LogTimelineScene');
   tl.props.events[0].text = 'checkout-api started without errors';
   write(out, 'video.spec.json', spec);
-  const bad = eav(['spec', 'validate', out]);
+  const bad = aav(['spec', 'validate', out]);
   assert.equal(bad.code, 1, bad.out);
   assert.ok(errorsOf(bad).includes('log-provenance'), bad.out);
 });
@@ -100,8 +100,8 @@ test('tables: numbers in en-US and pt-BR styles, CSV quotes and Markdown tables'
 });
 
 test('spreadsheet: CSV becomes tables.json and a line chart whose numbers are checked', () => {
-  const run = path.join(tmpDir('eav-csv-'), 'r');
-  const r = eav(['plan', CSV, '--draft', '--out', run]);
+  const run = path.join(tmpDir('aav-csv-'), 'r');
+  const r = aav(['plan', CSV, '--draft', '--out', run]);
   assert.equal(r.code, 0, r.out);
   const tables = read(run, 'inputs/doc/doc1/tables.json');
   assert.equal(tables.tables[0].rows.length, 6);
@@ -109,42 +109,42 @@ test('spreadsheet: CSV becomes tables.json and a line chart whose numbers are ch
   const chart = spec.scenes.find((s) => s.type === 'ChartScene');
   assert.equal(chart.props.kind, 'line');
   assert.equal(chart.props.items.find((i) => i.highlight).label, '2026-11');
-  assert.equal(eav(['spec', 'validate', run]).code, 0);
+  assert.equal(aav(['spec', 'validate', run]).code, 0);
   chart.props.items[1].value = 1400;
   write(run, 'video.spec.json', spec);
-  const bad = eav(['spec', 'validate', run]);
+  const bad = aav(['spec', 'validate', run]);
   assert.equal(bad.code, 1);
   assert.match(bad.out, /chart-data-source.*"2026-08" shows 1400, the table says 1325/);
 });
 
-test('documents: without eav setup --docs the PDF stays as an input with a clear note', { skip: docsStatus().ready && 'MarkItDown is installed here' }, () => {
-  const run = path.join(tmpDir('eav-doc-'), 'r');
-  const pdf = path.join(tmpDir('eav-pdf-'), 'report.pdf');
+test('documents: without aav setup --docs the PDF stays as an input with a clear note', { skip: docsStatus().ready && 'MarkItDown is installed here' }, () => {
+  const run = path.join(tmpDir('aav-doc-'), 'r');
+  const pdf = path.join(tmpDir('aav-pdf-'), 'report.pdf');
   fs.writeFileSync(pdf, '%PDF-1.4\n%%EOF\n');
-  const r = eav(['plan', pdf, '--out', run], { env: { EAV_DOCS_DIR: tmpDir('eav-nodocs-') } });
+  const r = aav(['plan', pdf, '--out', run], { env: { AAV_DOCS_DIR: tmpDir('aav-nodocs-') } });
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /eav setup --docs/);
+  assert.match(r.out, /aav setup --docs/);
   assert.equal(read(run, 'materials.json')[0].kind, 'document');
 });
 
-test('documents: MarkItDown turns an Excel sheet into a chart draft', { skip: !docsStatus().ready && 'run eav setup --docs' }, () => {
-  const dir = tmpDir('eav-xlsx-');
+test('documents: MarkItDown turns an Excel sheet into a chart draft', { skip: !docsStatus().ready && 'run aav setup --docs' }, () => {
+  const dir = tmpDir('aav-xlsx-');
   const xlsx = path.join(dir, 'regions.xlsx');
   const py = docsStatus().python;
   const mk = sh(py, ['-I', '-c', `from openpyxl import Workbook\nwb=Workbook();ws=wb.active;ws.title='Regions'\nfor r in [('Region','Revenue'),('North',120.5),('South',98),('East',143.25)]: ws.append(r)\nwb.save(${JSON.stringify(xlsx)})`]);
   assert.equal(mk.code, 0, mk.out);
   const run = path.join(dir, 'r');
-  const r = eav(['plan', xlsx, '--draft', '--out', run]);
+  const r = aav(['plan', xlsx, '--draft', '--out', run]);
   assert.equal(r.code, 0, r.out);
   const chart = read(run, 'video.spec.json').scenes.find((s) => s.type === 'ChartScene');
   assert.deepEqual(chart.props.items.map((i) => i.value), [120.5, 98, 143.25]);
-  assert.equal(eav(['spec', 'validate', run]).code, 0);
+  assert.equal(aav(['spec', 'validate', run]).code, 0);
 });
 
 test('terminal: records the real output, hides the home folder and checks the scene against it', () => {
-  const run = path.join(tmpDir('eav-term-'), 'r');
+  const run = path.join(tmpDir('aav-term-'), 'r');
   const cmd = `node -e "console.log('step one'); console.error('warn: ' + require('os').homedir() + '/x'); console.log('token=${fakeKey}')"`;
-  const r = eav(['plan', '--terminal', cmd, '--terminal', 'node -e "process.exit(3)"', '--draft', '--out', run]);
+  const r = aav(['plan', '--terminal', cmd, '--terminal', 'node -e "process.exit(3)"', '--draft', '--out', run]);
   assert.equal(r.code, 0, r.out);
   const session = read(run, 'inputs/terminal/session.json');
   assert.equal(session.commands.length, 2);
@@ -156,11 +156,11 @@ test('terminal: records the real output, hides the home folder and checks the sc
   assert.ok(!JSON.stringify(session).includes(os.homedir() + '/'));
   const spec = read(run, 'video.spec.json');
   assert.equal(spec.meta.recipe, 'cli-demo');
-  assert.equal(eav(['spec', 'validate', run]).code, 0);
+  assert.equal(aav(['spec', 'validate', run]).code, 0);
   const scene = spec.scenes.find((s) => s.type === 'TerminalScene');
   scene.props.lines.push({ kind: 'out', text: 'All 42 tests passed' });
   write(run, 'video.spec.json', spec);
-  const bad = eav(['spec', 'validate', run]);
+  const bad = aav(['spec', 'validate', run]);
   assert.equal(bad.code, 1);
   assert.ok(errorsOf(bad).includes('terminal-provenance'), bad.out);
   assert.equal(stripAnsi('\u001b[32mok\u001b[0m'), 'ok');
@@ -171,7 +171,7 @@ test('terminal: records the real output, hides the home folder and checks the sc
 });
 
 test('terminal: --tape runs the VHS the user installed, never "vhs publish"', { skip: sh('ffmpeg', ['-version']).code !== 0 && 'no ffmpeg' }, () => {
-  const dir = tmpDir('eav-vhs-');
+  const dir = tmpDir('aav-vhs-');
   const fake = path.join(dir, 'vhs.mjs');
   const calls = path.join(dir, 'calls.txt');
   // A stand-in for VHS: answers --version, refuses "publish" and writes the Output with ffmpeg.
@@ -192,7 +192,7 @@ process.exit(r.status);
   );
   fs.chmodSync(fake, 0o755);
   const run = path.join(dir, 'r');
-  const r = eav(['plan', '--tape', path.join(ADAPTERS, 'version.tape'), '--draft', '--out', run], { env: { EAV_VHS: fake } });
+  const r = aav(['plan', '--tape', path.join(ADAPTERS, 'version.tape'), '--draft', '--out', run], { env: { AAV_VHS: fake } });
   assert.equal(r.code, 0, r.out);
   const spec = read(run, 'video.spec.json');
   const asset = spec.assets[0];
@@ -203,9 +203,9 @@ process.exit(r.status);
   const tape = fs.readFileSync(path.join(run, 'inputs', 'terminal', 'version.tape'), 'utf8');
   assert.match(tape, /^Output "assets\/terminal\/version\.mp4"$/m);
   assert.ok(!fs.readFileSync(calls, 'utf8').includes('publish'));
-  const missing = eav(['plan', '--tape', path.join(ADAPTERS, 'version.tape'), '--out', path.join(dir, 'r2')], { env: { EAV_VHS: path.join(dir, 'nope') } });
+  const missing = aav(['plan', '--tape', path.join(ADAPTERS, 'version.tape'), '--out', path.join(dir, 'r2')], { env: { AAV_VHS: path.join(dir, 'nope') } });
   assert.equal(missing.code, 1);
-  assert.match(missing.out, /eav neither installs nor bundles VHS/);
+  assert.match(missing.out, /aav neither installs nor bundles VHS/);
 });
 
 test('topic: sources are recorded with the quote checked, and the video must cite them', async () => {
@@ -214,11 +214,11 @@ test('topic: sources are recorded with the quote checked, and the video must cit
   assert.equal(quoteInText('not on the page', 'some other text'), false);
   assert.equal(htmlToText('<p>A&amp;B <script>x()</script><b>bold</b>&#33;</p>'), 'A&B bold !');
 
-  const run = path.join(tmpDir('eav-topic-'), 'r');
-  const r = eav(['plan', '--topic', 'Why render video offline?', '--draft', '--out', run]);
+  const run = path.join(tmpDir('aav-topic-'), 'r');
+  const r = aav(['plan', '--topic', 'Why render video offline?', '--draft', '--out', run]);
   assert.equal(r.code, 0, r.out);
   assert.ok(fs.existsSync(path.join(run, 'inputs', 'topic', 'research.md')));
-  const before = eav(['spec', 'validate', run]);
+  const before = aav(['spec', 'validate', run]);
   assert.ok(errorsOf(before).includes('cited-sources'), before.out);
 
   const page = { ok: true, status: 200, text: 'Rendering offline means the same input gives the same video, with no network at render time.' };
@@ -234,25 +234,25 @@ test('topic: sources are recorded with the quote checked, and the video must cit
   const ev = spec.evidence.find((e) => e.id === 'ev-src-1');
   assert.deepEqual(ev.ref, { url: 'https://example.com/offline?utm=x', label: 'Offline rendering notes', accessed: '2026-12-17', quote: 'the same input gives the same video' });
   assert.ok(read(run, 'analysis.json').claims.some((c) => c.id === 'src-1' && c.type === 'web'));
-  const after = eav(['spec', 'validate', run]);
+  const after = aav(['spec', 'validate', run]);
   assert.ok(!errorsOf(after).includes('cited-sources'), after.out);
   // Same address again updates the entry instead of adding a second one.
   await addSource({ runDir: run, url: 'https://example.com/offline?utm=x', title: 'Offline rendering', fetchText });
   assert.equal(read(run, 'inputs/topic/sources.json').sources.length, 1);
-  const list = eav(['source', 'list', run, '--json']);
+  const list = aav(['source', 'list', run, '--json']);
   assert.equal(list.code, 0, list.out);
   assert.equal(json(list).sources[0].title, 'Offline rendering');
 });
 
 test('direction: web evidence used by the scenes needs an https url, the day it was read and a SourcesScene', () => {
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'adapters'));
-  assert.equal(eav(['spec', 'validate', run]).code, 0);
+  assert.equal(aav(['spec', 'validate', run]).code, 0);
   const spec = read(run, 'video.spec.json');
   spec.scenes = spec.scenes.filter((s) => s.type !== 'SourcesScene');
   spec.meta.sources.push({ kind: 'topic', ref: 'inputs/topic/question.md' });
   delete spec.evidence.find((e) => e.id === 'ev-src-1').ref.accessed;
   write(run, 'video.spec.json', spec);
-  const bad = eav(['spec', 'validate', run]);
+  const bad = aav(['spec', 'validate', run]);
   assert.equal(bad.code, 1);
   assert.ok(errorsOf(bad).includes('web-evidence'), bad.out);
   assert.ok(errorsOf(bad).includes('cited-sources'), bad.out);
@@ -260,10 +260,10 @@ test('direction: web evidence used by the scenes needs an https url, the day it 
 
 test('compose: the new scenes become HTML with no network address', { skip: !hasEngine() && 'render dependencies missing' }, () => {
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'adapters'));
-  const r = eav(['compose', run]);
+  const r = aav(['compose', run]);
   assert.equal(r.code, 0, r.out);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
-  for (const cls of ['eav-log', 'eav-term-win', 'eav-chart', 'eav-srcs']) assert.ok(html.includes(cls), `missing ${cls}`);
+  for (const cls of ['aav-log', 'aav-term-win', 'aav-chart', 'aav-srcs']) assert.ok(html.includes(cls), `missing ${cls}`);
   assert.match(html, /connection pool at 100%/);
   assert.match(html, /acesso em|accessed 2026-12-17/);
   const urls = (html.match(/https?:\/\/[^"' )<]+/g) ?? []).filter((u) => !u.startsWith('http://www.w3.org/'));
@@ -280,14 +280,14 @@ async function freePort() {
   });
 }
 
-test('site: reads the sample app, masks the password and drafts a tour with real screenshots', { skip: process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() && 'render dependencies missing' }, async () => {
+test('site: reads the sample app, masks the password and drafts a tour with real screenshots', { skip: process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() && 'render dependencies missing' }, async () => {
   const port = await freePort();
   const app = spawn(process.execPath, [path.join(ROOT, 'examples', 'demo-app', 'server.mjs')], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
   try {
     await new Promise((r) => setTimeout(r, 700));
-    const run = path.join(tmpDir('eav-site-'), 'r');
+    const run = path.join(tmpDir('aav-site-'), 'r');
     const r = await new Promise((resolve) => {
-      const p = spawn(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), 'plan', '--site', `http://localhost:${port}/?session=abc123#x`, '--draft', '--out', run], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const p = spawn(process.execPath, [path.join(ROOT, 'cli', 'bin', 'aav.mjs'), 'plan', '--site', `http://localhost:${port}/?session=abc123#x`, '--draft', '--out', run], { stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       p.stdout.on('data', (d) => (out += d));
       p.stderr.on('data', (d) => (out += d));
@@ -302,7 +302,7 @@ test('site: reads the sample app, masks the password and drafts a tour with real
     assert.equal(spec.meta.recipe, 'site-tour');
     assert.ok(spec.assets.every((a) => a.provenance === 'captured'));
     assert.ok(!JSON.stringify(spec).includes('abc123'));
-    assert.equal(eav(['spec', 'validate', run]).code, 0);
+    assert.equal(aav(['spec', 'validate', run]).code, 0);
   } finally {
     app.kill();
   }

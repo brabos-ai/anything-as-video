@@ -1,16 +1,16 @@
 # Third-party notices
 
-everything-as-video uses the packages below, with versions pinned in `package-lock.json` and in `kit/.eav/engine/package-lock.json`. The release zip carries only the eav code and the kit; the render dependencies are downloaded by `eav setup` straight from the npm registry.
+anything-as-video uses the packages below, with versions pinned in `package-lock.json` and in `kit/.aav/engine/package-lock.json`. The release zip carries only the aav code and the kit; the render dependencies are downloaded by `aav setup` straight from the npm registry.
 
 | Package | Version | License | Use |
 |---|---|---|---|
 | hyperframes | 0.10.46 | Apache-2.0 | HTML composition and MP4 rendering |
 | shiki | 4.6.1 | MIT | syntax highlighting in code scenes |
-| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `eav diagram` (Mermaid to SVG); its `mermaid` package also lays out flowcharts for `eav diagram --sketch` |
-| playwright-core | 1.66.0 | Apache-2.0 | `eav capture` (uses the HyperFrames Chromium; does not download its own browser or ffmpeg) |
+| @mermaid-js/mermaid-cli | 12.2.0 | MIT | `aav diagram` (Mermaid to SVG); its `mermaid` package also lays out flowcharts for `aav diagram --sketch` |
+| playwright-core | 1.66.0 | Apache-2.0 | `aav capture` (uses the HyperFrames Chromium; does not download its own browser or ffmpeg) |
 | ajv | 8.20.0 | MIT | spec validation |
 | ajv-formats | 3.0.1 | MIT | JSON Schema formats |
-| esbuild | 0.28.2 | MIT | build of `dist/eav.mjs` (development only) |
+| esbuild | 0.28.2 | MIT | build of `dist/aav.mjs` (development only) |
 | @fontsource/inter | 5.3.2 | OFL-1.1 | Inter font, embedded locally in the video |
 | @fontsource/jetbrains-mono | 5.3.1 | OFL-1.1 | JetBrains Mono font, embedded locally in the video |
 | roughjs | 4.6.6 | MIT | hand-drawn strokes and fills in `MindMapScene` and `GraphScene` |
@@ -22,9 +22,9 @@ Indirect dependencies with licenses that need attention, all used unmodified and
 - `@img/sharp-libvips-*` (LGPL-3.0-or-later), loaded dynamically by sharp.
 - `elkjs` (EPL-2.0 OR GPL-3.0-or-later), used by Mermaid.
 
-## Voice (optional, `eav setup --voice`)
+## Voice (optional, `aav setup --voice`)
 
-`eav setup --voice` creates an isolated Python environment on the user's machine and installs the packages below from PyPI, with versions and hashes pinned in `kit/.eav/voice/requirements.lock.txt`. None of this goes into the release zip.
+`aav setup --voice` creates an isolated Python environment on the user's machine and installs the packages below from PyPI, with versions and hashes pinned in `kit/.aav/voice/requirements.lock.txt`. None of this goes into the release zip.
 
 | Package | Version | License | Use |
 |---|---|---|---|
@@ -34,15 +34,15 @@ Indirect dependencies with licenses that need attention, all used unmodified and
 | phonemizer | 3.6.0 | GPL-3.0 | text to phonemes |
 | espeakng-loader | 0.2.4 | MIT (bundles espeak-ng, GPL-3.0) | espeak-ng library used by phonemizer |
 | Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | kokoro-onnx release model-files-v1.1, sha256 pinned | Apache-2.0 | model and voices in ONNX, downloaded from github.com/thewh1teagle/kokoro-onnx; fallback: onnx-community/Kokoro-82M-v1.0-ONNX on Hugging Face |
-| misaki (hexgrad/misaki) | main branch, read on 2026-12-17 | Apache-2.0 | not installed: `kit/.eav/voice/kokoro_tts.py` reproduces the two phoneme replacement tables from `misaki/espeak.py` (EspeakG2P and EspeakFallback), so that Kokoro receives phonemes in the same format it was trained on |
+| misaki (hexgrad/misaki) | main branch, read on 2026-12-17 | Apache-2.0 | not installed: `kit/.aav/voice/kokoro_tts.py` reproduces the two phoneme replacement tables from `misaki/espeak.py` (EspeakG2P and EspeakFallback), so that Kokoro receives phonemes in the same format it was trained on |
 
-phonemizer and espeak-ng are GPL-3.0: eav only calls them as programs the user installed, without copying or distributing their code.
+phonemizer and espeak-ng are GPL-3.0: aav only calls them as programs the user installed, without copying or distributing their code.
 
-The misaki tables in `kokoro_tts.py` are under the Apache License 2.0 (Copyright hexgrad), with their origin noted in the file itself; license text at https://www.apache.org/licenses/LICENSE-2.0. The full Apache License 2.0 text is also in [LICENSE](LICENSE) at the repository root (everything-as-video itself is licensed under Apache-2.0).
+The misaki tables in `kokoro_tts.py` are under the Apache License 2.0 (Copyright hexgrad), with their origin noted in the file itself; license text at https://www.apache.org/licenses/LICENSE-2.0. The full Apache License 2.0 text is also in [LICENSE](LICENSE) at the repository root (anything-as-video itself is licensed under Apache-2.0).
 
-## Transcription (optional, `eav setup --transcribe`)
+## Transcription (optional, `aav setup --transcribe`)
 
-`eav setup --transcribe` installs, on the user's machine and outside the release zip, the package below from the npm registry (version and hash pinned in `kit/.eav/transcribe/package-lock.json`) and downloads the already converted Whisper model from the sherpa-onnx `asr-models` release on GitHub, with sha256 pinned in `kit/.eav/transcribe/transcribe.lock.json`.
+`aav setup --transcribe` installs, on the user's machine and outside the release zip, the package below from the npm registry (version and hash pinned in `kit/.aav/transcribe/package-lock.json`) and downloads the already converted Whisper model from the sherpa-onnx `asr-models` release on GitHub, with sha256 pinned in `kit/.aav/transcribe/transcribe.lock.json`.
 
 | Package | Version | License | Use |
 |---|---|---|---|
@@ -50,9 +50,9 @@ The misaki tables in `kokoro_tts.py` are under the Apache License 2.0 (Copyright
 | onnxruntime (library inside the platform package) | the one bundled with sherpa-onnx 2.0.4 | MIT | running the ONNX model |
 | Whisper small (openai/whisper), int8 in ONNX | k2-fsa/sherpa-onnx asr-models release, sha256 pinned | MIT | speech recognition model; `base` as a smaller option |
 
-## Documents and spreadsheets (optional, `eav setup --docs`)
+## Documents and spreadsheets (optional, `aav setup --docs`)
 
-Installed in their own Python virtual environment from `kit/.eav/docs/requirements.lock.txt` (versions and hashes pinned). eav calls them as a program (`kit/.eav/docs/convert.py`) and does not distribute them. Licenses read from each package's metadata on 2026-12-17.
+Installed in their own Python virtual environment from `kit/.aav/docs/requirements.lock.txt` (versions and hashes pinned). aav calls them as a program (`kit/.aav/docs/convert.py`) and does not distribute them. Licenses read from each package's metadata on 2026-12-17.
 
 | Package | Version | License | Use |
 |---|---|---|---|
@@ -81,7 +81,7 @@ Installed in their own Python virtual environment from `kit/.eav/docs/requiremen
 | lxml | 6.2.1 | BSD-3-Clause | XML |
 | defusedxml | 0.7.1 | PSF-2.0 | safe XML parsing |
 | charset-normalizer | 3.5.3 | MIT | text encoding detection |
-| requests | 2.34.2 | Apache-2.0 | dependency of markitdown (eav converts local files only) |
+| requests | 2.34.2 | Apache-2.0 | dependency of markitdown (aav converts local files only) |
 | urllib3 | 2.8.1 | MIT | dependency of requests |
 | idna | 3.22 | BSD-3-Clause | dependency of requests |
 | certifi | 2026.11.20 | MPL-2.0 | dependency of requests |
@@ -94,12 +94,12 @@ Installed in their own Python virtual environment from `kit/.eav/docs/requiremen
 
 ## Terminal recording (optional, user-installed)
 
-`eav plan --tape` calls the [VHS](https://github.com/charmbracelet/vhs) the user installed themselves (MIT, tested with 2.0.1), which needs [ttyd](https://github.com/tsl0922/ttyd) (MIT) and FFmpeg. eav does not install or distribute them and never runs `vhs publish`.
+`aav plan --tape` calls the [VHS](https://github.com/charmbracelet/vhs) the user installed themselves (MIT, tested with 2.0.1), which needs [ttyd](https://github.com/tsl0922/ttyd) (MIT) and FFmpeg. aav does not install or distribute them and never runs `vhs publish`.
 
 ## Video download by link (optional)
 
-`eav ingest <url> --rights-confirmed` calls the `yt-dlp` the user installed themselves (Unlicense). eav does not install or distribute yt-dlp and only downloads after the user confirms they may use the content.
+`aav ingest <url> --rights-confirmed` calls the `yt-dlp` the user installed themselves (Unlicense). aav does not install or distribute yt-dlp and only downloads after the user confirms they may use the content.
 
 FFmpeg is not distributed: the user installs it through their system.
 
-We do not use Remotion (its own license) or GSAP (non-OSI license). The video direction ideas and where they came from are in `kit/.eav/direction/sources.md`. Apart from the misaki tables mentioned above, no code from another project was copied in this version.
+We do not use Remotion (its own license) or GSAP (non-OSI license). The video direction ideas and where they came from are in `kit/.aav/direction/sources.md`. Apart from the misaki tables mentioned above, no code from another project was copied in this version.

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { makeFixtures } from '../../scripts/make-fixtures.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const EAV = path.join(ROOT, 'cli', 'bin', 'eav.mjs');
+export const AAV = path.join(ROOT, 'cli', 'bin', 'aav.mjs');
 
 // The example specs point to a sample reel and a mocked screen that are drawn with FFmpeg
 // (the repository holds no media). Draw them once, before any test reads the examples.
@@ -17,7 +17,7 @@ try {
 }
 
 /** Isolated temporary folder, deleted when the process ends. */
-export function tmpDir(prefix = 'eav-test-') {
+export function tmpDir(prefix = 'aav-test-') {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   process.on('exit', () => fs.rmSync(d, { recursive: true, force: true }));
   return d;
@@ -25,13 +25,13 @@ export function tmpDir(prefix = 'eav-test-') {
 
 /** Fake HOME so nothing touches the real HOME. */
 export function fakeHome() {
-  const home = tmpDir('eav-home-');
-  return { home, env: { HOME: home, USERPROFILE: home, EAV_USER_HOME: home, EAV_HOME: '', EAV_PROVIDERS: '', EAV_YES: '' } };
+  const home = tmpDir('aav-home-');
+  return { home, env: { HOME: home, USERPROFILE: home, AAV_USER_HOME: home, AAV_HOME: '', AAV_PROVIDERS: '', AAV_YES: '' } };
 }
 
-/** Runs eav with stdin closed (no terminal), as in an agent or CI. */
-export function eav(args, { cwd = ROOT, env = {}, timeout = 600000 } = {}) {
-  const r = spawnSync(process.execPath, [EAV, ...args], {
+/** Runs aav with stdin closed (no terminal), as in an agent or CI. */
+export function aav(args, { cwd = ROOT, env = {}, timeout = 600000 } = {}) {
+  const r = spawnSync(process.execPath, [AAV, ...args], {
     cwd,
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -62,7 +62,7 @@ export function walkFiles(dir) {
 }
 
 export function copySpec(src) {
-  const dest = tmpDir('eav-run-');
+  const dest = tmpDir('aav-run-');
   fs.cpSync(src, dest, { recursive: true });
   return dest;
 }

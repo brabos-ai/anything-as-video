@@ -1,5 +1,5 @@
 // Builds the demo video of the example PR, going through the real flow:
-// example repository -> eav plan --pr -> reviewed spec -> eav diagram -> eav render --offline.
+// example repository -> aav plan --pr -> reviewed spec -> aav diagram -> aav render --offline.
 // Usage: node scripts/make-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,18 +17,18 @@ const flag = (name) => {
 const quality = flag('--quality') ?? 'looks';
 const offline = !args.includes('--no-offline');
 const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(ROOT, 'demo-out', 'pr-demo'));
-const eav = (...a) => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), ...a], { stdio: 'inherit' });
+const aav = (...a) => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'aav.mjs'), ...a], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
 fs.rmSync(out, { recursive: true, force: true });
-const repo = makePrRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'eav-fixture-')));
+const repo = makePrRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'aav-fixture-')));
 console.log(`Example repository: ${repo.dir} (${repo.range})`);
-eav('plan', '--pr', repo.range, '--repo', repo.dir, '--title', 'Signup with validated email', '--out', out);
+aav('plan', '--pr', repo.range, '--repo', repo.dir, '--title', 'Signup with validated email', '--out', out);
 // The agent's role in the planning session: reviewed spec and a diagram generated locally
 fs.copyFileSync(path.join(ROOT, 'examples', 'pr-demo', 'video.spec.json'), path.join(out, 'video.spec.json'));
-eav('diagram', path.join(ROOT, 'examples', 'pr-demo', 'answers.mmd'), '--run', out, '--id', 'answers');
-eav('spec', 'validate', out);
-eav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []));
+aav('diagram', path.join(ROOT, 'examples', 'pr-demo', 'answers.mmd'), '--run', out, '--id', 'answers');
+aav('spec', 'validate', out);
+aav('render', out, '--quality', quality, ...(offline ? ['--offline'] : []));
 console.log(`\nDemo ready at ${path.join(out, 'video.mp4')}`);

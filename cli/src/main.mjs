@@ -1,4 +1,4 @@
-import { EavError, VERSION } from './lib/util.mjs';
+import { AavError, VERSION } from './lib/util.mjs';
 import { parseArgs } from './lib/args.mjs';
 import * as install from './commands/install.mjs';
 import * as update from './commands/update.mjs';
@@ -25,18 +25,18 @@ const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' 
 function help() {
   const rows = Object.entries(COMMANDS).map(([n, m]) => `  ${n.padEnd(10)} ${m.summary}`);
   return [
-    `everything-as-video ${VERSION}: explains anything and delivers an MP4 rendered locally.`,
+    `anything-as-video ${VERSION}: explains anything and delivers an MP4 rendered locally.`,
     '',
-    'Usage: eav <command> [options]   (every command accepts --json)',
+    'Usage: aav <command> [options]   (every command accepts --json)',
     '',
     ...rows,
     '',
     'Typical flow:',
-    '  eav setup                       downloads and pins the render dependencies (once, needs network)',
-    '  eav plan <anything>             creates the run with the materials (the agent uses /eav-explain)',
-    '  eav render <run-folder>         validates, composes, renders and checks, offline',
+    '  aav setup                       downloads and pins the render dependencies (once, needs network)',
+    '  aav plan <anything>             creates the run with the materials (the agent uses /aav-explain)',
+    '  aav render <run-folder>         validates, composes, renders and checks, offline',
     '',
-    'Help for a command: eav <command> --help',
+    'Help for a command: aav <command> --help',
   ].join('\n');
 }
 
@@ -53,12 +53,12 @@ export async function main(argv) {
   }
   const cmd = COMMANDS[name];
   if (!cmd) {
-    return fail(new EavError(`Unknown command: ${name}. See "eav --help".`), wantsJson);
+    return fail(new AavError(`Unknown command: ${name}. See "aav --help".`), wantsJson);
   }
   try {
     const { values, positionals } = parseArgs(rest, { ...COMMON, ...cmd.options });
     if (values.help) {
-      process.stdout.write(`${cmd.usage ?? `eav ${name}`}\n\n${cmd.summary}\n${cmd.details ? `\n${cmd.details}\n` : ''}`);
+      process.stdout.write(`${cmd.usage ?? `aav ${name}`}\n\n${cmd.summary}\n${cmd.details ? `\n${cmd.details}\n` : ''}`);
       return 0;
     }
     const out = await cmd.run(values, positionals);
@@ -72,12 +72,12 @@ export async function main(argv) {
 }
 
 function fail(err, json) {
-  if (!(err instanceof EavError)) {
+  if (!(err instanceof AavError)) {
     if (json) process.stdout.write(JSON.stringify({ status: 'failed', error: String(err?.stack ?? err) }, null, 2) + '\n');
-    else process.stderr.write(`eav: unexpected error: ${err?.stack ?? err}\n`);
+    else process.stderr.write(`aav: unexpected error: ${err?.stack ?? err}\n`);
     return 1;
   }
   if (json) process.stdout.write(JSON.stringify({ status: 'failed', error: err.message, hint: err.hint ?? null, code: err.code ?? null }, null, 2) + '\n');
-  else process.stderr.write(`eav: ${err.message}${err.hint ? `\n  ${err.hint}` : ''}\n`);
+  else process.stderr.write(`aav: ${err.message}${err.hint ? `\n  ${err.hint}` : ''}\n`);
   return err.exit ?? 1;
 }

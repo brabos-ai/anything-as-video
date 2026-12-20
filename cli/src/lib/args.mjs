@@ -1,4 +1,4 @@
-import { EavError } from './util.mjs';
+import { AavError } from './util.mjs';
 
 /**
  * Simple flag parser: --name value, --name=value, --bool, -x.
@@ -24,7 +24,7 @@ export function parseArgs(argv, spec) {
       inline = eq > 0 ? a.slice(eq + 1) : undefined;
     } else if (/^-[a-zA-Z]$/.test(a)) {
       name = shorts[a.slice(1)];
-      if (!name) throw new EavError(`Unknown flag: ${a}`, { exit: 1 });
+      if (!name) throw new AavError(`Unknown flag: ${a}`, { exit: 1 });
     } else {
       positionals.push(a);
       continue;
@@ -36,14 +36,14 @@ export function parseArgs(argv, spec) {
         values[camel(name.slice(3))] = false;
         continue;
       }
-      throw new EavError(`Unknown flag: --${name}`, { exit: 1 });
+      throw new AavError(`Unknown flag: --${name}`, { exit: 1 });
     }
     if (s.type === 'boolean') {
       values[key] = inline === undefined ? true : !['false', '0', 'no'].includes(inline);
       continue;
     }
     const v = inline ?? argv[++i];
-    if (v === undefined) throw new EavError(`The flag --${name} needs a value.`, { exit: 1 });
+    if (v === undefined) throw new AavError(`The flag --${name} needs a value.`, { exit: 1 });
     if (s.type === 'list') values[key] = [...(values[key] ?? []), ...v.split(',').map((x) => x.trim()).filter(Boolean)];
     else if (s.type === 'multi') values[key] = [...(values[key] ?? []), v];
     else values[key] = v;

@@ -6,7 +6,7 @@ import path from 'node:path';
 export const VERSION = '0.3.0';
 
 /** Error the CLI shows without a stack trace. `exit` becomes the exit code. */
-export class EavError extends Error {
+export class AavError extends Error {
   constructor(message, { exit = 1, hint, code } = {}) {
     super(message);
     this.exit = exit;
@@ -28,7 +28,7 @@ export function readJson(file) {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
     if (err.code === 'ENOENT') return undefined;
-    throw new EavError(`Invalid JSON in ${file}: ${err.message}`);
+    throw new AavError(`Invalid JSON in ${file}: ${err.message}`);
   }
 }
 
@@ -135,7 +135,7 @@ export function which(bin) {
 }
 
 export function isInteractive() {
-  return Boolean(process.stdin.isTTY) && process.env.CI !== 'true' && process.env.EAV_NO_TTY !== '1';
+  return Boolean(process.stdin.isTTY) && process.env.CI !== 'true' && process.env.AAV_NO_TTY !== '1';
 }
 
 export function compareVersions(a, b) {

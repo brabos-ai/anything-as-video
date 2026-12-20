@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { EavError, exists, run, slugify, which, writeJson, writeText } from '../lib/util.mjs';
+import { AavError, exists, run, slugify, which, writeJson, writeText } from '../lib/util.mjs';
 import { redactLog } from './log.mjs';
 import { probeMedia } from '../lib/media.mjs';
 
@@ -74,7 +74,7 @@ export async function collectTerminal({ commands, cwd, runDir, timeoutSeconds = 
   const dir = path.join(runDir, 'inputs', 'terminal');
   fs.mkdirSync(dir, { recursive: true });
   const abs = path.resolve(cwd ?? process.cwd());
-  if (!exists(abs) || !fs.statSync(abs).isDirectory()) throw new EavError(`--cwd is not a folder: ${abs}`);
+  if (!exists(abs) || !fs.statSync(abs).isDirectory()) throw new AavError(`--cwd is not a folder: ${abs}`);
   const session = { shell: process.platform === 'win32' ? 'cmd' : 'sh', cwd: displayPath(abs), recordedAt: new Date().toISOString(), commands: [] };
   let redactions = 0;
   for (const raw of commands) {
@@ -176,9 +176,9 @@ export function terminalDraft({ title, language, collected, tape = null }) {
   };
 }
 
-/** The VHS the user installed (EAV_VHS or vhs on PATH). eav does not install or bundle VHS. */
+/** The VHS the user installed (AAV_VHS or vhs on PATH). aav does not install or bundle VHS. */
 export function vhsStatus() {
-  const bin = process.env.EAV_VHS || which('vhs');
+  const bin = process.env.AAV_VHS || which('vhs');
   if (!bin) return { ready: false, bin: null, detail: 'vhs is not on PATH' };
   const r = run(bin, ['--version']);
   const m = `${r.stdout} ${r.stderr}`.match(/v?(\d+\.\d+\.\d+)/);
@@ -193,12 +193,12 @@ export function vhsStatus() {
 export function recordTape({ tapeFile, runDir, cwd, log = () => {} }) {
   const st = vhsStatus();
   if (!st.ready) {
-    throw new EavError(`To use --tape, VHS must be installed (${st.detail}); eav neither installs nor bundles VHS.`, {
+    throw new AavError(`To use --tape, VHS must be installed (${st.detail}); aav neither installs nor bundles VHS.`, {
       hint: 'Install VHS from github.com/charmbracelet/vhs (it needs ttyd and ffmpeg), or use --terminal "command" to record without VHS.',
     });
   }
   const src = path.resolve(tapeFile);
-  if (!exists(src)) throw new EavError(`Tape not found: ${src}`);
+  if (!exists(src)) throw new AavError(`Tape not found: ${src}`);
   const name = slugify(path.basename(src, path.extname(src)), 24) || 'tape';
   const outRel = `assets/terminal/${name}.mp4`;
   const out = path.join(runDir, outRel);
@@ -213,7 +213,7 @@ export function recordTape({ tapeFile, runDir, cwd, log = () => {} }) {
   const r = run(st.bin, [runTape], { cwd: path.resolve(cwd ?? path.dirname(src)), env: { ...process.env, VHS_NO_SANDBOX: 'true' }, timeout: 300000 });
   fs.rmSync(runTape, { force: true });
   writeText(path.join(runDir, 'inputs', 'terminal', `${name}.vhs.log`), redactLog(stripAnsi(`${r.stdout}\n${r.stderr}`)).text);
-  if (r.status !== 0 || !exists(out)) throw new EavError(`vhs failed (exit code ${r.status}): ${stripAnsi(r.stderr || r.stdout).trim().slice(-400)}`, { hint: `See inputs/terminal/${name}.vhs.log in the run.` });
+  if (r.status !== 0 || !exists(out)) throw new AavError(`vhs failed (exit code ${r.status}): ${stripAnsi(r.stderr || r.stdout).trim().slice(-400)}`, { hint: `See inputs/terminal/${name}.vhs.log in the run.` });
   const info = probeMedia(out);
   const asset = { id: `tape-${name}`, path: outRel, provenance: 'captured', ...(info.width ? { width: info.width, height: info.height } : {}), ...(info.duration ? { duration: Math.round(info.duration * 100) / 100 } : {}), hasAudio: false, note: `VHS ${st.version} recording of inputs/terminal/${name}.tape` };
   const evidence = { id: `ev-tape-${name}`, type: 'observed', claim: `Terminal recording made by VHS from ${path.basename(src)}`, ref: { material: 'terminal-tape', path: `inputs/terminal/${name}.tape` } };

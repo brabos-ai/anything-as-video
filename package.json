@@ -1,18 +1,18 @@
 {
-  "name": "everything-as-video",
+  "name": "anything-as-video",
   "version": "0.3.0",
   "private": true,
   "description": "Skills and tools that let a coding agent explain anything and deliver an MP4 video rendered locally.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
-    "eav": "cli/bin/eav.mjs"
+    "aav": "cli/bin/aav.mjs"
   },
   "engines": {
     "node": ">=22.19.0"
   },
   "scripts": {
-    "eav": "node cli/bin/eav.mjs",
+    "aav": "node cli/bin/aav.mjs",
     "build": "node scripts/build.mjs",
     "pack:release": "node scripts/pack-release.mjs",
     "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
@@ -24,7 +24,7 @@
     "demo:media": "node scripts/make-media-demo.mjs demo-out/media-demo",
     "demo:adapters": "node scripts/make-adapters-demo.mjs demo-out/adapters-demo",
     "demo:readme": "node scripts/make-readme-demo.mjs demo-out/readme-demo",
-    "test:fast": "EAV_SKIP_E2E=1 node --test --test-concurrency=1 \"test/*.test.mjs\""
+    "test:fast": "AAV_SKIP_E2E=1 node --test --test-concurrency=1 \"test/*.test.mjs\""
   },
   "dependencies": {
     "ajv": "8.20.0",
@@ -43,10 +43,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/brabos-ai/everything-as-video.git"
+    "url": "git+https://github.com/brabos-ai/anything-as-video.git"
   },
-  "homepage": "https://github.com/brabos-ai/everything-as-video#readme",
+  "homepage": "https://github.com/brabos-ai/anything-as-video#readme",
   "bugs": {
-    "url": "https://github.com/brabos-ai/everything-as-video/issues"
+    "url": "https://github.com/brabos-ai/anything-as-video/issues"
   }
 }

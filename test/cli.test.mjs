@@ -2,19 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, eav } from './helpers/run.mjs';
+import { ROOT, aav } from './helpers/run.mjs';
 
-test('eav --help lists the commands and --version matches package.json', () => {
-  const h = eav(['--help']);
+test('aav --help lists the commands and --version matches package.json', () => {
+  const h = aav(['--help']);
   assert.equal(h.code, 0, h.out);
   for (const c of ['install', 'setup', 'plan', 'spec', 'render', 'qa', 'diagram']) assert.match(h.out, new RegExp(`\\b${c}\\b`));
-  const v = eav(['--version']);
+  const v = aav(['--version']);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.match(v.out, new RegExp(pkg.version.replace(/\./g, '\\.')));
 });
 
 test('an unknown command exits with an error', () => {
-  const r = eav(['does-not-exist']);
+  const r = aav(['does-not-exist']);
   assert.notEqual(r.code, 0);
 });
 

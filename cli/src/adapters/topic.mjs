@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError, exists, readJson, writeJson, writeText } from '../lib/util.mjs';
+import { AavError, exists, readJson, writeJson, writeText } from '../lib/util.mjs';
 
 /**
  * Topic adapter: a theory or a question with no file behind it. The planning agent researches it
- * on the web and records each source with "eav source add" (url, title, the day it was read and a short
+ * on the web and records each source with "aav source add" (url, title, the day it was read and a short
  * quote, checked against the page with --check). Every source becomes "web" evidence, and the
  * direction rules require a SourcesScene that lists the sources the video uses.
  */
@@ -18,15 +18,15 @@ export function sourcesFile(runDir) {
 
 export function collectTopic({ question, runDir }) {
   const q = String(question).trim();
-  if (q.length < 3) throw new EavError('--topic needs the question or theme in words.');
+  if (q.length < 3) throw new AavError('--topic needs the question or theme in words.');
   writeText(path.join(runDir, TOPIC_DIR, 'question.md'), `# ${q}\n`);
   writeText(
     path.join(runDir, TOPIC_DIR, 'research.md'),
     [
       `# Research: ${q}`,
       '',
-      'Notes of the planning session (skill eav-research). Write what each source says in your own words;',
-      'record every source with: eav source add <run> <url> --title "..." --claim "..." --quote "..." --check',
+      'Notes of the planning session (skill aav-research). Write what each source says in your own words;',
+      'record every source with: aav source add <run> <url> --title "..." --claim "..." --quote "..." --check',
       '',
       '## What the viewer should understand',
       '',
@@ -37,7 +37,7 @@ export function collectTopic({ question, runDir }) {
     ].join('\n'),
   );
   writeJson(sourcesFile(runDir), { question: q, createdAt: new Date().toISOString(), sources: [] });
-  const material = { id: 'topic', kind: 'topic', path: `${TOPIC_DIR}/question.md`, sources: `${TOPIC_DIR}/sources.json`, question: q, note: 'researched topic (adapter topic): sources come from eav source add' };
+  const material = { id: 'topic', kind: 'topic', path: `${TOPIC_DIR}/question.md`, sources: `${TOPIC_DIR}/sources.json`, question: q, note: 'researched topic (adapter topic): sources come from aav source add' };
   return { question: q, material };
 }
 
@@ -115,7 +115,7 @@ export async function fetchPageText(url, { timeoutMs = 20000 } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'everything-as-video (source check)', accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' } });
+    const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'anything-as-video (source check)', accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' } });
     const body = await res.text();
     const type = res.headers.get('content-type') ?? '';
     return { ok: res.ok, status: res.status, text: /html|xml/i.test(type) || /^\s*</.test(body) ? htmlToText(body) : body.replace(/\s+/g, ' ') };
@@ -133,23 +133,23 @@ export async function addSource({ runDir, url, title, claim, quote, accessed, ch
   try {
     u = new URL(url);
   } catch {
-    throw new EavError(`Not a web address: ${url}`);
+    throw new AavError(`Not a web address: ${url}`);
   }
-  if (u.protocol !== 'https:') throw new EavError('Sources need an https address.');
-  if (u.username || u.password) throw new EavError('The address carries a user or password; use the public address of the page.');
+  if (u.protocol !== 'https:') throw new AavError('Sources need an https address.');
+  if (u.username || u.password) throw new AavError('The address carries a user or password; use the public address of the page.');
   const clean = `${u.protocol}//${u.host}${u.pathname}${u.search}`;
-  if (!title?.trim()) throw new EavError('Pass --title with the name of the page or document.');
-  if (quote && quote.length > 400) throw new EavError('--quote is too long (400 characters at most): quote only the sentence that supports the claim.');
+  if (!title?.trim()) throw new AavError('Pass --title with the name of the page or document.');
+  if (quote && quote.length > 400) throw new AavError('--quote is too long (400 characters at most): quote only the sentence that supports the claim.');
   const day = accessed ?? today();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new EavError('--accessed must be YYYY-MM-DD.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new AavError('--accessed must be YYYY-MM-DD.');
   let verified = null;
   let checkNote = null;
   if (check) {
-    if (!quote) throw new EavError('--check needs --quote (the sentence to look for on the page).');
+    if (!quote) throw new AavError('--check needs --quote (the sentence to look for on the page).');
     const page = await fetchText(clean);
-    if (!page.ok) throw new EavError(`Could not read the page to check the quote (HTTP ${page.status}).`, { hint: 'Check the address, or record the source without --check and say so in research.md.' });
+    if (!page.ok) throw new AavError(`Could not read the page to check the quote (HTTP ${page.status}).`, { hint: 'Check the address, or record the source without --check and say so in research.md.' });
     verified = quoteInText(quote, page.text);
-    if (!verified) throw new EavError('The quote was not found on the page.', { hint: 'Copy the sentence exactly as the page shows it (use ... for a cut), or record it without --check.' });
+    if (!verified) throw new AavError('The quote was not found on the page.', { hint: 'Copy the sentence exactly as the page shows it (use ... for a cut), or record it without --check.' });
     checkNote = `quote found on the page on ${today()}`;
   }
   const file = sourcesFile(runDir);
@@ -190,7 +190,7 @@ export async function addSource({ runDir, url, title, claim, quote, accessed, ch
 
 export function listSources(runDir) {
   const data = readJson(sourcesFile(runDir));
-  if (!data) throw new EavError(`No sources in this run (${path.relative(process.cwd(), sourcesFile(runDir))}).`, { hint: 'Create the run with eav plan --topic, or add one with eav source add.' });
+  if (!data) throw new AavError(`No sources in this run (${path.relative(process.cwd(), sourcesFile(runDir))}).`, { hint: 'Create the run with aav plan --topic, or add one with aav source add.' });
   return data;
 }
 

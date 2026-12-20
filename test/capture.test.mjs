@@ -3,17 +3,17 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, copySpec, eav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
+import { ROOT, copySpec, aav, hasEngine, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
 import { validateCaptureScript } from '../cli/src/lib/capture.mjs';
 
-const KIT = path.join(ROOT, 'kit', '.eav');
+const KIT = path.join(ROOT, 'kit', '.aav');
 const DEMO = path.join(ROOT, 'examples', 'demo-app', 'capture.json');
 const FIXTURE = path.join(ROOT, 'test', 'fixtures', 'capture', 'external', 'capture.json');
-const skip = process.env.EAV_SKIP_E2E === '1' ? 'EAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
+const skip = process.env.AAV_SKIP_E2E === '1' ? 'AAV_SKIP_E2E=1' : !hasEngine() ? 'no render dependencies' : false;
 
 function newRun() {
-  const run = tmpDir('eav-cap-');
-  const r = eav(['plan', path.join(ROOT, 'examples', 'demo-app', 'public', 'app.js'), '--title', 'Capture test', '--out', run]);
+  const run = tmpDir('aav-cap-');
+  const r = aav(['plan', path.join(ROOT, 'examples', 'demo-app', 'public', 'app.js'), '--title', 'Capture test', '--out', run]);
   assert.equal(r.code, 0, r.out);
   // a minimal spec for --add-to-spec to merge the assets into
   fs.copyFileSync(path.join(ROOT, 'examples', 'specs', 'valid', 'ui-mock', 'video.spec.json'), path.join(run, 'video.spec.json'));
@@ -49,11 +49,11 @@ test('the capture script schema rejects what makes no sense', () => {
   for (const s of bad) assert.equal(validateCaptureScript(s, KIT).ok, false, JSON.stringify(s.steps ?? s.app ?? s.viewport ?? s.network));
 });
 
-test('eav capture rejects an invalid script before opening the browser', () => {
-  const run = tmpDir('eav-cap-');
+test('aav capture rejects an invalid script before opening the browser', () => {
+  const run = tmpDir('aav-cap-');
   const file = path.join(run, 'script.json');
   fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, app: { url: 'http://localhost:1/' }, steps: [{ action: 'click' }] }));
-  const r = eav(['capture', file, '--run', run]);
+  const r = aav(['capture', file, '--run', run]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /Invalid capture script/);
 });
@@ -66,9 +66,9 @@ test('sample app capture: screenshots, recording, click boxes and masked passwor
   script.app.start.cwd = path.dirname(DEMO);
   const errorStep = script.steps.find((st) => st.action === 'screenshot' && st.id === 'error');
   errorStep.highlight = [...(errorStep.highlight ?? []), '#password'];
-  const scriptFile = path.join(tmpDir('eav-script-'), 'capture.json');
+  const scriptFile = path.join(tmpDir('aav-script-'), 'capture.json');
   fs.writeFileSync(scriptFile, JSON.stringify(script));
-  const r = eav(['capture', scriptFile, '--run', run, '--add-to-spec', '--json']);
+  const r = aav(['capture', scriptFile, '--run', run, '--add-to-spec', '--json']);
   assert.equal(r.code, 0, r.out);
   const cap = json(r);
   assert.equal(cap.status, 'done');
@@ -127,21 +127,21 @@ test('sample app capture: screenshots, recording, click boxes and masked passwor
   spec.assets = spec.assets.filter((a) => a.id !== 'screen-mock');
   spec.scenes = [spec.scenes[0], flow];
   fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(spec, null, 2));
-  const v = eav(['spec', 'validate', run]);
+  const v = aav(['spec', 'validate', run]);
   assert.equal(v.code, 0, v.out);
-  const c = eav(['compose', run, '--json']);
+  const c = aav(['compose', run, '--json']);
   assert.equal(c.code, 0, c.out);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   assert.match(html, /<video[^>]*data-media-start="[\d.]+"/);
   assert.match(html, /real capture/);
-  assert.doesNotMatch(html, /eav-badge[^"]*"[^>]*>simulation/);
+  assert.doesNotMatch(html, /aav-badge[^"]*"[^>]*>simulation/);
   const poster = html.match(/src="(assets\/[^"]*poster[^"]*\.jpg)"/);
   assert.ok(poster && fs.existsSync(path.join(run, 'composition', poster[1])), 'recording poster');
 });
 
-test('capture blocks the external network, masks [data-eav-mask] and works without recording', { skip, timeout: 180000 }, () => {
+test('capture blocks the external network, masks [data-aav-mask] and works without recording', { skip, timeout: 180000 }, () => {
   const run = newRun();
-  const r = eav(['capture', FIXTURE, '--run', run, '--no-record', '--json']);
+  const r = aav(['capture', FIXTURE, '--run', run, '--no-record', '--json']);
   assert.equal(r.code, 0, r.out);
   const cap = json(r);
   assert.equal(cap.recording, null);
@@ -162,7 +162,7 @@ test('a failed capture points to the step and keeps the screen at that moment', 
   script.steps = [{ action: 'goto', url: '/' }, { action: 'waitFor', selector: '#does-not-exist', timeoutMs: 1500 }];
   const file = path.join(run, 'failure.json');
   fs.writeFileSync(file, JSON.stringify(script));
-  const r = eav(['capture', file, '--run', run, '--no-record', '--json']);
+  const r = aav(['capture', file, '--run', run, '--no-record', '--json']);
   assert.equal(r.code, 1, r.out);
   const cap = json(r);
   assert.equal(cap.status, 'failed');
@@ -173,7 +173,7 @@ test('a failed capture points to the step and keeps the screen at that moment', 
 
 test('UIDemoScene with a simulated screen gets the simulation badge, not the capture one', { skip }, () => {
   const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'ui-mock'));
-  const c = eav(['compose', run, '--json']);
+  const c = aav(['compose', run, '--json']);
   assert.equal(c.code, 0, c.out);
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   assert.match(html, /simulation/);

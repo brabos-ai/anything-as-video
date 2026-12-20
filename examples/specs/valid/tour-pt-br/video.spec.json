@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "meta": {
-    "title": "Tour pelas cenas do everything-as-video",
+    "title": "Tour pelas cenas do anything-as-video",
     "language": "pt-BR",
     "recipe": "demo",
     "recipeReason": "Exemplo que usa cada tipo de cena uma vez.",
@@ -33,7 +33,7 @@
       "type": "code",
       "claim": "O spec tem schemaVersion, meta, format, assets, evidence e scenes.",
       "ref": {
-        "path": "kit/.eav/schemas/video.spec.schema.json"
+        "path": "kit/.aav/schemas/video.spec.schema.json"
       }
     },
     {
@@ -61,9 +61,9 @@
       "type": "TitleScene",
       "duration": 6,
       "transitionIn": "fade",
-      "narration": "Este vídeo mostra cada tipo de cena que o eav consegue montar.",
+      "narration": "Este vídeo mostra cada tipo de cena que o aav consegue montar.",
       "props": {
-        "kicker": "everything-as-video",
+        "kicker": "anything-as-video",
         "title": "Tour pelas cenas",
         "subtitle": "Um exemplo de cada, gerado a partir de um JSON"
       }
@@ -264,7 +264,7 @@
           "Legendas em SRT",
           "Folha de contato"
         ],
-        "footer": "eav render <run-folder>"
+        "footer": "aav render <run-folder>"
       }
     }
   ]

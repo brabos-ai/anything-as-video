@@ -2,7 +2,7 @@ node_modules/
 dist/
 release/
 demo-out/
-/.eav/
+/.aav/
 *.log
 .DS_Store
 /.setup.json

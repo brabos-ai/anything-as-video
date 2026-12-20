@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping improve everything-as-video. Issues and pull requests are welcome.
+Thanks for helping improve anything-as-video. Issues and pull requests are welcome.
 
 ## Before you start
 
-- For a bug, open an issue with the steps to reproduce, the `eav doctor` output and your OS.
+- For a bug, open an issue with the steps to reproduce, the `aav doctor` output and your OS.
 - For a new feature, recipe or scene type, open an issue first so we can agree on the shape before you write code.
 - Never attach private code, credentials or media you do not have the rights to share.
 
@@ -25,7 +25,7 @@ npm test
 
 - Keep each pull request focused on one change and explain the before and after in the description.
 - Add or update tests in `test/` for any behavior change. CI must be green.
-- Keep the rules in `kit/.eav/direction/` and the skills in `kit/skills/` in sync with the code they describe.
+- Keep the rules in `kit/.aav/direction/` and the skills in `kit/skills/` in sync with the code they describe.
 - Write code, comments, docs and messages in English. Portuguese is only for data that is Portuguese on purpose, such as the pt-BR pronunciation lexicon or pt-BR on-screen labels.
 - Do not add dependencies that send data over the network at render time. Rendering must stay offline.
 - Do not commit media: no videos, audio, raster images or model files. Rendered videos go to `demo-out/` (ignored), and media that a test or an example spec needs is drawn by `scripts/make-fixtures.mjs` when the tests start (`npm run fixtures` draws it by hand). `test/repo-hygiene.test.mjs` fails when such a file is tracked. SVG diagrams are text and are fine.

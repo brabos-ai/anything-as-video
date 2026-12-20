@@ -59,7 +59,7 @@ export function render(scene, ctx) {
       const anims = steps.length
         ? { txt: `animation:${keyFor(seq[i], 'txt')} ${D}s linear 0s both`, hl: `animation:${keyFor(seq[i], 'hl')} ${D}s linear 0s both` }
         : { txt: '', hl: 'opacity:0' };
-      return `<div class="eav-line eav-${l.type}" style="${reveal ? anim('eav-fade', 0.3 + i * 0.08, 0.35) : ''}"><div class="eav-hl" style="${anims.hl}"></div><div class="eav-line-in" style="${anims.txt}"><span class="eav-num">${num}</span><span class="eav-mark">${mark}</span><code>${tokensHtml(ctx.code?.[i], l.text)}</code></div></div>`;
+      return `<div class="aav-line aav-${l.type}" style="${reveal ? anim('aav-fade', 0.3 + i * 0.08, 0.35) : ''}"><div class="aav-hl" style="${anims.hl}"></div><div class="aav-line-in" style="${anims.txt}"><span class="aav-num">${num}</span><span class="aav-mark">${mark}</span><code>${tokensHtml(ctx.code?.[i], l.text)}</code></div></div>`;
     })
     .join('\n');
   const notes = steps
@@ -70,21 +70,21 @@ export function render(scene, ctx) {
       const st = [{ at: 0, props: { opacity: 0, transform: `translateY(${ctx.u(14)})` } }, { at: s.at, props: { opacity: 1, transform: 'none' } }];
       if (end < D) st.push({ at: end, props: { opacity: 0, transform: `translateY(${ctx.u(-14)})` } });
       kf.set(name, { name, css: timedKeyframes(name, D, st, 0.3) });
-      return `<div class="eav-note" style="animation:${name} ${D}s linear 0s both"><span class="eav-note-k">${k + 1}</span>${esc(s.note)}</div>`;
+      return `<div class="aav-note" style="animation:${name} ${D}s linear 0s both"><span class="aav-note-k">${k + 1}</span>${esc(s.note)}</div>`;
     })
     .join('\n');
-  const lang = p.language ? `<span class="eav-chip">${esc(p.language)}</span>` : '';
-  const html = `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}
-<div class="eav-code-wrap">
-  <div class="eav-code" style="${anim('eav-pop', 0.1, 0.5)}">
-    <div class="eav-code-head"><span class="eav-dots"><i></i><i></i><i></i></span><span class="eav-file">${esc(p.file)}</span>${lang}</div>
-    <div class="eav-code-body">${rows}</div>
+  const lang = p.language ? `<span class="aav-chip">${esc(p.language)}</span>` : '';
+  const html = `${p.title ? `<h2 class="aav-h" style="${anim('aav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}
+<div class="aav-code-wrap">
+  <div class="aav-code" style="${anim('aav-pop', 0.1, 0.5)}">
+    <div class="aav-code-head"><span class="aav-dots"><i></i><i></i><i></i></span><span class="aav-file">${esc(p.file)}</span>${lang}</div>
+    <div class="aav-code-body">${rows}</div>
   </div>
-  ${hasNotes ? `<div class="eav-notes">${notes}</div>` : ''}
+  ${hasNotes ? `<div class="aav-notes">${notes}</div>` : ''}
 </div>`;
-  const css = `.${ctx.cls} .eav-code-wrap{flex:1;min-height:0;display:flex;flex-direction:${sideNotes ? 'row' : 'column'};gap:${ctx.u(32)};align-items:${sideNotes ? 'center' : 'stretch'}}
-.${ctx.cls} .eav-code{width:${sideNotes ? '64%' : '100%'};font-size:${fs.toFixed(1)}px}
-.${ctx.cls} .eav-notes{position:relative;${sideNotes ? 'flex:1;height:60%' : `height:${notesH.toFixed(1)}px`}}
+  const css = `.${ctx.cls} .aav-code-wrap{flex:1;min-height:0;display:flex;flex-direction:${sideNotes ? 'row' : 'column'};gap:${ctx.u(32)};align-items:${sideNotes ? 'center' : 'stretch'}}
+.${ctx.cls} .aav-code{width:${sideNotes ? '64%' : '100%'};font-size:${fs.toFixed(1)}px}
+.${ctx.cls} .aav-notes{position:relative;${sideNotes ? 'flex:1;height:60%' : `height:${notesH.toFixed(1)}px`}}
 ${[...kf.values()].map((k) => k.css).join('\n')}`;
   return { html, css };
 }

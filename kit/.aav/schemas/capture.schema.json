@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anything-as-video/schemas/capture.schema.json",
+  "title": "Capture script (aav capture, schemaVersion 1)",
+  "description": "Says how to start the app, which flow to follow in the browser and what to record. Used only in the planning session. Use test data: never real credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "app", "steps"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Short name of the capture; becomes the prefix of the assets" },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "Start address. {port} is replaced by the free port aav picks when start is set."
+        },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command"],
+          "description": "How to start the local app. Runs without a shell; the chosen port goes in the PORT variable.",
+          "properties": {
+            "command": { "type": "string", "minLength": 1 },
+            "args": { "type": "array", "items": { "type": "string" } },
+            "cwd": { "type": "string", "description": "Relative to the capture script folder" },
+            "env": { "type": "object", "additionalProperties": { "type": "string" } },
+            "readyPath": { "type": "string", "pattern": "^/", "description": "Path polled until it responds (default: the path of app.url)" },
+            "timeoutSeconds": { "type": "number", "minimum": 1, "maximum": 300, "default": 30 }
+          }
+        }
+      }
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 320, "maximum": 2560 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 1600 },
+        "deviceScaleFactor": { "type": "number", "minimum": 1, "maximum": 3 }
+      }
+    },
+    "record": { "type": "boolean", "default": true, "description": "Records the whole flow as MP4" },
+    "network": {
+      "enum": ["local", "open"],
+      "default": "local",
+      "description": "local: only the app host, localhost and 127.0.0.1 (everything else is blocked and logged). open: any address."
+    },
+    "mask": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "CSS selectors hidden in screenshots and in the recording. Password fields and [data-aav-mask] are always included."
+    },
+    "stepDelayMs": { "type": "integer", "minimum": 0, "maximum": 5000, "default": 500, "description": "Pause after each step, so the recording stays readable" },
+    "colorScheme": { "enum": ["light", "dark"], "default": "light" },
+    "locale": { "type": "string", "default": "en-US" },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+  },
+  "$defs": {
+    "selector": { "type": "string", "minLength": 1 },
+    "common": {
+      "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+      "label": { "type": "string", "description": "What this step shows; becomes a callout in the suggested scene" }
+    },
+    "step": {
+      "type": "object",
+      "required": ["action"],
+      "properties": { "action": { "enum": ["goto", "click", "fill", "type", "press", "select", "check", "hover", "waitFor", "wait", "scroll", "screenshot", "mark"] } },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "goto" } } },
+          "then": { "additionalProperties": false, "required": ["url"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "url": { "type": "string", "minLength": 1, "description": "Path (/signup) or full address" } } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["click", "hover", "check"] } } },
+          "then": { "additionalProperties": false, "required": ["selector"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" } } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["fill", "type"] } } },
+          "then": {
+            "additionalProperties": false,
+            "required": ["selector"],
+            "oneOf": [{ "required": ["value"] }, { "required": ["valueEnv"] }],
+            "properties": {
+              "action": true,
+              "id": { "$ref": "#/$defs/common/id" },
+              "label": { "$ref": "#/$defs/common/label" },
+              "selector": { "$ref": "#/$defs/selector" },
+              "value": { "type": "string" },
+              "valueEnv": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "Reads the value from an environment variable (it never goes into the run files)" },
+              "secret": { "type": "boolean", "description": "Does not log the value and hides the field in screenshots and in the recording" },
+              "delayMs": { "type": "integer", "minimum": 0, "maximum": 500, "description": "type only: pause between characters" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "press" } } },
+          "then": { "additionalProperties": false, "required": ["key"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "key": { "type": "string", "minLength": 1 }, "selector": { "$ref": "#/$defs/selector" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "select" } } },
+          "then": { "additionalProperties": false, "required": ["selector", "value"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "value": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "waitFor" } } },
+          "then": { "additionalProperties": false, "required": ["selector"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "state": { "enum": ["visible", "hidden", "attached", "detached"] }, "timeoutMs": { "type": "integer", "minimum": 100, "maximum": 60000 } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "wait" } } },
+          "then": { "additionalProperties": false, "required": ["ms"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "ms": { "type": "integer", "minimum": 0, "maximum": 30000 } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "scroll" } } },
+          "then": { "additionalProperties": false, "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" }, "selector": { "$ref": "#/$defs/selector" }, "y": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "screenshot" } } },
+          "then": {
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "action": true,
+              "id": { "$ref": "#/$defs/common/id" },
+              "label": { "$ref": "#/$defs/common/label" },
+              "highlight": { "type": "array", "items": { "$ref": "#/$defs/selector" }, "description": "Elements whose boxes become suggested highlights" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "mark" } } },
+          "then": { "additionalProperties": false, "required": ["id"], "properties": { "action": true, "id": { "$ref": "#/$defs/common/id" }, "label": { "$ref": "#/$defs/common/label" } } }
+        }
+      ]
+    }
+  }
+}

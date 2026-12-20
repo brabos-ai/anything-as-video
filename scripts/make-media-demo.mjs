@@ -1,9 +1,9 @@
 // Builds the phase 4 demo video (media as input), following the planning session flow:
-// 1. creates a sample reel (vertical, narrated, made by eav itself, our own content);
-// 2. eav plan + eav ingest of the reel (local transcription, cuts, frames, passages);
+// 1. creates a sample reel (vertical, narrated, made by aav itself, our own content);
+// 2. aav plan + aav ingest of the reel (local transcription, cuts, frames, passages);
 // 3. clip breakdown: each quoted passage plays with its original sound and is explained right after, voice af_heart;
-// 4. eav spec validate + eav render --offline.
-// Needs `eav setup --voice` and `eav setup --transcribe` (or --transcript with the reel's captions).
+// 4. aav spec validate + aav render --offline.
+// Needs `aav setup --voice` and `aav setup --transcribe` (or --transcript with the reel's captions).
 // Usage: node scripts/make-media-demo.mjs [output-folder] [--quality draft|looks|delivery] [--no-offline] [--transcript captions.srt]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,8 +22,8 @@ const transcript = flag('--transcript');
 const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(ROOT, 'demo-out', 'media-demo'));
 const reelRun = path.join(out, 'sample-reel');
 const run = path.join(out, 'clip-breakdown');
-const eav = (...a) => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'eav.mjs'), ...a], { stdio: 'inherit' });
+const aav = (...a) => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'bin', 'aav.mjs'), ...a], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -40,7 +40,7 @@ const script = [
   { id: 'tip-2', type: 'BulletScene', narration: 'Second tip: start with the tests. They show the expected behavior.', props: { title: '2. Start with the tests', bullets: ['Expected behavior'] } },
   { id: 'tip-3', type: 'BulletScene', narration: 'Third tip: in every comment, suggest the fix, not just the problem.', props: { title: '3. Suggest the fix', bullets: ['Not just the problem'] } },
 ];
-eav('plan', 'Sample reel with three code review tips', '--title', 'Sample reel', '--out', reelRun);
+aav('plan', 'Sample reel with three code review tips', '--title', 'Sample reel', '--out', reelRun);
 write(path.join(reelRun, 'video.spec.json'), {
   schemaVersion: 1,
   meta: {
@@ -57,13 +57,13 @@ write(path.join(reelRun, 'video.spec.json'), {
   evidence: [{ id: 'ev-script', type: 'inference', claim: 'Tips written for the sample reel', ref: { path: 'scripts/make-media-demo.mjs', label: 'reel script' } }],
   scenes: script.map((s, i) => ({ ...s, duration: 4, ...(i ? { evidenceIds: ['ev-script'] } : {}) })),
 });
-eav('render', reelRun, '--quality', 'looks', ...(offline ? ['--offline'] : []));
+aav('render', reelRun, '--quality', 'looks', ...(offline ? ['--offline'] : []));
 const reel = path.join(out, 'reel-3-tips.mp4');
 fs.copyFileSync(path.join(reelRun, 'video.mp4'), reel);
 
 // 2. The clip breakdown starts the way it would with a reel someone sent: plan, then ingest.
-eav('plan', reel, 'Explain how this reel holds attention, quoting its passages', '--title', 'How a tips reel holds attention', '--out', run);
-eav('ingest', reel, '--run', run, '--name', 'reel-tips', '--language', 'en-US', ...(transcript ? ['--transcript', transcript] : []));
+aav('plan', reel, 'Explain how this reel holds attention, quoting its passages', '--title', 'How a tips reel holds attention', '--out', run);
+aav('ingest', reel, '--run', run, '--name', 'reel-tips', '--language', 'en-US', ...(transcript ? ['--transcript', transcript] : []));
 const media = JSON.parse(fs.readFileSync(path.join(run, 'ingest', 'reel-tips', 'media.json'), 'utf8'));
 // Automatic transcription gets a technical term or a word wrong now and then. The agent checks by listening
 // to the passage and fixes the on-screen text; media.json keeps what Whisper heard.
@@ -76,7 +76,7 @@ const fix = (t) => fixes.reduce((acc, [re, to]) => acc.replace(re, to), t);
 const raw = media.transcript ? JSON.parse(fs.readFileSync(path.join(run, media.transcript.file), 'utf8')).segments : [];
 const segs = raw.map((s) => ({ ...s, text: fix(s.text) }));
 if (!segs.length) {
-  console.error('The reel transcript came back empty. Run "eav setup --transcribe" or pass --transcript with the captions.');
+  console.error('The reel transcript came back empty. Run "aav setup --transcribe" or pass --transcript with the captions.');
   process.exit(1);
 }
 
@@ -135,7 +135,7 @@ write(specFile, {
     audience: 'people who make short videos',
     recipe: 'clip-breakdown',
     recipeReason: 'The input is a reel: each passage is quoted with its original sound and the mechanism is explained right after.',
-    sources: [{ kind: 'media', ref: 'ingest/reel-tips/media.json', note: 'sample reel ingested with eav ingest' }],
+    sources: [{ kind: 'media', ref: 'ingest/reel-tips/media.json', note: 'sample reel ingested with aav ingest' }],
   },
   format: { preset: 'landscape', fps: 30 },
   theme: 'default',
@@ -198,6 +198,6 @@ write(specFile, {
     },
   ],
 });
-eav('spec', 'validate', run);
-eav('render', run, '--quality', quality, ...(offline ? ['--offline'] : []));
+aav('spec', 'validate', run);
+aav('render', run, '--quality', quality, ...(offline ? ['--offline'] : []));
 console.log(`\nDemo ready at ${path.join(run, 'video.mp4')}`);

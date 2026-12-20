@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { EavError, run, writeJson, writeText } from '../lib/util.mjs';
+import { AavError, run, writeJson, writeText } from '../lib/util.mjs';
 import { redact } from '../lib/secrets.mjs';
 import { hunkRange, parseDiff, windowHunk } from '../lib/diff.mjs';
 
@@ -34,7 +34,7 @@ const DRAFT_TEXT = {
 
 function git(repo, args) {
   const r = run('git', ['-C', repo, ...args]);
-  if (r.status !== 0) throw new EavError(`git ${args.join(' ')} failed: ${r.stderr.trim()}`);
+  if (r.status !== 0) throw new AavError(`git ${args.join(' ')} failed: ${r.stderr.trim()}`);
   return r.stdout;
 }
 
@@ -44,7 +44,7 @@ function git(repo, args) {
  */
 export function collectPr({ repo, range, runDir }) {
   const m = String(range).match(/^(.+?)\.\.\.?(.+)$/);
-  if (!m) throw new EavError('--pr expects base..head (e.g. main..feature/signup).');
+  if (!m) throw new AavError('--pr expects base..head (e.g. main..feature/signup).');
   const [, base, head] = m;
   const repoRoot = git(repo, ['rev-parse', '--show-toplevel']).trim();
   const baseSha = git(repoRoot, ['rev-parse', '--short', base]).trim();

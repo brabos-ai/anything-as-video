@@ -1,20 +1,20 @@
-# everything-as-video (eav) installer for Windows (PowerShell 5.1 or 7+).
+# anything-as-video (aav) installer for Windows (PowerShell 5.1 or 7+).
 #
 #   & ([scriptblock]::Create((irm <install.ps1-url>))) -Providers claude,codex
 #
-# Never asks anything without a terminal: with no -Providers (or EAV_PROVIDERS) and no interactive console, exits with code 1.
-# Same options as install.sh: -Providers, -Project, -Version, -Channel, -Main, -Ref, -Zip, -Repo (default brabos-ai/everything-as-video), -Force, -NoPath, -Json.
-# A token is only needed for a private repository or fork. Order: EAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token". Never written to disk.
+# Never asks anything without a terminal: with no -Providers (or AAV_PROVIDERS) and no interactive console, exits with code 1.
+# Same options as install.sh: -Providers, -Project, -Version, -Channel, -Main, -Ref, -Zip, -Repo (default brabos-ai/anything-as-video), -Force, -NoPath, -Json.
+# A token is only needed for a private repository or fork. Order: AAV_TOKEN, GITHUB_TOKEN, GH_TOKEN, "gh auth token". Never written to disk.
 [CmdletBinding()]
 param(
-  [string]$Providers = $env:EAV_PROVIDERS,
+  [string]$Providers = $env:AAV_PROVIDERS,
   [switch]$Project,
-  [string]$Version = $env:EAV_VERSION,
-  [string]$Channel = $(if ($env:EAV_CHANNEL) { $env:EAV_CHANNEL } else { 'stable' }),
+  [string]$Version = $env:AAV_VERSION,
+  [string]$Channel = $(if ($env:AAV_CHANNEL) { $env:AAV_CHANNEL } else { 'stable' }),
   [switch]$Main,
-  [string]$Ref = $env:EAV_REF,
-  [string]$Zip = $env:EAV_ZIP,
-  [string]$Repo = $(if ($env:EAV_REPO) { $env:EAV_REPO } else { 'brabos-ai/everything-as-video' }),
+  [string]$Ref = $env:AAV_REF,
+  [string]$Zip = $env:AAV_ZIP,
+  [string]$Repo = $(if ($env:AAV_REPO) { $env:AAV_REPO } else { 'brabos-ai/anything-as-video' }),
   [switch]$Force,
   [switch]$NoPath,
   [switch]$Json,
@@ -23,14 +23,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Api = if ($env:EAV_GITHUB_API) { $env:EAV_GITHUB_API } else { 'https://api.github.com' }
-if ($env:EAV_PROJECT -eq '1') { $Project = $true }
-if ($env:EAV_NO_PATH -eq '1') { $NoPath = $true }
+$Api = if ($env:AAV_GITHUB_API) { $env:AAV_GITHUB_API } else { 'https://api.github.com' }
+if ($env:AAV_PROJECT -eq '1') { $Project = $true }
+if ($env:AAV_NO_PATH -eq '1') { $NoPath = $true }
 
 function Say([string]$msg) { if (-not $Json) { [Console]::Error.WriteLine($msg) } }
 function Fail([string]$msg) {
   if ($Json) { @{ status = 'failed'; error = $msg } | ConvertTo-Json -Compress | Write-Output }
-  else { [Console]::Error.WriteLine("eav install: $msg") }
+  else { [Console]::Error.WriteLine("aav install: $msg") }
   exit 1
 }
 
@@ -47,14 +47,14 @@ if (-not $node) { Fail 'needs Node.js 22.19 or newer (https://nodejs.org).' }
 $nodeVer = [version](& node -p "process.versions.node")
 if ($nodeVer -lt [version]'22.19.0') { Fail "needs Node.js 22.19 or newer (found $(& node -v))." }
 
-$Token = $env:EAV_TOKEN
+$Token = $env:AAV_TOKEN
 if (-not $Token) { $Token = $env:GITHUB_TOKEN }
 if (-not $Token) { $Token = $env:GH_TOKEN }
 if (-not $Token -and -not $Zip -and (Get-Command gh -ErrorAction SilentlyContinue)) {
   try { $Token = (& gh auth token 2>$null) } catch { $Token = $null }
 }
 
-$Tmp = Join-Path ([IO.Path]::GetTempPath()) ("eav-" + [Guid]::NewGuid().ToString('N'))
+$Tmp = Join-Path ([IO.Path]::GetTempPath()) ("aav-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 
 function Fetch([string]$url, [string]$accept, [string]$out) {
@@ -66,7 +66,7 @@ function ApiGet([string]$path) {
   $out = Join-Path $Tmp 'api.json'
   try { Fetch "$Api/repos/$Repo/$path" 'application/vnd.github+json' $out }
   catch {
-    if (-not $Token) { Fail "could not read $Repo ($path). If it is private, run ""gh auth login"" or set EAV_TOKEN." }
+    if (-not $Token) { Fail "could not read $Repo ($path). If it is private, run ""gh auth login"" or set AAV_TOKEN." }
     Fail "could not read $Repo ($path)."
   }
   return Get-Content -Raw -LiteralPath $out | ConvertFrom-Json
@@ -120,9 +120,9 @@ try {
       if (-not $rel) { $rel = $list | Where-Object { -not $_.prerelease } | Select-Object -First 1 }
       if (-not $rel) { Fail "no beta release in $Repo." }
     }
-    $zipAsset = $rel.assets | Where-Object { $_.name -match '^everything-as-video-.*\.zip$' } | Select-Object -First 1
+    $zipAsset = $rel.assets | Where-Object { $_.name -match '^anything-as-video-.*\.zip$' } | Select-Object -First 1
     $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS' } | Select-Object -First 1
-    if (-not $zipAsset) { Fail 'the release has no everything-as-video-*.zip asset.' }
+    if (-not $zipAsset) { Fail 'the release has no anything-as-video-*.zip asset.' }
     if (-not $sumsAsset) { Fail "release $($rel.tag_name) has no SHA256SUMS." }
     Say "Downloading $($zipAsset.name) ($($rel.tag_name))..."
     $zipFile = Join-Path $Tmp $zipAsset.name
@@ -134,26 +134,26 @@ try {
     $SourceRef = $rel.tag_name
   }
 
-  $eavJs = Join-Path $Src 'eav.mjs'
-  if (-not (Test-Path -LiteralPath $eavJs)) { $eavJs = Join-Path $Src 'dist\eav.mjs' }
-  if (-not (Test-Path -LiteralPath $eavJs)) { Fail 'the downloaded package has no eav.mjs.' }
+  $aavJs = Join-Path $Src 'aav.mjs'
+  if (-not (Test-Path -LiteralPath $aavJs)) { $aavJs = Join-Path $Src 'dist\aav.mjs' }
+  if (-not (Test-Path -LiteralPath $aavJs)) { Fail 'the downloaded package has no aav.mjs.' }
 
-  $eavArgs = @('install', '--from', $Src, '--providers', $Providers, '--yes', '--source-type', $SourceType, '--source-repo', $Repo, '--channel', $Channel)
-  if ($SourceRef) { $eavArgs += @('--source-ref', $SourceRef) }
-  if ($Project) { $eavArgs += '--project' }
-  if ($Force) { $eavArgs += '--force' }
-  if ($Json) { $eavArgs += '--json' }
-  $null | & node $eavJs @eavArgs
+  $aavArgs = @('install', '--from', $Src, '--providers', $Providers, '--yes', '--source-type', $SourceType, '--source-repo', $Repo, '--channel', $Channel)
+  if ($SourceRef) { $aavArgs += @('--source-ref', $SourceRef) }
+  if ($Project) { $aavArgs += '--project' }
+  if ($Force) { $aavArgs += '--force' }
+  if ($Json) { $aavArgs += '--json' }
+  $null | & node $aavJs @aavArgs
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   if (-not $Project -and -not $NoPath) {
-    $home_ = if ($env:EAV_USER_HOME) { $env:EAV_USER_HOME } else { $HOME }
-    $binDir = if ($env:EAV_HOME) { Join-Path $env:EAV_HOME 'bin' } else { Join-Path (Join-Path $home_ '.eav') 'bin' }
+    $home_ = if ($env:AAV_USER_HOME) { $env:AAV_USER_HOME } else { $HOME }
+    $binDir = if ($env:AAV_HOME) { Join-Path $env:AAV_HOME 'bin' } else { Join-Path (Join-Path $home_ '.aav') 'bin' }
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not $userPath) { $userPath = '' }
     if (-not ($userPath -split ';' | Where-Object { $_ -eq $binDir })) {
       [Environment]::SetEnvironmentVariable('Path', (($userPath.TrimEnd(';') + ";$binDir").TrimStart(';')), 'User')
-      Say "Added $binDir to the user PATH. Open a new terminal to use the eav command."
+      Say "Added $binDir to the user PATH. Open a new terminal to use the aav command."
     }
   }
 }

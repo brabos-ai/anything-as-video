@@ -1,14 +1,14 @@
 import path from 'node:path';
-import { EavError } from '../lib/util.mjs';
+import { AavError } from '../lib/util.mjs';
 import { renderRun } from '../lib/pipeline.mjs';
 
 export const summary = 'Validates, composes, renders the MP4 and runs QA (no network; use --offline to truly isolate the network)';
-export const usage = 'eav render <run-folder> [--formats instagram-reels,4:5,1080x1620] [--out video.mp4] [--quality draft|looks|delivery] [--offline] [--no-voice] [--force] [--json]';
-export const details = 'Reads only the run folder. With voice in the spec, narrates each scene with local Kokoro (no network) and stretches the scene until the speech fits. Writes video.mp4, captions.srt, audio/, qa/qa-report.json, qa/contact-sheet.png and result.json. The spec\'s format.variants (or --formats, a comma list of placements, aspects or WxH sizes) render the same video in more sizes, each in formats/<name>/ with its own video, captions and QA; the narration is made once. eav formats lists the sizes.';
+export const usage = 'aav render <run-folder> [--formats instagram-reels,4:5,1080x1620] [--out video.mp4] [--quality draft|looks|delivery] [--offline] [--no-voice] [--force] [--json]';
+export const details = 'Reads only the run folder. With voice in the spec, narrates each scene with local Kokoro (no network) and stretches the scene until the speech fits. Writes video.mp4, captions.srt, audio/, qa/qa-report.json, qa/contact-sheet.png and result.json. The spec\'s format.variants (or --formats, a comma list of placements, aspects or WxH sizes) render the same video in more sizes, each in formats/<name>/ with its own video, captions and QA; the narration is made once. aav formats lists the sizes.';
 export const options = {
   out: { type: 'string' },
   quality: { type: 'string' },
-  offline: { type: 'boolean', env: 'EAV_OFFLINE' },
+  offline: { type: 'boolean', env: 'AAV_OFFLINE' },
   force: { type: 'boolean' },
   noVoice: { type: 'boolean' },
   workers: { type: 'string' },
@@ -19,8 +19,8 @@ export const options = {
 };
 
 export async function run(v, pos) {
-  if (!pos[0]) throw new EavError('Usage: eav render <run-folder>');
-  if (v.quality && !['draft', 'looks', 'delivery', 'standard', 'high'].includes(v.quality)) throw new EavError('--quality accepts draft, looks or delivery.');
+  if (!pos[0]) throw new AavError('Usage: aav render <run-folder>');
+  if (v.quality && !['draft', 'looks', 'delivery', 'standard', 'high'].includes(v.quality)) throw new AavError('--quality accepts draft, looks or delivery.');
   const formats = v.formats ? v.formats.split(',').map((x) => x.trim()).filter(Boolean) : null;
   const result = await renderRun(pos[0], { ...v, formats, output: v.out, requireReviewed: v.reviewed });
   const lines = [];

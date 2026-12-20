@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { EavError, exists, readJson } from './util.mjs';
+import { AavError, exists, readJson } from './util.mjs';
 
 /** Loads a theme: themes/custom/<name>.json takes priority over themes/<name>.json. */
 export function loadTheme(kit, name = 'default') {
   const candidates = [path.join(kit, 'themes', 'custom', `${name}.json`), path.join(kit, 'themes', `${name}.json`)];
   const file = candidates.find(exists);
-  if (!file) throw new EavError(`Theme "${name}" not found.`, { hint: `Looked in ${candidates.join(' and ')}.` });
+  if (!file) throw new AavError(`Theme "${name}" not found.`, { hint: `Looked in ${candidates.join(' and ')}.` });
   const theme = readJson(file);
   if (name !== 'default' && !theme.colors?.bg) {
     const base = readJson(path.join(kit, 'themes', 'default.json'));

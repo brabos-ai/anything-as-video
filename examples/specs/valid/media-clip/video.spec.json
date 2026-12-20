@@ -20,7 +20,7 @@
       "height": 320,
       "duration": 6,
       "hasAudio": true,
-      "source": { "origin": "file", "name": "reel.mp4", "sha256": "54f3a33700eb1d9867e468f1698db5ba864cb510f3f35856411665eda1670158", "rights": "user-provided", "ingestedAt": "2026-12-17T18:00:00Z", "tool": "eav ingest" },
+      "source": { "origin": "file", "name": "reel.mp4", "sha256": "54f3a33700eb1d9867e468f1698db5ba864cb510f3f35856411665eda1670158", "rights": "user-provided", "ingestedAt": "2026-12-17T18:00:00Z", "tool": "aav ingest" },
       "note": "sample video"
     }
   ],

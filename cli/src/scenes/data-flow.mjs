@@ -29,8 +29,8 @@ export function render(scene, ctx) {
   const nodeHtml = nodes
     .map((nd, i) => {
       const b = boxes[i];
-      return `<div class="eav-node" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;border-color:${tone[nd.tone ?? 'default']};${anim('eav-pop', times[i], 0.5)}">
-  <div class="eav-node-label">${esc(nd.label)}</div>${nd.sub ? `<div class="eav-node-sub">${breakable(nd.sub)}</div>` : ''}</div>`;
+      return `<div class="aav-node" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;border-color:${tone[nd.tone ?? 'default']};${anim('aav-pop', times[i], 0.5)}">
+  <div class="aav-node-label">${esc(nd.label)}</div>${nd.sub ? `<div class="aav-node-sub">${breakable(nd.sub)}</div>` : ''}</div>`;
     })
     .join('\n');
   const edges = (p.edges ?? [])
@@ -71,16 +71,16 @@ export function render(scene, ctx) {
         ly = (y1 + y2) / 2 + 8 * unit;
       }
       const label = e.label
-        ? `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${row ? 'middle' : 'start'}" class="eav-edge-label">${esc(e.label)}</text>`
+        ? `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${row ? 'middle' : 'start'}" class="aav-edge-label">${esc(e.label)}</text>`
         : '';
-      return `<g style="${anim('eav-fade', at, 0.5)}"><path d="${d}" class="eav-edge" marker-end="url(#${ctx.cls}-arrow)"/>${label}</g>`;
+      return `<g style="${anim('aav-fade', at, 0.5)}"><path d="${d}" class="aav-edge" marker-end="url(#${ctx.cls}-arrow)"/>${label}</g>`;
     })
     .join('\n');
-  const svg = `<svg class="eav-edges" width="${ctx.W}" height="${ctx.H}" viewBox="0 0 ${ctx.W} ${ctx.H}"><defs><marker id="${ctx.cls}-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${(10 * unit).toFixed(1)}" markerHeight="${(10 * unit).toFixed(1)}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${edges}</svg>`;
+  const svg = `<svg class="aav-edges" width="${ctx.W}" height="${ctx.H}" viewBox="0 0 ${ctx.W} ${ctx.H}"><defs><marker id="${ctx.cls}-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${(10 * unit).toFixed(1)}" markerHeight="${(10 * unit).toFixed(1)}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${edges}</svg>`;
   return {
-    html: `${p.title ? `<h2 class="eav-h" style="${anim('eav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}${svg}${nodeHtml}`,
-    css: `.${ctx.cls} .eav-node-label{font-size:${fit.label.toFixed(1)}px}
-.${ctx.cls} .eav-node-sub{font-size:${fit.sub.toFixed(1)}px}`,
+    html: `${p.title ? `<h2 class="aav-h" style="${anim('aav-rise', 0.05)}">${textNoBreak(p.title)}</h2>` : ''}${svg}${nodeHtml}`,
+    css: `.${ctx.cls} .aav-node-label{font-size:${fit.label.toFixed(1)}px}
+.${ctx.cls} .aav-node-sub{font-size:${fit.sub.toFixed(1)}px}`,
   };
 }
 
@@ -100,7 +100,7 @@ export function segments(word) {
 function breakable(text) {
   return text
     .split(/(\s+)/)
-    .map((w) => (/^\s+$/.test(w) ? w : segments(w).map((s) => `<span class="eav-nb">${esc(s)}</span>`).join('<wbr>')))
+    .map((w) => (/^\s+$/.test(w) ? w : segments(w).map((s) => `<span class="aav-nb">${esc(s)}</span>`).join('<wbr>')))
     .join('');
 }
 

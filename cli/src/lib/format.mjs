@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { EavError } from './util.mjs';
+import { AavError } from './util.mjs';
 
 /**
  * Video sizes. A spec says where the video goes in one of three ways:
  *   - an aspect preset: "16:9", "9:16", "4:5", "1:1", "3:4" (or the old names landscape, vertical, square, portrait);
- *   - a placement from kit/.eav/formats/placements.json ("instagram-reels", "linkedin-feed", ...), which also
+ *   - a placement from kit/.aav/formats/placements.json ("instagram-reels", "linkedin-feed", ...), which also
  *     brings the area the platform's interface covers (safe area) and its length limits;
  *   - a free size: width and height in pixels.
  * Everything that lays out a frame (compose, whiteboard camera, lint, QA) goes through resolveFormat + frameLayout.
@@ -71,7 +71,7 @@ export function sizeProblems(width, height) {
 /**
  * Turns one format entry into a frame. `entry` is spec.format, or one of its variants (a string or an object).
  * Returns { name, label, width, height, aspect, placement, safe: {top,right,bottom,left}, zones, warnZones, maxSeconds, suggestedSeconds }.
- * Throws EavError for an unknown name or a bad size.
+ * Throws AavError for an unknown name or a bad size.
  */
 export function resolveFormat(entry, kit) {
   const e = typeof entry === 'string' ? parseEntry(entry) : entry ?? {};
@@ -80,14 +80,14 @@ export function resolveFormat(entry, kit) {
   const aliases = { ...ALIASES };
   for (const [k, v] of Object.entries(table.aspects ?? {})) for (const a of v.aliases ?? []) aliases[a] = k;
   const hasSize = e.width !== undefined || e.height !== undefined;
-  if (hasSize && (e.width === undefined || e.height === undefined)) throw new EavError('format: give both width and height.');
-  if (hasSize && e.preset) throw new EavError(`format: give either preset "${e.preset}" or width and height, not both.`);
+  if (hasSize && (e.width === undefined || e.height === undefined)) throw new AavError('format: give both width and height.');
+  if (hasSize && e.preset) throw new AavError(`format: give either preset "${e.preset}" or width and height, not both.`);
   let placement = null;
   if (e.placement) {
     const p = table.placements?.[e.placement];
     if (!p) {
       const names = Object.keys(table.placements ?? {});
-      throw new EavError(`unknown placement: ${e.placement}`, { hint: names.length ? `Known placements: ${names.join(', ')}.` : 'This kit has no formats/placements.json; run eav update.' });
+      throw new AavError(`unknown placement: ${e.placement}`, { hint: names.length ? `Known placements: ${names.join(', ')}.` : 'This kit has no formats/placements.json; run aav update.' });
     }
     placement = { id: e.placement, ...p };
   }
@@ -97,7 +97,7 @@ export function resolveFormat(entry, kit) {
   let free = false;
   if (hasSize) {
     const bad = sizeProblems(e.width, e.height);
-    if (bad.length) throw new EavError(`format: ${bad.join('; ')}`);
+    if (bad.length) throw new AavError(`format: ${bad.join('; ')}`);
     width = e.width;
     height = e.height;
     free = true;
@@ -111,16 +111,16 @@ export function resolveFormat(entry, kit) {
       const even = (n) => Math.round(n / 2) * 2;
       a = rw >= rh ? { width: even((1080 * rw) / rh), height: 1080 } : { width: 1080, height: even((1080 * rh) / rw) };
       const bad = sizeProblems(a.width, a.height);
-      if (bad.length) throw new EavError(`format: preset ${aspect} gives ${bad.join('; ')}`);
+      if (bad.length) throw new AavError(`format: preset ${aspect} gives ${bad.join('; ')}`);
     }
-    if (!a) throw new EavError(`unknown preset: ${e.preset}`, { hint: `Use ${Object.keys(aspects).join(', ')} (or landscape, vertical, square, portrait), a placement, or width and height.` });
+    if (!a) throw new AavError(`unknown preset: ${e.preset}`, { hint: `Use ${Object.keys(aspects).join(', ')} (or landscape, vertical, square, portrait), a placement, or width and height.` });
     ({ width, height } = a);
   } else if (placement) {
     width = placement.width;
     height = placement.height;
-  } else throw new EavError('format needs a preset, a placement or width and height.');
+  } else throw new AavError('format needs a preset, a placement or width and height.');
   if (placement && (width / height).toFixed(3) !== (placement.width / placement.height).toFixed(3)) {
-    throw new EavError(`format: placement ${placement.id} is ${placement.aspect} (${placement.width}x${placement.height}); ${width}x${height} does not match it.`, { hint: 'Leave out preset/width/height and the placement sets the size.' });
+    throw new AavError(`format: placement ${placement.id} is ${placement.aspect} (${placement.width}x${placement.height}); ${width}x${height} does not match it.`, { hint: 'Leave out preset/width/height and the placement sets the size.' });
   }
   if (!aspect) aspect = Object.keys(aspects).find((k) => aspects[k].width * height === aspects[k].height * width) ?? aspectOf(width, height);
   // The placement's safe area is measured on its own size: scale it to this frame.
@@ -167,7 +167,7 @@ export function specFormats(spec, kit, { only = null } = {}) {
   const list = only ? only.map((x) => resolveFormat(x, kit)) : [resolveFormat(spec.format, kit), ...(spec.format.variants ?? []).map((v) => resolveFormat(v, kit))];
   const seen = new Set();
   for (const f of list) {
-    if (seen.has(f.name)) throw new EavError(`format ${f.name} is listed twice.`);
+    if (seen.has(f.name)) throw new AavError(`format ${f.name} is listed twice.`);
     seen.add(f.name);
   }
   return list;

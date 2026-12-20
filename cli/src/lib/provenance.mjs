@@ -5,7 +5,7 @@ import { parseNumber } from './tables.mjs';
 
 /**
  * Checks that what a scene shows matches the file it says it came from: log lines, terminal sessions
- * and data tables. These files live in the run (written by eav plan), so the check runs offline.
+ * and data tables. These files live in the run (written by aav plan), so the check runs offline.
  */
 
 const norm = (s) => String(s ?? '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[…]+$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -46,11 +46,11 @@ export function checkLogScene(scene, runDir) {
 /** TerminalScene: every command and output line exists in the recorded session. */
 export function checkTerminalScene(scene, runDir) {
   const p = scene.props;
-  if (!p.source) return ['TerminalScene without props.source: record the session with eav plan --terminal or mark the scene simulated: true'];
+  if (!p.source) return ['TerminalScene without props.source: record the session with aav plan --terminal or mark the scene simulated: true'];
   const abs = inside(runDir, p.source);
   if (!abs || !fs.existsSync(abs)) return [`source "${p.source}" is not a file inside the run`];
   const session = readJson(abs);
-  if (!session?.commands) return [`${p.source} is not a terminal session from eav plan --terminal`];
+  if (!session?.commands) return [`${p.source} is not a terminal session from aav plan --terminal`];
   const cmds = new Set(session.commands.map((c) => norm(c.cmd)));
   const outs = new Set(session.commands.flatMap((c) => c.lines.map((l) => norm(l.text))));
   const out = [];
