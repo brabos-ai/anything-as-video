@@ -14,11 +14,12 @@ export const details = [
   'Moments: every --every seconds (2 by default; any fraction, down to 0.1) plus the start, middle and end of each scene, each sentence,',
   'each element starting to come in, fully in, starting to leave and gone (read from the composition), each camera move, and the start,',
   'peak and end of each pointing effect with the moment the narration names it. Moments closer than 0.2 s share one frame.',
-  'Frame scan: every frame of the video is decoded at a small size to find blinks of one to three frames, flat frames and abrupt jumps',
+  'Frame scan: every frame of the video is decoded at a small size to find blinks of one to three frames, moves that shake (jitter:',
+  'frames stepping back during a pan or a zoom), flat frames and abrupt jumps',
   'inside a scene (--no-scan skips it). --from/--to keep only a stretch (seconds of the video), to look closer at one part with a small --every.',
   'Without an explicit --every, a long video caps at --max frames by thinning the plain interval frames; an explicit --every is never thinned.',
   'Each frame says the word being spoken at that instant, the camera and what is on screen. review.md lists the suspects (out of sync,',
-  'off target, camera bounce, blink, flat frame, jump, silence) and the checklist of the final review (skill aav-qa).',
+  'off target, camera bounce, blink, jitter, flat frame, jump, silence) and the checklist of the final review (skill aav-qa).',
   'Each new render reviewed counts as a round; the skill stops at 3.',
 ].join('\n');
 export const options = {
