@@ -4,6 +4,7 @@ import { AavError, exists, readJson, run, sha256File, sha256Text, which, writeJs
 import { findInstall, globalRoot } from './paths.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { narrationSentences } from './timing.mjs';
+import { ensureUv } from './uv.mjs';
 
 /**
  * Local narration with Kokoro (phase 5).
@@ -86,10 +87,10 @@ export function pythonWanted(lock) {
 /**
  * Finds a Python that fits lock.python (min, and max when the lock has one: a pinned package can
  * declare an upper bound, like kokoro-onnx 0.6.1 with Requires-Python <3.14). Prefers the versions in
- * lock.python.tested, newest first, then any other Python that fits, then a Python managed by uv.
- * Returns { exe, version, tested } or null.
+ * lock.python.tested, newest first, then any other Python that fits, then a Python that uv manages
+ * (the uv on PATH, and the one aav downloaded when given). Returns { exe, version, tested } or null.
  */
-export function findPython(lock) {
+export function findPython(lock, uvs = []) {
   const probe = (bin, pre) => {
     const r = run(bin, [...pre, '-c', 'import sys;print("%d.%d"%sys.version_info[:2]);print(sys.executable)']);
     if (r.status !== 0) return null;
@@ -110,9 +111,10 @@ export function findPython(lock) {
     other ??= { ...found, tested: false };
   }
   if (other) return other;
-  if (which('uv')) {
+  const all = which('uv') ? [{ bin: 'uv' }, ...uvs.filter((u) => u.own)] : uvs;
+  for (const uv of all) {
     for (const v of tested) {
-      const r = run('uv', ['python', 'find', '--no-project', v]);
+      const r = run(uv.bin, ['python', 'find', '--no-project', v], { env: uv.env });
       const exe = r.status === 0 ? r.stdout.trim().split(/\r?\n/).pop() : '';
       const found = exe ? probe(exe, []) : null;
       if (found) return { ...found, tested: tested.includes(found.version) };
@@ -122,17 +124,22 @@ export function findPython(lock) {
 }
 
 /**
- * findPython, and when none fits but uv is installed, asks uv for the newest tested version
- * (uv downloads a standalone Python into its own folder; nothing else on the system changes).
+ * findPython, and when none fits, asks uv for the newest tested version. It uses the uv on PATH,
+ * or downloads the pinned uv into <install>/cache/uv (see uv.mjs); that uv keeps its Python in the
+ * same folder. --no-bin keeps uv from adding a python executable to the user's bin folder.
  */
-export function ensurePython(lock, log = () => {}) {
+export function ensurePython(lock, { kit, opts = {}, log = () => {} } = {}) {
   const found = findPython(lock);
-  if (found || !which('uv')) return found;
+  if (found) return found;
   const [want] = testedVersions(lock);
-  if (!want) return null;
-  log(`no Python ${pythonWanted(lock)} found; installing Python ${want} with uv`);
-  const r = run('uv', ['python', 'install', want]);
-  return r.status === 0 ? findPython(lock) : null;
+  if (!want || !kit) return null;
+  const uv = ensureUv({ kit, opts, log });
+  if (!uv) return null;
+  log(`no Python ${pythonWanted(lock)} found; installing Python ${want} with ${uv.own ? 'the uv that aav downloaded' : 'uv'}`);
+  let r = run(uv.bin, ['python', 'install', '--no-bin', want], { env: uv.env });
+  if (r.status !== 0 && !uv.own) r = run(uv.bin, ['python', 'install', want], { env: uv.env });
+  if (r.status !== 0) throw new AavError(`uv python install ${want} failed: ${(r.stderr || r.stdout).trim().slice(-600)}`, { hint: 'Check that the network allows github.com.' });
+  return findPython(lock, [uv]);
 }
 
 /** How to get a fitting Python, for the error when none is found. */
@@ -255,7 +262,7 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   const python = venvPython(dir);
   if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'voice: python', status: 'skipped', detail: 'environment already installed with this lock' });
   else {
-    const found = ensurePython(lock, log);
+    const found = ensurePython(lock, { kit, opts, log });
     if (!found) throw new AavError(`The voice needs Python ${pythonWanted(lock)}.`, { hint: pythonInstallHint(lock, 'aav setup --voice') });
     const sys = found.exe;
     fs.rmSync(path.join(dir, 'venv'), { recursive: true, force: true });
