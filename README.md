@@ -147,7 +147,7 @@ What Claude does:
 3. Writes a capture script (`capture.json`): starts the app with `npm run dev`, opens each screen, types the test data, clicks the buttons and takes a screenshot of each result, with a label on each step.
 4. Records the real screens: `aav capture capture.json --run <run> --add-to-spec`. Password fields are masked, and the browser only talks to the app.
 5. Plans one scene per feature (`UIDemoScene`, with the cursor, a highlight on each click and a zoom on the detail that matters) and shows you the plan.
-6. Checks and renders: `aav spec validate <run>` and `aav render <run> --offline`, then looks at the contact sheet and the QA report.
+6. Checks and renders: `aav spec validate <run>` and `aav render <run> --offline`, then looks at the contact sheet and the QA report, and reviews the frames with `aav review` (speech in sync with the picture, highlights on the right element, no camera jolts) before delivering.
 
 What you get: `video.mp4` with the real screens marked "real capture", narration, captions in `captions.srt`, and the screenshots and recording in `assets/capture/` inside the run folder.
 
@@ -194,7 +194,7 @@ What you get: a whiteboard video in the Excalidraw look, narrated in Portuguese,
 1. Creates a run folder with your material (`aav plan`) and analyzes it, tying each claim to its proof.
 2. Captures screens, brings in your media or researches sources when the video needs them.
 3. Writes the plan and `video.spec.json`, and shows you the plan in a few lines (format, length, scenes) before rendering, unless you asked for the video directly.
-4. Renders offline (`aav render --offline`), checks the contact sheet and the QA report, and fixes the spec if something fails.
+4. Renders offline (`aav render --offline`), checks the contact sheet and the QA report, then looks at the video frame by frame with `aav review` (is the picture showing what the narration says at that moment? is the camera calm? is every text readable?) and fixes the spec and renders again until it is right.
 5. Tells you where the video is and what it claims, with which proof.
 
 The run folder is in `~/.aav/runs/<date>-<title>/` (with a project install, `.aav/runs/` in the project). Inside it: `video.mp4`, `captions.srt`, `qa/contact-sheet.png` and, with more sizes, `formats/<name>/video.mp4`. To change the video, just say what to change ("shorter", "zoom in on the second step", "female voice") and Claude edits the spec and renders again.
@@ -221,7 +221,10 @@ aav ingest my-reel.mp4 --run <run-folder> --add-to-spec  # brings in video, imag
 aav ingest my-assets/ --run <run-folder> --role material --add-to-spec  # your logo, photos, prints and videos as material
 aav spec validate <run-folder>                    # schema, evidence and direction rules
 aav render <run-folder> --offline                 # composes, renders without network and runs QA
+aav review <run-folder>                           # frames with what the narration says at each one, for the final look
 ```
+
+`aav review` is the final look before delivery. It exports frames of the rendered video every 2 seconds (`--every`) and at the moments that matter (start, middle and end of each scene, each camera stop, each item that appears, each sentence), one contact sheet per scene with numbered tiles, and `review/review.md`: for each frame, what the narration is saying at that instant (the word being spoken), what the camera is doing and what just appeared. It also lists suspects the timings already reveal: an item shown far from when the narration names it, a camera that zooms in and out in a row, a long silence. The `aav-qa` skill makes the agent go through these frames, fix the spec and render again (up to 3 rounds) before it hands you the video.
 
 With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa` (Kokoro, which sounds close to Spanish in Portuguese) and `piper_faber` (Piper, a native Brazilian accent, installed with `aav setup --voice --piper`; its base model is licensed for research only, so keep it out of client, ad and paid videos, and validate warns with `voice-license`). Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. `"captions": {"style": "karaoke"}` makes the captions follow the speech word by word, each word lighting up the moment the voice says it (`highlight` moves a colored box onto the word, `pop` brings each word in as it is said; `block`, the default, shows the sentence). The voice itself reports when each word is spoken, so nothing is transcribed. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
 

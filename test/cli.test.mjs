@@ -7,7 +7,7 @@ import { ROOT, aav } from './helpers/run.mjs';
 test('aav --help lists the commands and --version matches package.json', () => {
   const h = aav(['--help']);
   assert.equal(h.code, 0, h.out);
-  for (const c of ['install', 'setup', 'plan', 'spec', 'render', 'qa', 'diagram']) assert.match(h.out, new RegExp(`\\b${c}\\b`));
+  for (const c of ['install', 'setup', 'plan', 'spec', 'render', 'qa', 'review', 'diagram']) assert.match(h.out, new RegExp(`\\b${c}\\b`));
   const v = aav(['--version']);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.match(v.out, new RegExp(pkg.version.replace(/\./g, '\\.')));

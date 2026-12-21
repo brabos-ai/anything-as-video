@@ -54,6 +54,7 @@ Output: screenshots in `assets/capture/<name>-<id>.png`, the recording in `asset
 
 - `UIDemoScene` with `media` = id of the screenshot or the recording. For a recording, `mediaStart` is the second of the video where the scene starts; cut segments of 5 to 15 s.
 - `highlights[].at` is relative to the scene start: `step.t - mediaStart`. `kind: "click"` for the click being mentioned (cursor and ripple), `"box"` for a field or result. Up to 4 labels per scene.
-- `zoom` for small details (error message, value), one at a time, with `until` before the end of the scene.
+- `zoom` for small details (error message, value), one at a time, with `until` before the end of the scene. Two zooms in a row: leave out the first one's `until` (or set it to the next `at`), and the camera goes straight from one box to the next instead of zooming out and back in.
+- Time each highlight and zoom to the word that names it. After the render, `aav review` shows when each word is said (skill `aav-qa`); move `at` there if the picture runs ahead of or behind the speech.
 - Link each scene to the capture evidence. The "real capture" badge appears on its own; a capture never gets `simulated: true`.
 - Check with `aav spec validate <run>` and `aav qa <run> --spec-only`.

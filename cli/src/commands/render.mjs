@@ -4,7 +4,7 @@ import { renderRun } from '../lib/pipeline.mjs';
 
 export const summary = 'Validates, composes, renders the MP4 and runs QA (no network; use --offline to truly isolate the network)';
 export const usage = 'aav render <run-folder> [--formats instagram-reels,4:5,1080x1620] [--out video.mp4] [--quality draft|looks|delivery] [--offline] [--no-voice] [--force] [--json]';
-export const details = 'Reads only the run folder. With voice in the spec, narrates each scene with local Kokoro (no network) and stretches the scene until the speech fits. Writes video.mp4, captions.srt, audio/, qa/qa-report.json, qa/contact-sheet.png and result.json. The spec\'s format.variants (or --formats, a comma list of placements, aspects or WxH sizes) render the same video in more sizes, each in formats/<name>/ with its own video, captions and QA; the narration is made once. aav formats lists the sizes.';
+export const details = 'Reads only the run folder. With voice in the spec, narrates each scene with local Kokoro (no network) and stretches the scene until the speech fits. Writes video.mp4, captions.srt, audio/, qa/qa-report.json, qa/contact-sheet.png and result.json. Then run aav review for the final look at the frames. The spec\'s format.variants (or --formats, a comma list of placements, aspects or WxH sizes) render the same video in more sizes, each in formats/<name>/ with its own video, captions and QA; the narration is made once. aav formats lists the sizes.';
 export const options = {
   out: { type: 'string' },
   quality: { type: 'string' },
@@ -33,9 +33,10 @@ export async function run(v, pos) {
       for (const w of f.warnings ?? []) lines.push(`       warning ${w}`);
     }
     for (const w of result.warnings ?? []) lines.push(`  warning [${w.rule}] ${w.scene ? `scene ${w.scene}: ` : ''}${w.message} (${w.guide})`);
+    if (result.status === 'done') lines.push(`  next: aav review ${result.run} (final look at the frames before delivering)`);
   } else if (result.status === 'done') {
     lines.push(`Video ready: ${result.video} (${result.durationSeconds}s, rendered in ${result.renderSeconds}s${result.networkIsolated ? ', no network' : ''}${result.voice ? `, voice ${result.voice.voice}` : ''})`);
-    lines.push(`  contact sheet: ${result.contactSheet}`, `  captions: ${result.captions}`, `  QA: ${result.qaReport}`);
+    lines.push(`  contact sheet: ${result.contactSheet}`, `  captions: ${result.captions}`, `  QA: ${result.qaReport}`, `  next: aav review ${result.run} (final look at the frames before delivering)`);
     for (const w of result.warnings ?? []) lines.push(`  warning [${w.rule}] ${w.scene ? `scene ${w.scene}: ` : ''}${w.message} (${w.guide})`);
   } else {
     lines.push(`Render ${result.status} at step ${result.step}: ${result.message}`);

@@ -15,6 +15,21 @@ export function highlightWindow(h, duration) {
   return { at: h.at, until: Math.max(h.at + 0.3, until) };
 }
 
+/**
+ * When each zoom holds: from "at" to "until" (default 2.5 s). Without "until", a zoom that the next
+ * one follows within 1.5 s holds until it, so the camera goes straight from box to box instead of
+ * zooming out and back in (a jolt). Returns [{ z, at, until, back }], back = zooms out at "until".
+ */
+export function zoomWindows(zooms, duration) {
+  const list = [...(zooms ?? [])].sort((a, b) => a.at - b.at);
+  return list.map((z, i) => {
+    const next = list[i + 1];
+    let until = Math.min(duration, z.until ?? z.at + 2.5);
+    if (z.until === undefined && next && next.at - until < 1.5) until = Math.max(z.at + 0.3, next.at);
+    return { z, at: z.at, until, back: until < duration - 0.05 && !(next && next.at <= until + 0.01) };
+  });
+}
+
 /** Zoom transform (origin 0 0) that centers the box and leaves no empty border. */
 export function zoomTransform(z, mw, mh) {
   const bw = z.box.w / mw;
@@ -102,15 +117,14 @@ export function render(scene, ctx) {
     parts.push(`<div class="aav-ui-cursor" style="left:${startLeft};top:${startTop};opacity:0;animation:${c}-cur ${D}s linear 0s both"><svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M2 2 L2 26 L8.5 20 L13 30 L17 28.2 L12.6 18.6 L21.5 18.6 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
   }
 
-  // Zoom: zooms into the box and back out.
+  // Zoom: zooms into the box and back out (or straight on to the next box, see zoomWindows).
   let zoomStyle = '';
   const zooms = p.zoom ?? [];
   if (zooms.length) {
     const states = [{ at: 0, props: { transform: 'translate(0%,0%) scale(1)' } }];
-    for (const z of zooms) {
-      const until = Math.min(D, z.until ?? z.at + 2.5);
+    for (const { z, until, back } of zoomWindows(zooms, D)) {
       states.push({ at: z.at, props: { transform: zoomTransform(z, mw, mh).transform } });
-      if (until < D - 0.05) states.push({ at: until, props: { transform: 'translate(0%,0%) scale(1)' } });
+      if (back) states.push({ at: until, props: { transform: 'translate(0%,0%) scale(1)' } });
     }
     css.push(timedKeyframes(`${c}-zoom`, D, states, 0.6));
     zoomStyle = `animation:${c}-zoom ${D}s cubic-bezier(.4,0,.2,1) 0s both`;
