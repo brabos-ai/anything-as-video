@@ -34,6 +34,7 @@ Indirect dependencies with licenses that need attention, all used unmodified and
 | phonemizer | 3.6.0 | GPL-3.0 | text to phonemes |
 | espeakng-loader | 0.2.4 | MIT (bundles espeak-ng, GPL-3.0) | espeak-ng library used by phonemizer |
 | Kokoro-82M v1.0 (hexgrad/Kokoro-82M) | kokoro-onnx release model-files-v1.1, sha256 pinned | Apache-2.0 | model and voices in ONNX, downloaded from github.com/thewh1teagle/kokoro-onnx; fallback: onnx-community/Kokoro-82M-v1.0-ONNX on Hugging Face |
+| uv (astral-sh/uv) | 0.14.0, sha256 pinned per platform | MIT OR Apache-2.0 | only when no Python 3.12 or 3.13 is installed and uv is not on PATH: downloaded from github.com/astral-sh/uv into `cache/uv`, where it installs a standalone Python (python-build-standalone, PSF and others) for the voice and document environments |
 | misaki (hexgrad/misaki) | main branch, read on 2026-12-17 | Apache-2.0 | not installed: `kit/.aav/voice/kokoro_tts.py` reproduces the two phoneme replacement tables from `misaki/espeak.py` (EspeakG2P and EspeakFallback), so that Kokoro receives phonemes in the same format it was trained on |
 
 phonemizer and espeak-ng are GPL-3.0: aav only calls them as programs the user installed, without copying or distributing their code.

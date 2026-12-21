@@ -65,7 +65,7 @@ After installing:
 
 ```sh
 aav setup     # downloads and pins the render dependencies (once, with network)
-aav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
+aav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13; without one, setup gets it through uv, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
                     # voices per language and pronunciation: kit/.aav/voice/VOICES.md
 aav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
 aav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDown (Python 3.12 to 3.14, pinned and hashed)
