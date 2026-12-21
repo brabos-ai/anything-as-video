@@ -7,7 +7,7 @@
     "version": "2.0.4",
     "license": "Apache-2.0",
     "lock": "transcribe/package-lock.json",
-    "lockSha256": "6dc467cb4b4481aea36d9321d64069d3fb9dde49e6bf48e1979803031d2af423",
+    "lockSha256": "52d0e73bec19a96fdf3e3aaa8f79dad1f107f8562b22c9430f742271cfb01f51",
     "note": "the platform package (sherpa-onnx-linux-x64 and others) ships onnxruntime (MIT) already compiled"
   },
   "defaultModel": "small",
