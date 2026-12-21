@@ -18,7 +18,8 @@ export function highlightWindow(h, duration) {
 /**
  * When each zoom holds: from "at" to "until" (default 2.5 s). Without "until", a zoom that the next
  * one follows within 1.5 s holds until it, so the camera goes straight from box to box instead of
- * zooming out and back in (a jolt). Returns [{ z, at, until, back }], back = zooms out at "until".
+ * zooming out and back in (a jolt). Nor does a zoom zoom out in the scene's last 0.8 s, where the cut
+ * would stop the move halfway (a snap). Returns [{ z, at, until, back }], back = zooms out at "until".
  */
 export function zoomWindows(zooms, duration) {
   const list = [...(zooms ?? [])].sort((a, b) => a.at - b.at);
@@ -26,7 +27,8 @@ export function zoomWindows(zooms, duration) {
     const next = list[i + 1];
     let until = Math.min(duration, z.until ?? z.at + 2.5);
     if (z.until === undefined && next && next.at - until < 1.5) until = Math.max(z.at + 0.3, next.at);
-    return { z, at: z.at, until, back: until < duration - 0.05 && !(next && next.at <= until + 0.01) };
+    // a zoom out that would start in the scene's last 0.8 s is cut by the scene's end: hold the zoom instead
+    return { z, at: z.at, until, back: until < duration - 0.8 && !(next && next.at <= until + 0.01) };
   });
 }
 

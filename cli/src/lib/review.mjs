@@ -7,6 +7,9 @@ import { FLY, SKETCH_SCENES, layoutFor, planBoardScene, stepTimes } from './sket
 import { probeMedia } from './media.mjs';
 import { highlightWindow, zoomTransform, zoomWindows } from '../scenes/ui-demo.mjs';
 import { probe } from './qa.mjs';
+import { scanVideo, stripAround } from './scan.mjs';
+import { elementMilestones } from './milestones.mjs';
+import { checkTargets, drawTargetMap } from './targets.mjs';
 
 /**
  * Visual review: frames of the rendered video at a fixed interval and at the moments that matter
@@ -37,40 +40,8 @@ export function renderedSpec(spec, runDir) {
   return { spec: { ...spec, scenes }, timeline: tl };
 }
 
-// ---------------------------------------------------------------- words and mentions
-
-const STOP = new Set(
-  'the and for with that this from into your you are was were will have has had not but our out its their them then than what when where which while also each more most some such only over just very about after before here there these those they does done como para pelo pela com que uma umas uns dos das nos nas não mais isso esse essa este esta aqui onde quando seu sua seus suas ele ela eles elas tem são está estão foi ser ter faz fazer cada muito pode'.split(
-    ' ',
-  ),
-);
-
-export function norm(w) {
-  return String(w)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-/** Words of a label worth listening for: 4+ letters or a number, not a function word. */
-export function keywords(text) {
-  return [...new Set(String(text ?? '').split(/[\s/._:,;()[\]{}"'`!?<>]+/).map(norm).filter((w) => (w.length >= 4 || /\d/.test(w)) && !STOP.has(w)))];
-}
-
-function sameWord(a, b) {
-  if (a === b) return true;
-  if (a.length < 4 || b.length < 4) return false;
-  const n = Math.min(5, a.length, b.length);
-  return a.slice(0, n) === b.slice(0, n) && Math.abs(a.length - b.length) <= 4;
-}
-
-/** Times (in the scene) when the narration says one of the label's key words. */
-export function mentions(text, words) {
-  const keys = keywords(text);
-  if (!keys.length) return null;
-  return words.filter((w) => keys.some((k) => sameWord(k, norm(w.w))));
-}
+export { keywords, mentions, norm } from './review-words.mjs';
+import { mentions } from './review-words.mjs';
 
 // ---------------------------------------------------------------- what happens on screen
 
@@ -218,7 +189,7 @@ export function suspects(scene, start, events, words, { voiced }) {
       const near = said.reduce((best, w) => (Math.abs(w.start - s.at) < Math.abs(best.start - s.at) ? w : best), said[0]);
       const late = s.at - near.start;
       // an item that only lists (a bullet) may come a bit before it is read; one that points (a zoom, a highlight) may not
-      if (late > 1.5 || (s.points ? late < -1.5 : late < -3.5)) {
+      if (late > 1.5 || (s.points ? late < -1.2 : late < -3.5)) {
         add(s.at, 'out-of-sync', `${s.kind} "${s.text}" shows at +${r2(s.at)}s and the narration says "${near.w}" at +${r2(near.start)}s (${late > 0 ? `${r2(late)}s late` : `${r2(-late)}s early`})`, s.points ? 'tie the step to its sentence ("sentence": N) instead of a fixed "at", or move "at" to when the word is said' : 'remove the fixed "at", or move it close to when the narration reads the item');
       }
     }
@@ -237,9 +208,13 @@ export function suspects(scene, start, events, words, { voiced }) {
 
 /**
  * The moments to look at, in video time: every `every` seconds plus the scene start, middle and
- * end, each sentence, each camera stop and each item that appears. Close moments merge.
+ * end, each sentence, each camera stop, each item that appears and the `extra` moments (each
+ * element's entrance and exit, the word a pointing effect goes with). Moments closer than
+ * `merge` seconds become one frame that lists everything it covers. Over `max`, plain interval
+ * frames are thinned first, then sentence frames, unless the interval was asked for (`explicit`).
+ * `from`/`to` keep only a stretch of the video.
  */
-export function pickMoments(spec, perScene, { every = 2, max = 120 } = {}) {
+export function pickMoments(spec, perScene, { every = 2, max = 120, explicit = false, from = 0, to = Infinity, extra = [], merge = 0.2 } = {}) {
   const total = totalDuration(spec);
   const key = [];
   let t0 = 0;
@@ -258,30 +233,34 @@ export function pickMoments(spec, perScene, { every = 2, max = 120 } = {}) {
     for (const sp of ev.suspects) key.push({ t: at(sp.at - t0 + 0.2), why: `suspect: ${sp.kind}`, prio: 0 });
     t0 += D;
   });
-  const step = Math.max(every, total / max);
+  for (const x of extra) key.push({ t: r2(Math.min(total - 0.05, Math.max(0, x.t))), why: x.why, prio: x.prio ?? 2 });
+  const lo = Math.max(0, from);
+  const hi = Math.min(total, to);
+  const step = explicit ? every : Math.max(every, (hi - lo) / max);
   const interval = [];
-  for (let t = step / 2; t < total; t += step) interval.push({ t: r2(t), why: 'interval', prio: 4 });
-  let all = [...key, ...interval].sort((a, b) => a.t - b.t);
-  // merge moments closer than 0.3 s (keep the more important one's time, join the reasons)
+  for (let t = lo + step / 2; t < hi; t += step) interval.push({ t: r2(t), why: 'interval', prio: 4 });
+  let all = [...key.filter((m) => m.t >= lo && m.t <= hi), ...interval].sort((a, b) => a.t - b.t);
+  // merge moments closer than `merge` (keep the more important one's time, join the reasons)
   const merged = [];
   for (const m of all) {
     const last = merged.at(-1);
-    if (last && m.t - last.t < 0.3) {
+    // a group never spans more than `merge` from its first moment, so merging cannot chain along
+    if (last && m.t - last.first < merge) {
       if (!last.why.includes(m.why)) last.why.push(m.why);
       if (m.prio < last.prio) {
         last.t = m.t;
         last.prio = m.prio;
       }
-    } else merged.push({ t: m.t, why: [m.why], prio: m.prio });
+    } else merged.push({ t: m.t, first: m.t, why: [m.why], prio: m.prio });
   }
-  all = merged;
+  all = merged.map(({ first: _f, ...m }) => m);
   // too many: drop the plain interval frames first, then the sentence frames
-  for (const drop of [4, 3]) {
+  for (const drop of explicit ? [] : [4, 3]) {
     if (all.length <= max) break;
     const keep = all.filter((m) => m.prio < drop);
     const room = max - keep.length;
-    const extra = all.filter((m) => m.prio >= drop);
-    const pick = room > 0 ? extra.filter((_, i) => i % Math.ceil(extra.length / room) === 0) : [];
+    const rest = all.filter((m) => m.prio >= drop);
+    const pick = room > 0 ? rest.filter((_, i) => i % Math.ceil(rest.length / room) === 0) : [];
     all = [...keep, ...pick].sort((a, b) => a.t - b.t);
   }
   return all;
@@ -350,32 +329,98 @@ function tileSheet(files, out, cols) {
 
 // ---------------------------------------------------------------- the review
 
+/** Scene of a video time. */
+const sceneAt = (perScene, t) => perScene.find((s) => t >= s.start && t < s.end) ?? perScene.at(-1);
+
+/** Moments of each element's life: starts coming in, fully in, starts leaving, gone; or starts and stops moving. */
+function milestoneMoments(segments) {
+  const out = [];
+  const word = { enter: ['starts entering', 'fully in'], exit: ['starts leaving', 'gone'], move: ['starts moving', 'stops moving'] };
+  for (const s of segments) {
+    const [a, b] = word[s.kind];
+    out.push({ t: s.from + 0.04, why: `${s.name}: ${a}`, prio: 2 });
+    out.push({ t: s.kind === 'exit' ? s.to - 0.02 : s.to, why: `${s.name}: ${b}`, prio: 2 });
+  }
+  return out;
+}
+
 /**
- * Exports the review of one rendered size into <workDir>/review/: frames/, sheets/, review.json and review.md.
- * spec must be the rendered spec (renderedSpec), format the size of that video.
+ * Exports the review of one rendered size into <workDir>/review/: frames/, sheets/, targets/, scan/,
+ * review.json and review.md. spec must be the rendered spec (renderedSpec), format the size of that
+ * video, compDir its composition (to read when each element comes in and goes out) and engine the
+ * render engine (Chromium for that reading). Without them the review still works, with fewer moments.
  */
-export function buildReview({ spec, runDir, video, workDir = runDir, kit, format, every = 2, max = 120, size = 480, voiced = Boolean(spec.voice) }) {
+export async function buildReview({ spec, runDir, video, workDir = runDir, kit, format, engine = null, compDir = null, every = 2, explicit = false, from = 0, to = Infinity, max = 120, size = 480, scan = true, voiced = Boolean(spec.voice) }) {
   const dir = path.join(workDir, 'review');
-  for (const sub of ['frames', 'sheets']) fs.rmSync(path.join(dir, sub), { recursive: true, force: true });
-  fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'sheets'), { recursive: true });
+  for (const sub of ['frames', 'sheets', 'targets', 'scan']) fs.rmSync(path.join(dir, sub), { recursive: true, force: true });
+  for (const sub of ['frames', 'sheets']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   const info = probe(video);
   if (info.error) return { error: info.error };
   const videoSeconds = Number(info.format.duration);
   const total = totalDuration(spec);
+  const notes = [];
 
-  // per scene: start, events, words, cues and suspects
+  // per scene: start, events, words, cues, pointing effects and suspects
   let t0 = 0;
   const perScene = spec.scenes.map((s, i) => {
     const events = sceneEvents(s, i, spec, { kit, runDir, format });
     const words = s.narration ? sceneWords(s) : [];
     const cues = s.narration ? captionCues(s) : [];
     const sus = suspects(s, t0, events, words, { voiced });
-    const one = { id: s.id, type: s.type, index: i, start: r2(t0), end: r2(t0 + s.duration), duration: s.duration, narration: s.narration ?? null, wordTiming: s.wordTiming ?? (voiced ? 'estimated' : 'no voice'), events, words, cues, suspects: sus };
+    const targets = checkTargets(s, spec, runDir);
+    const one = { id: s.id, type: s.type, index: i, start: r2(t0), end: r2(t0 + s.duration), duration: s.duration, narration: s.narration ?? null, wordTiming: s.wordTiming ?? (voiced ? 'estimated' : 'no voice'), events, words, cues, suspects: sus, targets };
     t0 += s.duration;
     return one;
   });
-  const moments = pickMoments(spec, perScene, { every, max });
+  const cuts = perScene.slice(1).map((s) => s.start);
+
+  // pointing effects: when they show, when the narration names them, whether they sit on their target
+  const effects = [];
+  for (const sc of perScene) {
+    for (const e of sc.targets.effects) {
+      const n = effects.length + 1;
+      const said = e.label && sc.words.length ? mentions(e.label, sc.words) : null;
+      const near = said?.length ? said.reduce((best, w) => (Math.abs(w.start - e.at) < Math.abs(best.start - e.at) ? w : best), said[0]) : null;
+      effects.push({ n, scene: sc.id, kind: e.kind, ref: e.ref, label: e.label, box: e.box, from: r2(sc.start + e.at), to: r2(sc.start + e.until), said: near ? { word: near.w, at: r2(sc.start + near.start) } : null, match: e.match ?? null, issue: e.issue ?? null, captured: Boolean(sc.targets.captured) });
+      if (e.issue) sc.suspects.push({ scene: sc.id, at: r2(sc.start + e.at), kind: 'off-target', detail: e.issue, fix: 'move the box onto the element (the green box on the target map is where the capture found it), or fix the label' });
+    }
+  }
+  const extra = [];
+  for (const e of effects) {
+    const settle = e.kind === 'zoom' ? 0.7 : 0.5;
+    extra.push({ t: e.from + 0.05, why: `effect #${e.n} starts`, prio: 1 });
+    extra.push({ t: Math.min(e.to - 0.05, e.from + settle), why: `effect #${e.n} at its peak`, prio: 1 });
+    extra.push({ t: e.to - 0.08, why: `effect #${e.n} ends`, prio: 1 });
+    if (e.said) extra.push({ t: e.said.at + 0.05, why: `effect #${e.n}: narration says "${e.said.word}"`, prio: 1 });
+  }
+
+  // each element: when it starts coming in, is fully in, starts leaving and is gone
+  let milestones = [];
+  if (compDir && engine) {
+    const m = await elementMilestones({ compDir, engine });
+    if (m.skipped) notes.push(`element entrances and exits not read: ${m.skipped}`);
+    else milestones = m.segments;
+  } else notes.push('element entrances and exits not read: no composition or render engine');
+  extra.push(...milestoneMoments(milestones));
+
+  // every frame of the video, scanned for blinks, flat frames and jumps
+  let scanResult = null;
+  if (scan) {
+    scanResult = scanVideo(video, { cuts });
+    if (scanResult.error) notes.push(`frame scan skipped: ${scanResult.error}`);
+    const nearCut = (t, pad) => cuts.some((c) => Math.abs(t - c) <= pad);
+    scanResult.findings = (scanResult.findings ?? []).filter((f) => !(f.kind === 'blank' && nearCut(f.t, 0.4)));
+    scanResult.findings.forEach((f, k) => {
+      const strip = stripAround(video, f, { fps: scanResult.fps, frames: scanResult.frames, out: path.join(dir, 'scan', `${String(k + 1).padStart(2, '0')}-${f.kind}-${f.t.toFixed(2)}s.jpg`), size: Math.min(size, 360) });
+      f.strip = strip ? path.relative(workDir, strip) : null;
+      const sc = sceneAt(perScene, f.t);
+      sc.suspects.push({ scene: sc.id, at: f.t, kind: f.kind, detail: f.detail, fix: f.kind === 'flash' ? 'open the strip: find what blinks and fix the scene that draws it (an animation that ends and restarts, a step that hides an element for an instant)' : f.kind === 'blank' ? 'open the strip: an empty frame inside a scene usually means media that did not load or a scene shorter than its content' : 'open the strip: if the jump is not wanted, ease it (a transition, a camera move tied to a sentence)', strip: f.strip });
+      extra.push({ t: f.t, why: `scan: ${f.kind}`, prio: 0 });
+    });
+  }
+  for (const sc of perScene) sc.suspects.sort((x, y) => x.at - y.at);
+
+  const moments = pickMoments(spec, perScene, { every, max, explicit, from, to, extra });
 
   // frames
   const tall = format ? format.height > format.width : false;
@@ -383,10 +428,10 @@ export function buildReview({ spec, runDir, video, workDir = runDir, kit, format
   const frames = [];
   moments.forEach((m, k) => {
     const n = k + 1;
-    const sc = perScene.find((s) => m.t >= s.start && m.t < s.end) ?? perScene.at(-1);
+    const sc = sceneAt(perScene, m.t);
     const st = r2(m.t - sc.start);
     const file = path.join(dir, 'frames', `f${String(n).padStart(3, '0')}-${m.t.toFixed(2)}s.jpg`);
-    const g = grab(video, Math.min(m.t, videoSeconds - 0.05), file, scaleFilter, `${n}  ${m.t.toFixed(1)}s`);
+    const g = grab(video, Math.min(m.t, videoSeconds - 0.05), file, scaleFilter, `${n}  ${m.t.toFixed(2)}s`);
     const say = sayingAt(st, sc.cues, sc.words);
     frames.push({
       n,
@@ -404,6 +449,7 @@ export function buildReview({ spec, runDir, video, workDir = runDir, kit, format
       tile: g.tile,
     });
   });
+  for (const e of effects) e.frames = frames.filter((f) => f.why.some((w) => w.startsWith(`effect #${e.n} `) || w.startsWith(`effect #${e.n}:`))).map((f) => f.n);
 
   // one contact sheet per scene (long scenes split in sheets of 12 frames), frames numbered on the strip
   const cols = tall ? 6 : 4;
@@ -421,6 +467,23 @@ export function buildReview({ spec, runDir, video, workDir = runDir, kit, format
   for (const f of frames) {
     if (f.tile) fs.rmSync(f.tile, { force: true });
     delete f.tile;
+  }
+
+  // target maps: the source media with every effect box (orange) and every captured element (green)
+  const targetMaps = [];
+  for (const sc of perScene) {
+    if (!sc.targets.effects.length) continue;
+    const s = spec.scenes[sc.index];
+    const asset = (spec.assets ?? []).find((a) => a.id === s.props.media);
+    if (!asset) continue;
+    const file = path.join(runDir, asset.path);
+    const isVideo = /\.(mp4|webm|mov)$/i.test(asset.path);
+    const ids = effects.filter((e) => e.scene === sc.id);
+    const out = drawTargetMap({ file, isVideo, at: (s.props.mediaStart ?? 0) + sc.targets.effects[0].at, effects: sc.targets.effects, elements: sc.targets.mapElements ?? [], out: path.join(dir, 'targets', `${String(sc.index + 1).padStart(2, '0')}-${sc.id}.jpg`) });
+    if (out) {
+      targetMaps.push({ scene: sc.id, file: path.relative(workDir, out), effects: ids.map((e) => e.n), video: isVideo });
+      for (const e of ids) e.map = path.relative(workDir, out);
+    }
   }
 
   // rounds: each new video reviewed counts as one round
@@ -441,7 +504,13 @@ export function buildReview({ spec, runDir, video, workDir = runDir, kit, format
     round: rounds.length,
     maxRounds: MAX_ROUNDS,
     every,
-    scenes: perScene.map(({ words: _w, cues, events, ...s }) => ({ ...s, sentences: cues.map((c) => ({ start: r2(s.start + c.start), end: r2(s.start + c.end), text: c.text })), camera: events.camera.map((c) => ({ ...c, at: r2(s.start + c.at) })), shows: events.shows.map((x) => ({ ...x, at: r2(s.start + x.at) })), eventsError: events.error ?? null })),
+    window: from > 0 || to < Infinity ? { from, to: Math.min(to, total) } : null,
+    scan: scanResult ? { fps: scanResult.fps, frames: scanResult.frames, findings: scanResult.findings ?? [], error: scanResult.error ?? null } : null,
+    notes,
+    scenes: perScene.map(({ words: _w, cues, events, targets: _t, ...s }) => ({ ...s, sentences: cues.map((c) => ({ start: r2(s.start + c.start), end: r2(s.start + c.end), text: c.text })), camera: events.camera.map((c) => ({ ...c, at: r2(s.start + c.at) })), shows: events.shows.map((x) => ({ ...x, at: r2(s.start + x.at) })), eventsError: events.error ?? null })),
+    elements: milestones,
+    effects,
+    targetMaps,
     suspects: allSuspects,
     frames,
     sheets,
@@ -453,40 +522,58 @@ export function buildReview({ spec, runDir, video, workDir = runDir, kit, format
 }
 
 export const CHECKLIST = [
-  ['sync', 'Sync: in each frame, what is on screen is what the narration says at that instant (the bold word). A zoom, a highlight, a focused node or an item appears when its name is said, not seconds before or after.'],
-  ['highlight', 'Highlights: each box, ring, mark or focused node sits exactly on the thing named, not next to it or on the previous one.'],
+  ['sync', 'Sync: in each frame, what is on screen is what the narration says at that instant (the bold word). A zoom, a highlight, a click, a focused node or an item appears when its name is said, not seconds before or after. For each pointing effect, compare its "starts" frame with its "narration says" frame.'],
+  ['target', 'Target: each highlight, click (the cursor goes to it), zoom, mark or focused node sits exactly on the thing named, not next to it or on the previous one. Check every effect on its target map (orange: where the effect goes; green: where the capture found each element) and on its "at its peak" frame.'],
+  ['elements', 'Elements: each element comes in, stays and goes out cleanly (its "starts entering", "fully in", "starts leaving" and "gone" frames): nothing half drawn, cut, overlapping or covering another.'],
   ['camera', 'Camera: each framing holds long enough to read (about 2 s or more). No zoom in, zoom out, zoom in in a row; no framing that cuts the thing it wants to show.'],
   ['scene', 'Right scene for each sentence: no sentence talks about something that already left the screen or has not appeared yet.'],
   ['legible', 'Legible: text big enough at the real size, not cut, not covered by captions or by another element, with contrast.'],
-  ['flow', 'Flow: no empty or frozen stretch, no silence longer than 2 s, the end does not cut a sentence or an animation.'],
+  ['flow', 'Flow: no blink, flat frame or jump the frame scan found that is not wanted (open each strip in scan/); no empty or frozen stretch, no silence longer than 2 s; the end does not cut a sentence or an animation.'],
 ];
 
 function reviewMarkdown(r) {
   const L = [];
+  const list = (why) => (why.length > 5 ? `${why.slice(0, 5).join('; ')}; and ${why.length - 5} more` : why.join('; '));
   L.push(`# Visual review: ${r.video}`);
   L.push('');
-  L.push(`${r.videoSeconds}s video${r.format ? `, ${r.format.label} ${r.format.width}x${r.format.height}` : ''}, ${r.frames.length} frames, round ${r.round} of ${r.maxRounds}.`);
+  L.push(`${r.videoSeconds}s video${r.format ? `, ${r.format.label} ${r.format.width}x${r.format.height}` : ''}, ${r.frames.length} frames${r.window ? ` between ${r.window.from}s and ${r.window.to}s` : ''}, round ${r.round} of ${r.maxRounds}.${r.scan && !r.scan.error ? ` Frame scan: all ${r.scan.frames} frames at ${r.scan.fps} fps.` : ''}`);
   if (!r.timingMatches) L.push(`\n**Warning:** the video lasts ${r.videoSeconds}s and the spec ${r.specSeconds}s. The times below may be off: render again before reviewing.`);
   if (r.round > r.maxRounds) L.push(`\n**This is round ${r.round}.** The limit is ${r.maxRounds}: deliver now and tell the person what is still wrong.`);
+  for (const n of r.notes) L.push(`\nNote: ${n}.`);
   L.push('');
   L.push('## How to review');
   L.push('');
-  L.push('1. Open each sheet in `sheets/` (one per scene; each tile has its number and time on the strip below it). Open a frame in `frames/` whenever a tile is too small to judge.');
-  L.push('2. For each frame, read its row: what the narration is saying at that instant (the word in **bold**; `|` marks a pause), what the camera is doing and what just appeared.');
-  L.push('3. Check every item of the checklist. Start with the suspects: the timings alone already point to them.');
+  L.push('1. Start with the suspects below: the timings, the capture and the frame scan already point to them. Open the strip of each scan finding and the target map of each effect.');
+  L.push('2. Open each sheet in `sheets/` (one per scene; each tile has its number and time on the strip below it). Open a frame in `frames/` whenever a tile is too small to judge.');
+  L.push('3. For each frame, read its row: why it was taken, what the narration is saying at that instant (the word in **bold**; `|` marks a pause), what the camera is doing and what is on screen.');
+  L.push('4. Go through every pointing effect in the table: its frames, its target map and the moment the narration names it.');
+  L.push('5. Check every item of the checklist. Fix `video.spec.json` (never the composition), render again, run `aav review` again. Write what you checked and fixed in `review/verdict.md`.');
   L.push('');
-  L.push('Times: `12.4s` is the time in the video; `+1.2s` is the time from the start of the scene, the unit the spec\'s `at` and `until` use.');
-  L.push('4. Fix `video.spec.json` (never the composition), render again, run `aav review` again. Write what you checked and what you fixed in `review/verdict.md`.');
+  L.push('Times: `12.4s` is the time in the video; `+1.2s` is the time from the start of the scene, the unit the spec\'s `at` and `until` use. Frames are taken every few seconds and at every moment that matters: the start, middle and end of each scene, each sentence, each element starting to come in, fully in, starting to leave and gone, each camera move, and the start, peak and end of each pointing effect. Moments closer than 0.2 s share one frame, which lists them all.');
   L.push('');
   L.push('## Checklist');
   L.push('');
   for (const [id, text] of CHECKLIST) L.push(`- [ ] **${id}**: ${text}`);
   L.push('');
-  L.push('## Suspects found in the timings');
+  L.push('## Suspects');
   L.push('');
-  if (!r.suspects.length) L.push('None. Still look at every sheet: the timings do not see the picture.');
-  for (const s of r.suspects) L.push(`- **${s.kind}** at ${s.at}s, scene \`${s.scene}\`: ${s.detail}. Fix: ${s.fix}.`);
+  if (!r.suspects.length) L.push('None. Still look at every sheet and every target map: the timings do not see the picture.');
+  for (const s of r.suspects) L.push(`- **${s.kind}** at ${s.at}s, scene \`${s.scene}\`: ${s.detail}.${s.strip ? ` Strip: \`${s.strip}\`.` : ''} Fix: ${s.fix}.`);
   L.push('');
+  if (r.effects.length) {
+    L.push('## Pointing effects');
+    L.push('');
+    L.push('Each highlight, click (the cursor goes to it), zoom and media step, with the frames taken for it and the target map.');
+    L.push('');
+    L.push('| # | scene | effect | on screen | narration names it | target | frames | map |');
+    L.push('|---|---|---|---|---|---|---|---|');
+    for (const e of r.effects) {
+      const said = e.said ? `"${e.said.word}" at ${e.said.at}s (${e.said.at - e.from >= 0 ? '+' : ''}${r2(e.said.at - e.from)}s from the start)` : e.label ? 'never' : '(no label to match: check by ear)';
+      const target = e.issue ? `**off target**: ${e.issue}` : e.match ? `on "${e.match.label}" (${Math.round(e.match.overlap * 100)}% overlap)` : e.captured ? 'no captured element near' : 'not captured: check on the map';
+      L.push(`| ${e.n} | \`${e.scene}\` | ${cell(`${e.kind}${e.label ? ` "${e.label}"` : ''} (${e.ref}) box ${e.box.x},${e.box.y} ${e.box.w}x${e.box.h}`)} | ${e.from}s to ${e.to}s | ${cell(said)} | ${cell(target)} | ${e.frames?.join(', ') ?? ''} | ${e.map ? `\`${e.map}\`` : ''} |`);
+    }
+    L.push('');
+  }
   L.push('## Scenes');
   for (const sc of r.scenes) {
     L.push('');
@@ -503,7 +590,7 @@ function reviewMarkdown(r) {
     for (const f of r.frames.filter((x) => x.scene === sc.id)) {
       const saying = f.word ? `…${f.saying}…` : f.saying && f.pause === 'between words' ? `…${f.saying}…` : `(${f.pause}${f.saying ? `: ${f.saying}` : ''})`;
       const cam = f.camera ? `${f.camera.moving ? 'moving to ' : ''}${f.camera.what}` : '';
-      L.push(`| ${f.n} | ${f.t}s (+${f.sceneTime}) | ${cell(saying)} | ${cell(cam)} | ${cell(f.onScreen.join('; '))} | ${cell(f.why.join(', '))} |`);
+      L.push(`| ${f.n} | ${f.t}s (+${f.sceneTime}) | ${cell(saying)} | ${cell(cam)} | ${cell(f.onScreen.join('; '))} | ${cell(list(f.why))} |`);
     }
   }
   L.push('');

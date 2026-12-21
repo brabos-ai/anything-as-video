@@ -5,6 +5,9 @@ import test from 'node:test';
 import { ROOT, aav, hasEngine, json, tmpDir } from './helpers/run.mjs';
 import { keywords, mentions, pickMoments, renderedSpec, sayingAt, sceneEvents, suspects } from '../cli/src/lib/review.mjs';
 import { zoomWindows } from '../cli/src/scenes/ui-demo.mjs';
+import { scanVideo } from '../cli/src/lib/scan.mjs';
+import { capturedMedia, checkTargets } from '../cli/src/lib/targets.mjs';
+import { sh } from './helpers/run.mjs';
 
 const word = (w, start, end = start + 0.3) => ({ w, start, end });
 const uiScene = (zoom, highlights = []) => ({ id: 'ui', type: 'UIDemoScene', duration: 8, narration: 'x', props: { media: 'm', highlights, zoom } });
@@ -29,6 +32,54 @@ test('zoom windows: a zoom followed closely by the next goes straight to it', ()
   // an explicit "until" is kept
   const kept = zoomWindows([{ at: 1, until: 2, box: {} }, { at: 3, box: {} }], 10);
   assert.deepEqual([kept[0].until, kept[0].back], [2, true]);
+  // a zoom out that the scene's end would cut halfway does not start: the zoom holds
+  assert.equal(zoomWindows([{ at: 5, box: {} }], 8)[0].back, false);
+});
+
+test('frame scan: a one-frame flash, a two-frame vanish and a flat frame are found; a clean video has none', () => {
+  const dir = tmpDir('aav-scan-');
+  const clean = path.join(dir, 'clean.mp4');
+  const bad = path.join(dir, 'bad.mp4');
+  // a slowly moving test card: changes a little every frame, like an animation
+  const base = ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=4', '-pix_fmt', 'yuv420p'];
+  assert.equal(sh('ffmpeg', [...base, clean]).code, 0);
+  const vf = "drawbox=x=20:y=20:w=60:h=40:color=red:t=fill:enable='eq(n,30)',drawbox=x=200:y=100:w=80:h=50:color=black:t=fill:enable='between(n,60,61)',drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='eq(n,90)'";
+  assert.equal(sh('ffmpeg', [...base, '-vf', vf, bad]).code, 0);
+  assert.deepEqual(scanVideo(clean).findings, []);
+  const f = scanVideo(bad).findings;
+  const at = (kind) => f.filter((x) => x.kind === kind).map((x) => [x.from, x.to]);
+  assert.deepEqual(at('flash'), [[30, 30], [60, 61], [90, 90]], JSON.stringify(f));
+  assert.deepEqual(at('blank'), [[90, 90]]);
+});
+
+test('targets: a highlight off its captured element and a click on the wrong one are found', () => {
+  const run = tmpDir('aav-targets-');
+  fs.mkdirSync(path.join(run, 'capture', 'signup'), { recursive: true });
+  const cap = {
+    screenshots: [{ id: 'start', asset: 'shot', path: 'assets/capture/shot.png', t: 1, highlights: [{ selector: '#form', box: { x: 1000, y: 200, w: 600, h: 600 } }] }],
+    steps: [
+      { action: 'type', label: 'Email', t: 2, box: { x: 1100, y: 490, w: 560, h: 70 } },
+      { action: 'type', label: 'Password', t: 3, box: { x: 1100, y: 620, w: 560, h: 70 } },
+      { action: 'click', label: 'Create account', t: 4, box: { x: 1100, y: 730, w: 560, h: 70 } },
+      { action: 'waitFor', label: 'Account created', t: 6, box: { x: 1000, y: 200, w: 600, h: 500 } },
+    ],
+  };
+  fs.writeFileSync(path.join(run, 'capture', 'signup', 'capture.json'), JSON.stringify(cap));
+  const sp = { assets: [{ id: 'shot', path: 'assets/capture/shot.png', width: 1920, height: 1080 }], scenes: [] };
+  const media = capturedMedia(sp, run, 'shot');
+  assert.equal(media.kind, 'shot');
+  assert.ok(!media.elements.some((e) => e.label === 'Account created'), 'an element waited for after the shot was not on it');
+  const scene = uiScene([], [
+    { at: 1, box: { x: 1100, y: 620, w: 560, h: 70 }, kind: 'box', label: 'Email' },
+    { at: 3, box: { x: 1100, y: 490, w: 560, h: 70 }, kind: 'click', label: 'Create account' },
+    { at: 5, box: { x: 1100, y: 732, w: 560, h: 68 }, kind: 'click' },
+  ]);
+  scene.props.media = 'shot';
+  const r = checkTargets(scene, sp, run);
+  assert.match(r.effects[0].issue, /"Email".*captured element "Email" is at 1100,490/);
+  assert.match(r.effects[1].issue, /"Create account".*captured element "Create account" is at 1100,730/);
+  assert.equal(r.effects[2].issue, null);
+  assert.equal(r.effects[2].match.label, 'Create account');
 });
 
 test('suspects: camera that zooms in and out in a row, item out of sync, silence', () => {
@@ -77,7 +128,7 @@ test('moments: scene keys and interval frames, merged when close, capped', () =>
   ];
   const per = scenes.map(() => ({ events: { camera: [], shows: [] }, suspects: [] }));
   const m = pickMoments({ scenes }, per, { every: 1 });
-  for (let i = 1; i < m.length; i++) assert.ok(m[i].t - m[i - 1].t >= 0.3);
+  for (let i = 1; i < m.length; i++) assert.ok(m[i].t - m[i - 1].t >= 0.2);
   assert.ok(m.some((x) => x.why.includes('scene start') && x.t > 4 && x.t < 4.6));
   const few = pickMoments({ scenes }, per, { every: 0.25, max: 8 });
   assert.ok(few.length <= 8, `${few.length} frames`);
@@ -127,7 +178,7 @@ test('aav review: frames with the speech, a sheet per scene, suspects, rounds; a
   assert.equal(res.status, 'done', v.out);
   assert.equal(res.round, 1);
   assert.ok(res.frames >= 8, `${res.frames} frames`);
-  assert.equal(res.sheets.length, 1);
+  assert.ok(res.sheets.length >= 1);
   assert.ok(fs.existsSync(res.sheets[0]));
   const kinds = res.suspects.map((x) => x.kind);
   assert.ok(kinds.includes('camera-bounce'), kinds.join(','));
@@ -136,8 +187,23 @@ test('aav review: frames with the speech, a sheet per scene, suspects, rounds; a
   assert.ok(rev.timingMatches);
   for (const f of rev.frames) assert.ok(fs.existsSync(path.join(run, f.file)), f.file);
   assert.ok(rev.frames.some((f) => f.word), 'frames name the word being said');
+  // every element's entrance and exit, read from the composition; the effects with their frames; the scan and the map
+  assert.ok(res.elements >= 3, `${res.elements} element moments`);
+  assert.equal(res.effects, 3);
+  assert.ok(rev.effects.every((e) => e.frames.length >= 2), JSON.stringify(rev.effects.map((e) => e.frames)));
+  assert.ok(rev.frames.some((f) => f.why.some((w) => /starts entering|fully in/.test(w))));
+  assert.ok(res.scannedFrames > 100);
+  assert.equal(res.targetMaps.length, 1);
+  assert.ok(fs.existsSync(res.targetMaps[0]));
+  // an explicit interval is kept, and a window keeps only that stretch
+  const close = json(aav(['review', run, '--every', '0.25', '--from', '1', '--to', '2', '--no-scan', '--json'], { env }));
+  const closeRev = JSON.parse(fs.readFileSync(close.reviewJson, 'utf8'));
+  assert.ok(closeRev.frames.every((f) => f.t >= 1 && f.t <= 2));
+  assert.ok(closeRev.frames.filter((f) => f.why.includes('interval')).length >= 3);
+  assert.equal(closeRev.scan, null);
   const md = fs.readFileSync(res.review, 'utf8');
   assert.match(md, /## Checklist/);
+  assert.match(md, /## Pointing effects/);
   assert.match(md, /\*\*camera-bounce\*\*/);
   // the same video again is the same round; a new render is the next one
   assert.equal(json(aav(['review', run, '--json'], { env })).round, 1);
