@@ -7,7 +7,8 @@ import { loadTheme } from './theme.mjs';
 import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
 import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
 import { nodeFill } from '../scenes/sketch-board.mjs';
-import { captionCues } from './timing.mjs';
+import { captionCues, wordCaptionCues } from './timing.mjs';
+import { captionStyle } from '../captions/index.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
 import { extractFrame, probeMedia } from './media.mjs';
@@ -111,7 +112,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .aav-badge.aav-real{background:var(--good);color:var(--bg)}
 .aav-ev{position:absolute;top:${layout.chipTop.toFixed(1)}px;right:${layout.padRight.toFixed(1)}px;max-width:${(W * 0.55).toFixed(0)}px;padding:${u(8)} ${u(18)};border-radius:${u(10)};background:var(--surface);color:var(--muted);font-family:'${theme.fonts.mono}',monospace;font-size:${u(22)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
 .aav-cap{position:absolute;left:${layout.captionLeft.toFixed(1)}px;right:${layout.captionRight.toFixed(1)}px;bottom:${layout.captionBottom.toFixed(1)}px;display:flex;justify-content:center;z-index:10}
-.aav-cap span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
+.aav-cap>span{background:var(--captionBg);color:var(--ink);font-size:${u(vertical ? 42 : 36)};font-weight:600;line-height:1.35;text-align:center;padding:${u(12)} ${u(26)};border-radius:${u(14)};max-width:100%}
 .aav-progress{position:absolute;left:0;bottom:0;height:${u(6)};background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:11}
 @keyframes aav-rise{from{opacity:0;transform:translateY(${u(28)})}to{opacity:1;transform:none}}
 @keyframes aav-fade{from{opacity:0}to{opacity:1}}
@@ -211,6 +212,8 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   const srt = [];
   let t = 0;
   let cueN = 0;
+  const cap = captionStyle(spec);
+  if (cap.style.css(cap.opts)) css.push(cap.style.css(cap.opts));
   for (const [i, scene] of spec.scenes.entries()) {
     const impl = SCENES[scene.type];
     if (!impl) throw new AavError(`scene type without a renderer: ${scene.type}`);
@@ -319,11 +322,11 @@ ${out.html}
 </div>
 ${badge}${evChip}${portals.join('')}
 </div>`);
-    for (const cue of captionCues(scene)) {
+    for (const cue of cap.style.words ? wordCaptionCues(scene, cap.opts) : captionCues(scene)) {
       cueN++;
       const s = Math.round((t + cue.start) * 1000) / 1000;
       const d = Math.round((cue.end - cue.start) * 1000) / 1000;
-      clips.push(`<div id="cap-${cueN}" class="clip aav-cap" data-start="${s}" data-duration="${d}" data-track-index="2"><span>${esc(cue.text)}</span></div>`);
+      clips.push(`<div id="cap-${cueN}" class="clip aav-cap aav-cap-${cap.style.id}" data-start="${s}" data-duration="${d}" data-track-index="2">${cap.style.html(cue, cap.opts)}</div>`);
       srt.push(`${cueN}\n${srtTime(t + cue.start)} --> ${srtTime(t + cue.end)}\n${cue.text}\n`);
     }
     t += scene.duration;

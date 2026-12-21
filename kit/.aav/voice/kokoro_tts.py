@@ -7,8 +7,14 @@ Usage:
   python -I kokoro_tts.py phonemes <lang> <text> [g2p]
   python -I kokoro_tts.py synth <job.json>
 
-The job has model, voices, lang, voice, speed, g2p and items [{id, text, out}].
+The job has model, voices, lang, voice, speed, g2p and items [{id, text, out, words?, wordsOut?}].
 Each item becomes a mono 16-bit 24 kHz WAV. The output is one JSON line per item.
+
+Word timings: kokoro-onnx (create_timed) reports when each phoneme is spoken, from the
+model's duration output. When the item lists its caption words ([{w, say}], say being the
+word as the voice reads it), the phonemes are grouped back into those words and written to
+wordsOut as [{w, start, end}] (seconds in the WAV). A model without the duration output
+gives no timings, and aav estimates them from the letters.
 
 Phonemes (g2p): Kokoro was trained on misaki phonemes (hexgrad/misaki,
 Apache-2.0), which asks espeak-ng for phonemes with "^" tying compound sounds and
@@ -22,6 +28,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import wave
 
 # The two tables below reproduce misaki/espeak.py (https://github.com/hexgrad/misaki,
@@ -158,6 +165,108 @@ def write_wav(path, samples, rate):
     return len(pcm) / rate
 
 
+STRESS = set("\u02c8\u02cc")  # primary and secondary stress marks: not sounds of their own
+
+
+def _is_sound(c):
+    return not c.isspace() and c not in STRESS and not unicodedata.category(c).startswith("P")
+
+
+def sound_count(ps):
+    return sum(1 for c in ps if _is_sound(c))
+
+
+def _blocks(counts, sizes, longest=6):
+    """Pairs caption words with phoneme words, in order, as blocks of one word with k
+    phoneme words (espeak spelled a number as several) or k words with one phoneme word
+    (espeak joined "as it is"). Picks the pairing whose blocks have the closest sound counts.
+    Returns [(first word, words, first group, groups)]."""
+    m, g = len(counts), len(sizes)
+    inf = float("inf")
+    best = [[inf] * (g + 1) for _ in range(m + 1)]
+    back = [[None] * (g + 1) for _ in range(m + 1)]
+    best[0][0] = 0.0
+    for i in range(m + 1):
+        for j in range(g + 1):
+            if best[i][j] == inf:
+                continue
+            for k in range(1, longest + 1):
+                for wi, gj in ((1, k), (k, 1)) if k > 1 else ((1, 1),):
+                    if i + wi > m or j + gj > g:
+                        continue
+                    a, b = sum(counts[i:i + wi]), sum(sizes[j:j + gj])
+                    cost = best[i][j] + (a - b) ** 2 / (a + b) + (0 if k == 1 else 1.0 * (k - 1))
+                    if cost < best[i + wi][j + gj]:
+                        best[i + wi][j + gj] = cost
+                        back[i + wi][j + gj] = (i, j)
+    if best[m][g] == inf:
+        return None
+    out, i, j = [], m, g
+    while (i, j) != (0, 0):
+        pi, pj = back[i][j]
+        out.append((pi, i - pi, pj, j - pj))
+        i, j = pi, pj
+    return out[::-1]
+
+
+def align_words(timed, words, counts):
+    """Groups phoneme timings [(phoneme, start, end)] into the caption words.
+
+    counts[i] is how many sounds word i has when phonemized alone. Caption words and the
+    sentence's phoneme words are paired in order (_blocks); when several caption words share
+    one phoneme word, its sounds are shared in proportion to their counts.
+    """
+    sounds, cuts = [], []
+    new_word = True
+    for ph, start, end in timed:
+        if _is_sound(ph):
+            if new_word:
+                cuts.append(len(sounds))
+                new_word = False
+            sounds.append((start, end))
+        elif ph.isspace() or unicodedata.category(ph).startswith("P"):
+            new_word = True
+    m = len(words)
+    if not sounds or not m:
+        return []
+    edges = cuts + [len(sounds)]
+    sizes = [edges[k + 1] - edges[k] for k in range(len(cuts))]
+    blocks = _blocks(counts, sizes) or [(0, m, 0, len(sizes))]
+    out = []
+    for wi, wn, gj, gn in blocks:
+        lo, hi = edges[gj], edges[gj + gn]
+        span = hi - lo
+        total = float(sum(counts[wi:wi + wn])) or 1.0
+        acc = 0
+        for k in range(wn):
+            a = lo + round(acc * span / total)
+            acc += counts[wi + k]
+            b = lo + round(acc * span / total)
+            a = min(a, hi - 1)
+            b = min(max(b, a + 1), hi)
+            out.append({"w": words[wi + k], "start": round(sounds[a][0], 3), "end": round(sounds[b - 1][1], 3)})
+    return out
+
+
+def word_timings(timings, item, lang, g2p):
+    words = item.get("words") or []
+    if not timings or not words:
+        return []
+    counts = []
+    for w in words:
+        say = w.get("say") or w["w"]
+        letters = sum(1 for c in say if c.isalnum())
+        try:
+            n = sound_count(phonemes_for(say, lang, g2p))
+        except Exception:  # a word espeak cannot read still gets a share by its letters
+            n = letters
+        # Alone, espeak may spell a short word out ("é" becomes "é agudo"); digits do grow
+        if not any(c.isdigit() for c in say):
+            n = min(n, letters + 2)
+        counts.append(max(1, n))
+    return align_words([(t.phoneme, float(t.start), float(t.end)) for t in timings], [w["w"] for w in words], counts)
+
+
 def synth(job_file):
     from kokoro_onnx import Kokoro
 
@@ -165,11 +274,22 @@ def synth(job_file):
         job = json.load(f)
     tts = Kokoro(job["model"], job["voices"])
     g2p = job.get("g2p", "misaki")
+    timed = hasattr(tts, "create_timed")
     for item in job["items"]:
         ps = phonemes_for(item["text"], job["lang"], g2p)
-        samples, rate = tts.create(ps, voice=job["voice"], speed=float(job.get("speed", 1.0)), lang=job["lang"], is_phonemes=True)
+        args = dict(voice=job["voice"], speed=float(job.get("speed", 1.0)), lang=job["lang"], is_phonemes=True)
+        if timed:
+            samples, rate, timings = tts.create_timed(ps, **args)
+        else:
+            (samples, rate), timings = tts.create(ps, **args), []
         seconds = write_wav(item["out"], samples, rate)
-        print(json.dumps({"id": item["id"], "out": item["out"], "seconds": round(seconds, 3), "phonemes": ps}, ensure_ascii=False), flush=True)
+        line = {"id": item["id"], "out": item["out"], "seconds": round(seconds, 3), "phonemes": ps}
+        if item.get("wordsOut"):
+            words = word_timings(timings, item, job["lang"], g2p)
+            with open(item["wordsOut"], "w", encoding="utf-8") as f:
+                json.dump({"source": "model" if words else "none", "words": words}, f, ensure_ascii=False)
+            line["words"] = len(words)
+        print(json.dumps(line, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
