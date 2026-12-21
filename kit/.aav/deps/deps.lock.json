@@ -18,7 +18,7 @@
     "engine": {
       "kind": "npm-lock",
       "path": "engine/package-lock.json",
-      "sha256": "6288024488d45e6a28e0ed6c5481c3a37926e914366c168d7d5da0017a31c6cc",
+      "sha256": "54d4aa2a1add6717af93d7d53c8c8f6a09ebe9eee8c50d89c07556219a1c7429",
       "packages": {
         "hyperframes": {
           "version": "0.10.46",
@@ -40,6 +40,14 @@
         "@fontsource/jetbrains-mono": {
           "version": "5.3.1",
           "license": "OFL-1.1"
+        },
+        "@fontsource/virgil": {
+          "version": "5.2.2",
+          "license": "OFL-1.1"
+        },
+        "roughjs": {
+          "version": "4.6.6",
+          "license": "MIT"
         },
         "playwright-core": {
           "version": "1.66.0",
