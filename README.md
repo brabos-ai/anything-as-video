@@ -66,6 +66,7 @@ After installing:
 ```sh
 aav setup     # downloads and pins the render dependencies (once, with network)
 aav setup --voice   # optional: Kokoro narration (Python 3.12 or 3.13; without one, setup gets it through uv, downloads the model from the kokoro-onnx release on GitHub; Hugging Face as a fallback)
+aav setup --voice --piper   # optional: also the Piper pt-BR voice piper_faber (native accent, NON-COMMERCIAL license)
                     # voices per language and pronunciation: kit/.aav/voice/VOICES.md
 aav setup --transcribe  # optional: local video and audio transcription (sherpa-onnx + Whisper small, downloaded from GitHub)
 aav setup --docs    # optional: PDF, Word, PowerPoint and Excel through MarkItDown (Python 3.12 to 3.14, pinned and hashed)
@@ -122,7 +123,7 @@ Use aav to explain this reel (reel.mp4): what the creator does, step by step.
 /aav-explain Make the video in pt-BR with narration, male voice, about the pricing changes in docs/pricing.md.
 ```
 
-Without narration, the video still has captions. Videos are in en-US or pt-BR; with narration, Claude picks a voice of that language (en-US: `af_heart`, `am_michael` and others; pt-BR: `pm_alex` or `pf_dora`).
+Without narration, the video still has captions. Videos are in en-US or pt-BR; with narration, Claude picks a voice of that language (en-US: `af_heart`, `am_michael` and others; pt-BR: `pm_alex` or `pf_dora`, or `piper_faber` when you ask for it; see below).
 
 ### 4. Three full examples
 
@@ -222,7 +223,7 @@ aav spec validate <run-folder>                    # schema, evidence and directi
 aav render <run-folder> --offline                 # composes, renders without network and runs QA
 ```
 
-With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. `"captions": {"style": "karaoke"}` makes the captions follow the speech word by word, each word lighting up the moment the voice says it (`highlight` moves a colored box onto the word, `pop` brings each word in as it is said; `block`, the default, shows the sentence). The voice itself reports when each word is spoken, so nothing is transcribed. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
+With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa` (Kokoro, which sounds close to Spanish in Portuguese) and `piper_faber` (Piper, a native Brazilian accent, installed with `aav setup --voice --piper`; its base model is licensed for research only, so keep it out of client, ad and paid videos, and validate warns with `voice-license`). Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. `"captions": {"style": "karaoke"}` makes the captions follow the speech word by word, each word lighting up the moment the voice says it (`highlight` moves a colored box onto the word, `pop` brings each word in as it is said; `block`, the default, shows the sentence). The voice itself reports when each word is spoken, so nothing is transcribed. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
 
 ### Adapters
 
