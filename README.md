@@ -74,9 +74,79 @@ aav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .giti
 
 The skills `aav-explain`, `aav-analyze`, `aav-plan`, `aav-capture`, `aav-ingest-media`, `aav-research`, `aav-terminal`, `aav-whiteboard`, `aav-social`, `aav-render` and `aav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder aav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
+## Using it inside Claude Code
+
+You do not need to run the commands yourself. Once aav is installed, you ask Claude for the video in plain words and Claude runs every `aav` command: it reads your material, plans the scenes, renders the MP4 and checks it.
+
+### 1. Install and set up once
+
+Run the installer above with `--providers claude`, then, in a terminal:
+
+```sh
+aav setup           # render dependencies (once, with network)
+aav setup --voice   # only if you want narration
+aav doctor          # everything should be OK
+```
+
+Add `aav setup --transcribe` if you will give it videos or audio to transcribe, and `aav setup --docs` for PDF, Word, PowerPoint and Excel files.
+
+### 2. Open Claude Code and check the skills
+
+The installer puts the skills in `~/.claude/skills` (or in `.claude/skills` with `--project`). Start a new Claude Code session after installing so it loads them, then type `/aav` and the list shows `aav-explain` and the others. You can also ask: "Which aav skills do you have?"
+
+You only need to call one skill: **`/aav-explain`** leads the whole flow and calls the other skills (analyze, plan, whiteboard, social, render, QA) when the video needs them. You can also skip the slash and just write "use aav to make a video about...": the skill's description is enough for Claude to pick it up.
+
+### 3. Ask for the video
+
+Say what the video is about, who it is for, the language and, when it matters, where it will be posted. Some requests to copy and adapt:
+
+```text
+/aav-explain Make a 1 minute video explaining how HTTP caching works, for junior developers, with sources.
+
+/aav-explain Explain in a video what changes in this branch compared to main, for the team review.
+
+Use aav to make a video explaining this repository: what it does, its main parts and how to run it.
+
+Use aav to explain the site https://example.com in a short video, with real screenshots.
+
+Use aav to explain this log (app.log): what happened, in order, and the first error.
+
+Use aav to explain our deploy pipeline on a whiteboard, with the camera zooming into each step.
+
+Use aav to make an Instagram Reels video about our new feature, and also a 4:5 feed version and a LinkedIn version.
+
+Use aav to explain our product with my own material: the logo, photos and screen prints in ./brand. Decide where each one goes.
+
+Use aav to explain this reel (reel.mp4): what the creator does, step by step.
+
+/aav-explain Make the video in pt-BR with narration, male voice, about the pricing changes in docs/pricing.md.
+```
+
+Without narration, the video still has captions. Videos are in en-US or pt-BR; with narration, Claude picks a voice of that language (en-US: `af_heart`, `am_michael` and others; pt-BR: `pm_alex` or `pf_dora`).
+
+### 4. What Claude does, and where the video goes
+
+1. Creates a run folder with your material (`aav plan`) and analyzes it, tying each claim to its proof.
+2. Captures screens, brings in your media or researches sources when the video needs them.
+3. Writes the plan and `video.spec.json`, and shows you the plan in a few lines (format, length, scenes) before rendering, unless you asked for the video directly.
+4. Renders offline (`aav render --offline`), checks the contact sheet and the QA report, and fixes the spec if something fails.
+5. Tells you where the video is and what it claims, with which proof.
+
+The run folder is in `~/.aav/runs/<date>-<title>/` (with a project install, `.aav/runs/` in the project). Inside it: `video.mp4`, `captions.srt`, `qa/contact-sheet.png` and, with more sizes, `formats/<name>/video.mp4`. To change the video, just say what to change ("shorter", "zoom in on the second step", "female voice") and Claude edits the spec and renders again.
+
+### 5. Tips and common problems
+
+- **"Allow this command?" for every step:** allow `Bash(aav:*)` once in Claude Code's permissions so `aav` commands run without asking each time.
+- **Claude says `aav` is not found:** the installer's folder is not in your `PATH` yet. Open a new terminal and start Claude Code from it.
+- **The render stops with a setup error:** `aav setup` was not run on this machine. Run it once and ask Claude to try again.
+- **No voice, or it fails at the `voice` step:** run `aav setup --voice`. It needs Python 3.12 or 3.13; when there is none, setup gets one through uv.
+- **A video or a PDF is not read:** run `aav setup --transcribe` or `aav setup --docs`.
+- **Links to videos:** Claude downloads a reel or video link only after you confirm that you may use it, and through the `yt-dlp` you installed. A local file is simpler.
+- **Codex:** with `--providers codex` the same skills go to `~/.agents/skills`, and the same requests work in plain words.
+
 ## Usage
 
-In the agent, ask for the video with the `/aav-explain` skill. From the terminal, the flow is:
+Inside an agent, see [Using it inside Claude Code](#using-it-inside-claude-code). From the terminal, the flow is:
 
 ```sh
 aav plan --pr main..my-branch --repo . --draft   # creates the run with the diff, the analysis and a draft spec
