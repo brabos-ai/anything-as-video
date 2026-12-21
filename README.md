@@ -98,7 +98,7 @@ You only need to call one skill: **`/aav-explain`** leads the whole flow and cal
 
 ### 3. Ask for the video
 
-Say what the video is about, who it is for, the language and, when it matters, where it will be posted. Some requests to copy and adapt:
+Say what the video is about, who it is for, the language and, when it matters, where it will be posted. Some short requests to copy and adapt (step 4 has three of them in full):
 
 ```text
 /aav-explain Make a 1 minute video explaining how HTTP caching works, for junior developers, with sources.
@@ -124,7 +124,71 @@ Use aav to explain this reel (reel.mp4): what the creator does, step by step.
 
 Without narration, the video still has captions. Videos are in en-US or pt-BR; with narration, Claude picks a voice of that language (en-US: `af_heart`, `am_michael` and others; pt-BR: `pm_alex` or `pf_dora`).
 
-### 4. What Claude does, and where the video goes
+### 4. Three full examples
+
+Each one shows what you type, what Claude does for you and what you get. You type only the request; the commands are the ones Claude runs.
+
+#### A tour of an app's user experience, with its real screens
+
+Open Claude Code in the app's folder and type:
+
+```text
+/aav-explain Make a video of about 90 seconds that shows the user experience of this app.
+Start it with "npm run dev" and go through each feature: sign up, the dashboard,
+creating a project and the settings. Show the real screens, click where a user would click,
+and explain what each screen is for. Use test data only. English, with narration.
+```
+
+What Claude does:
+
+1. Creates the run with your code: `aav plan . --title "A tour of the app" --draft`.
+2. Reads the routes and screens to list the features, and writes `analysis.json`.
+3. Writes a capture script (`capture.json`): starts the app with `npm run dev`, opens each screen, types the test data, clicks the buttons and takes a screenshot of each result, with a label on each step.
+4. Records the real screens: `aav capture capture.json --run <run> --add-to-spec`. Password fields are masked, and the browser only talks to the app.
+5. Plans one scene per feature (`UIDemoScene`, with the cursor, a highlight on each click and a zoom on the detail that matters) and shows you the plan.
+6. Checks and renders: `aav spec validate <run>` and `aav render <run> --offline`, then looks at the contact sheet and the QA report.
+
+What you get: `video.mp4` with the real screens marked "real capture", narration, captions in `captions.srt`, and the screenshots and recording in `assets/capture/` inside the run folder.
+
+#### What changes in a branch or pull request
+
+In the repository folder:
+
+```text
+/aav-explain Explain in a video what changes in the branch feature/checkout compared to main:
+how it worked before, how it works now, the lines that matter and the risks.
+It is for the team review, in English, with narration.
+```
+
+What Claude does:
+
+1. Reads the diff and the commits: `aav plan --pr main..feature/checkout --repo . --draft`.
+2. Writes `analysis.json`, where every claim points to a line of the diff.
+3. Plans a before and after video: a title, `BeforeAfterScene`, one `CodeDiffScene` per excerpt that matters, a flow diagram if the flow changed, and the result.
+4. Renders offline and runs QA, which fails the video if a secret from the code shows on screen.
+
+What you get: a video of 1 to 2 minutes you can post in the PR or show in the review.
+
+#### A concept on a whiteboard
+
+In the project folder, or anywhere for a general topic:
+
+```text
+/aav-explain Explain on a whiteboard how a request goes through this project, from the
+HTTP call to the database, with the camera zooming into each step. In pt-BR, with a male voice.
+```
+
+What Claude does:
+
+1. Creates the run with the code that matters: `aav plan src/ "how a request goes through the project" --lang pt-BR --draft`.
+2. Traces the path of a request in the code and writes `analysis.json`.
+3. Draws the flow in Mermaid and turns it into a hand-drawn board: `aav diagram pipeline.mmd --sketch --run <run> --id pipeline`.
+4. Plans a `GraphScene` (or a `MindMapScene` for the parts of a topic) where each narration sentence zooms into one step, with the pt-BR voice `pm_alex`.
+5. Renders offline and runs QA, which also checks that every label fits its box.
+
+What you get: a whiteboard video in the Excalidraw look, narrated in Portuguese, with captions.
+
+### 5. What Claude does, and where the video goes
 
 1. Creates a run folder with your material (`aav plan`) and analyzes it, tying each claim to its proof.
 2. Captures screens, brings in your media or researches sources when the video needs them.
@@ -134,7 +198,7 @@ Without narration, the video still has captions. Videos are in en-US or pt-BR; w
 
 The run folder is in `~/.aav/runs/<date>-<title>/` (with a project install, `.aav/runs/` in the project). Inside it: `video.mp4`, `captions.srt`, `qa/contact-sheet.png` and, with more sizes, `formats/<name>/video.mp4`. To change the video, just say what to change ("shorter", "zoom in on the second step", "female voice") and Claude edits the spec and renders again.
 
-### 5. Tips and common problems
+### 6. Tips and common problems
 
 - **"Allow this command?" for every step:** allow `Bash(aav:*)` once in Claude Code's permissions so `aav` commands run without asking each time.
 - **Claude says `aav` is not found:** the installer's folder is not in your `PATH` yet. Open a new terminal and start Claude Code from it.
