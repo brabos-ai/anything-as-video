@@ -3,7 +3,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.3.2';
 
 /** Error the CLI shows without a stack trace. `exit` becomes the exit code. */
 export class AavError extends Error {
@@ -94,6 +94,19 @@ export function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
   if (r.error && r.error.code === 'ENOENT') return { status: 127, stdout: '', stderr: `${cmd}: not found`, missing: true };
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '', signal: r.signal };
+}
+
+/**
+ * Runs npm with args. On Windows npm is a .cmd file, which Node only starts through a shell, and a
+ * shell with an args array triggers DEP0190. So it runs npm-cli.js with this Node when it is there,
+ * and otherwise passes one command string to the shell (the args here are fixed flags).
+ */
+export function runNpm(args, opts = {}) {
+  if (process.platform !== 'win32') return run('npm', args, opts);
+  const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  if (fs.existsSync(cli)) return run(process.execPath, [cli, ...args], opts);
+  const quoted = args.map((a) => (/^[\w.:=\/-]+$/.test(a) ? a : `"${a.replace(/"/g, '\\"')}"`));
+  return run(['npm', ...quoted].join(' '), [], { ...opts, shell: true });
 }
 
 /** Runs a command with its output written to a log file. */

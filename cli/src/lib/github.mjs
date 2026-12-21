@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AavError, exists, run, sha256File, which } from './util.mjs';
+import { AavError, exists, run, runNpm, sha256File, which } from './util.mjs';
 import { describeSource } from './paths.mjs';
 
 export const DEFAULT_REPO = 'brabos-ai/anything-as-video';
@@ -114,7 +114,7 @@ export async function buildFromRef({ repo, ref, token }) {
   const base = path.join(dest, top);
   const env = { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' };
   for (const args of [['ci', '--no-audit', '--no-fund'], ['run', 'build']]) {
-    const r = run('npm', args, { cwd: base, env, shell: process.platform === 'win32' });
+    const r = runNpm(args, { cwd: base, env });
     if (r.status !== 0) throw new AavError(`npm ${args.join(' ')} failed: ${r.stderr.slice(-800)}`);
   }
   if (!exists(path.join(base, 'dist', 'aav.mjs'))) throw new AavError('The build did not produce dist/aav.mjs.');

@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { aav, fakeHome, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
 import { narrationSentences } from '../cli/src/lib/timing.mjs';
-import { loadLexicon, mixNarration, modelSources, prepareNarration, readWav, spokenText, voiceLanguage, voiceLock, writeWav } from '../cli/src/lib/voice.mjs';
+import { loadLexicon, mixNarration, modelSources, prepareNarration, pythonAtLeast, pythonFits, pythonWanted, readWav, spokenText, voiceLanguage, voiceLock, writeWav } from '../cli/src/lib/voice.mjs';
 
 // The real voice (Kokoro) needs the model, downloaded by "aav setup --voice".
 // These tests use AAV_VOICE_STUB=1: one tone per word, just to check timing, captions and mixing.
@@ -148,4 +148,16 @@ test('model sources: GitHub first, with pinned hashes; AAV_VOICE_SOURCE picks on
   // old lock (v1, no sources) still works as Hugging Face
   const v1 = { model: { source: 'https://huggingface.co', repo: 'onnx-community/Kokoro-82M-v1.0-ONNX', revision: null, files: { model: { path: 'onnx/model.onnx', sha256: null } }, voices: {} } };
   assert.equal(modelSources(v1)[0].kind, 'huggingface');
+});
+
+test('python range: the voice stops at 3.13 (kokoro-onnx), documents accept 3.14, 3.14 sorts above 3.9', () => {
+  const voice = JSON.parse(fs.readFileSync(path.join(KIT, 'voice', 'voice.lock.json'), 'utf8'));
+  const docs = JSON.parse(fs.readFileSync(path.join(KIT, 'docs', 'docs.lock.json'), 'utf8'));
+  assert.equal(pythonFits('3.13', voice), true);
+  assert.equal(pythonFits('3.14', voice), false);
+  assert.equal(pythonFits('3.14', docs), true);
+  assert.equal(pythonFits('3.9', docs), false);
+  assert.equal(pythonAtLeast('3.14', '3.9'), true);
+  assert.equal(pythonWanted(voice), '3.12 or 3.13');
+  assert.equal(pythonWanted(docs), '3.12, 3.13 or 3.14');
 });
