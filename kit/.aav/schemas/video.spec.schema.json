@@ -296,6 +296,48 @@
         }
       }
     },
+    "captions": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the captions show the narration. block (default): a block of the sentence at a time. karaoke, highlight and pop follow the speech word by word, with the voice's own timing for each word (estimated from the letters when there is no voice).",
+      "properties": {
+        "style": {
+          "enum": [
+            "block",
+            "karaoke",
+            "highlight",
+            "pop"
+          ],
+          "default": "block",
+          "description": "block: up to 12 words of the sentence. karaoke: the phrase shows whole and each word lights up in the highlight color as it is spoken. highlight: a colored box moves onto the word being spoken. pop: each word pops in as it is spoken, the current one in the highlight color."
+        },
+        "maxWords": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Words per caption in the word styles (default: karaoke 6, highlight 4, pop 4). A new caption also starts at the end of a sentence and at a pause."
+        },
+        "highlight": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+          "description": "Color of the spoken word (karaoke, pop) or of the box (highlight). Default: the theme's badge color."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+          "description": "Color of the words not being spoken. Default: the theme's ink color."
+        },
+        "boxText": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+          "description": "highlight only: color of the word on the box. Default: the theme's badgeInk color."
+        },
+        "uppercase": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "assets": {
       "type": "array",
       "items": {

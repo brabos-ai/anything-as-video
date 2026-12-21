@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AavError, exists, readJson, run, sha256File, sha256Text, which, writeJson } from './util.mjs';
 import { findInstall, globalRoot } from './paths.mjs';
 import { offlineWrapper } from './isolate.mjs';
-import { narrationSentences } from './timing.mjs';
+import { estimateWords, narrationSentences } from './timing.mjs';
 import { ensureUv } from './uv.mjs';
 
 /**
@@ -14,6 +14,12 @@ import { ensureUv } from './uv.mjs';
  * same isolation as the render. Each sentence is spoken whole (natural intonation); when a
  * sentence has more than one caption block, its time is split across the blocks by
  * letter count. The scene grows when the speech is longer than the scene.
+ *
+ * Word timings: kokoro-onnx reports when each phoneme is spoken (the model's duration output);
+ * kokoro_tts.py groups them back into the caption words and writes <wav>.words.json. The scene
+ * gets voiceWords [{w, start, end}] (seconds in the scene), which the word-by-word caption
+ * styles (karaoke, highlight, pop) use. Without them (a model with no duration output), each
+ * word gets a share of its sentence by its letters.
  */
 
 const RATE = 24000;
@@ -488,7 +494,21 @@ function stubSynth(items) {
     const s = new Int16Array(n);
     for (let i = 0; i < n; i++) s[i] = Math.round(Math.sin((2 * Math.PI * 220 * i) / RATE) * 6000 * Math.min(1, i / 400, (n - i) / 400));
     writeWav(it.out, s);
+    // the caption words share the tone evenly, as if the model had timed them
+    const cw = it.words ?? [];
+    const per = (n / RATE - 0.15) / Math.max(1, cw.length);
+    writeJson(it.wordsOut, { source: 'stub', words: cw.map((w, i) => ({ w: w.w, start: Math.round((0.075 + i * per) * 1000) / 1000, end: Math.round((0.075 + (i + 1) * per - 0.04) * 1000) / 1000 })) });
   }
+}
+
+/** Word timings of one spoken sentence: the model's, when they match the caption words. */
+function sentenceWords(part, seconds) {
+  const got = readJson(part.wordsOut);
+  const want = part.text.split(' ').filter(Boolean);
+  if (got?.words?.length === want.length && got.words.every((w, i) => w.w === want[i] && w.end >= w.start)) {
+    return { source: got.source === 'stub' ? 'stub' : 'model', words: got.words.map((w) => ({ ...w, start: Math.min(w.start, seconds), end: Math.min(w.end, seconds) })) };
+  }
+  return { source: 'estimated', words: estimateWords(part.text, 0, seconds) };
 }
 
 /**
@@ -522,8 +542,11 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
       const say = spokenText(sentence.text, lexicon);
       const key = sha256Text(JSON.stringify([engineId, g2p, voice, speed, say])).slice(0, 16);
       const out = path.join(audioDir, `${scene.id}-${i + 1}-${key}.wav`);
-      if (!exists(out)) todo.push({ id: `${scene.id}-${i + 1}`, text: say, out });
-      return { ...sentence, out };
+      const wordsOut = out.replace(/\.wav$/, '.words.json');
+      // each caption word with the way the voice reads it, so the timings land on the caption's words
+      const words = sentence.text.split(' ').filter(Boolean).map((w) => ({ w, say: spokenText(w, lexicon) }));
+      if (!exists(out) || !exists(wordsOut)) todo.push({ id: `${scene.id}-${i + 1}`, text: say, out, words, wordsOut });
+      return { ...sentence, out, wordsOut };
     });
     plan.push({ scene, parts });
   }
@@ -553,9 +576,11 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const timeline = [];
   const scenes = plan.map(({ scene, parts }) => {
-    if (!parts.length) return { ...scene, voiceCues: [] };
+    if (!parts.length) return { ...scene, voiceCues: [], voiceWords: [] };
     let t = LEAD;
     const cues = [];
+    const words = [];
+    const sources = new Set();
     const speech = parts.map((p, i) => {
       const w = readWav(p.out);
       if (w.rate !== RATE) throw new AavError(`unexpected sample rate in ${p.out}: ${w.rate}`);
@@ -567,14 +592,18 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
         cues.push({ start: r3(c0), end: r3(c0 + d), text: c });
         c0 += d;
       }
+      const sw = sentenceWords(p, seconds);
+      sources.add(sw.source);
+      for (const w of sw.words) words.push({ w: w.w, start: r3(t + w.start), end: r3(t + w.end), sentence: i });
       const at = { start: r3(t), end: r3(t + seconds), text: p.text, file: path.relative(runDir, p.out) };
       t += seconds + (i < parts.length - 1 ? GAP : 0);
       return at;
     });
     const need = Math.ceil((t + TAIL) * 10) / 10;
     const duration = Math.max(scene.duration, need);
-    timeline.push({ scene: scene.id, start: 0, duration, speech: r3(t - LEAD), sentences: speech, cues });
-    return { ...scene, duration, voiceCues: cues };
+    const wordTiming = sources.has('estimated') ? 'estimated' : [...sources][0];
+    timeline.push({ scene: scene.id, start: 0, duration, speech: r3(t - LEAD), sentences: speech, cues, words, wordTiming });
+    return { ...scene, duration, voiceCues: cues, voiceWords: words, wordTiming };
   });
   // start of each scene in the video (scenes without narration also count on the clock)
   let clock = 0;

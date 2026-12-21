@@ -192,3 +192,79 @@ export function captionCues(scene, opts = {}) {
     return cue;
   });
 }
+/** Splits a stretch of speech among words by their letters (when the model gives no timings). */
+export function estimateWords(text, start, end) {
+  const words = String(text ?? '').split(/\s+/).filter(Boolean);
+  const weight = (w) => Math.max(1, [...w].filter((c) => /[\p{L}\p{N}]/u.test(c)).length) + 1;
+  const total = words.reduce((n, w) => n + weight(w), 0) || 1;
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  let t = start;
+  return words.map((w) => {
+    const d = ((end - start) * weight(w)) / total;
+    const out = { w, start: r3(t), end: r3(t + d * 0.92) };
+    t += d;
+    return out;
+  });
+}
+
+/**
+ * Every word a scene says, with its time in the scene: the voice's own timings (voiceWords) when
+ * there is a voice; otherwise each block caption is shared among its words by their letters.
+ * A word carries `group`: words of different groups (sentences, transcript lines) never share a cue.
+ */
+export function sceneWords(scene, opts = {}) {
+  if (Array.isArray(scene.voiceWords) && scene.voiceWords.length) return scene.voiceWords.map((w) => ({ ...w, group: w.sentence ?? 0 }));
+  const out = [];
+  captionCues(scene, opts).forEach((c, i) => {
+    for (const w of estimateWords(c.text, c.start, c.end)) out.push({ ...w, group: i });
+  });
+  return out;
+}
+
+/**
+ * Word captions: the scene's words grouped into short cues of at most maxWords, a new cue after
+ * a sentence end, a pause longer than 0.4 s or a change of group. A cue shows a hair before its
+ * first word and holds until shortly after its last one (or the next cue, or the scene's end).
+ * Each cue is { start, end, text, words: [{ w, start, end }] }, times in the scene.
+ */
+export function wordCaptionCues(scene, { maxWords = 6, pause = 0.4, hold = 0.35 } = {}) {
+  const words = sceneWords(scene).filter((w) => w.start < scene.duration);
+  // runs end at a sentence end, a pause or a change of group; a long run is cut into even cues
+  const runs = [];
+  let cur = [];
+  words.forEach((w, i) => {
+    const prev = words[i - 1];
+    if (prev && (w.start - prev.end > pause || prev.group !== w.group || /[.!?…:;]$/.test(prev.w))) {
+      runs.push(cur);
+      cur = [];
+    }
+    cur.push(w);
+  });
+  if (cur.length) runs.push(cur);
+  const groups = [];
+  for (const run of runs) {
+    const parts = Math.ceil(run.length / maxWords);
+    let from = 0;
+    for (let k = 1; k <= parts; k++) {
+      let to = k === parts ? run.length : Math.round((run.length * k) / parts);
+      // a cut one word from a comma moves to the comma, if the caption still fits
+      for (const d of [1, -1]) {
+        const c = to + d;
+        const nextTo = k + 1 === parts ? run.length : Math.round((run.length * (k + 1)) / parts);
+        if (k < parts && c > from && c < run.length && /,$/.test(run[c - 1].w) && !/,$/.test(run[to - 1].w) && c - from <= maxWords && nextTo - c <= maxWords) {
+          to = c;
+          break;
+        }
+      }
+      groups.push(run.slice(from, to));
+      from = to;
+    }
+  }
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return groups.map((ws, n) => {
+    const start = r3(Math.max(0, ws[0].start - 0.08));
+    const next = groups[n + 1] ? groups[n + 1][0].start - 0.08 : Infinity;
+    const end = r3(Math.min(ws.at(-1).end + hold, next, scene.duration));
+    return { start, end: Math.max(end, r3(start + 0.2)), text: ws.map((w) => w.w).join(' '), words: ws.map((w) => ({ w: w.w, start: r3(w.start), end: r3(Math.min(w.end, scene.duration)) })) };
+  });
+}

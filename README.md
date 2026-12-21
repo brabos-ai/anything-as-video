@@ -74,9 +74,143 @@ aav doctor    # checks Node, FFmpeg, Chromium, fonts, the installation and .giti
 
 The skills `aav-explain`, `aav-analyze`, `aav-plan`, `aav-capture`, `aav-ingest-media`, `aav-research`, `aav-terminal`, `aav-whiteboard`, `aav-social`, `aav-render` and `aav-qa` go to `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex). Every folder aav creates gets a `.gitignore` with `*`, so nothing ends up in git by accident.
 
+## Using it inside Claude Code
+
+You do not need to run the commands yourself. Once aav is installed, you ask Claude for the video in plain words and Claude runs every `aav` command: it reads your material, plans the scenes, renders the MP4 and checks it.
+
+### 1. Install and set up once
+
+Run the installer above with `--providers claude`, then, in a terminal:
+
+```sh
+aav setup           # render dependencies (once, with network)
+aav setup --voice   # only if you want narration
+aav doctor          # everything should be OK
+```
+
+Add `aav setup --transcribe` if you will give it videos or audio to transcribe, and `aav setup --docs` for PDF, Word, PowerPoint and Excel files.
+
+### 2. Open Claude Code and check the skills
+
+The installer puts the skills in `~/.claude/skills` (or in `.claude/skills` with `--project`). Start a new Claude Code session after installing so it loads them, then type `/aav` and the list shows `aav-explain` and the others. You can also ask: "Which aav skills do you have?"
+
+You only need to call one skill: **`/aav-explain`** leads the whole flow and calls the other skills (analyze, plan, whiteboard, social, render, QA) when the video needs them. You can also skip the slash and just write "use aav to make a video about...": the skill's description is enough for Claude to pick it up.
+
+### 3. Ask for the video
+
+Say what the video is about, who it is for, the language and, when it matters, where it will be posted. Some short requests to copy and adapt (step 4 has three of them in full):
+
+```text
+/aav-explain Make a 1 minute video explaining how HTTP caching works, for junior developers, with sources.
+
+/aav-explain Explain in a video what changes in this branch compared to main, for the team review.
+
+Use aav to make a video explaining this repository: what it does, its main parts and how to run it.
+
+Use aav to explain the site https://example.com in a short video, with real screenshots.
+
+Use aav to explain this log (app.log): what happened, in order, and the first error.
+
+Use aav to explain our deploy pipeline on a whiteboard, with the camera zooming into each step.
+
+Use aav to make an Instagram Reels video about our new feature, and also a 4:5 feed version and a LinkedIn version.
+
+Use aav to explain our product with my own material: the logo, photos and screen prints in ./brand. Decide where each one goes.
+
+Use aav to explain this reel (reel.mp4): what the creator does, step by step.
+
+/aav-explain Make the video in pt-BR with narration, male voice, about the pricing changes in docs/pricing.md.
+```
+
+Without narration, the video still has captions. Videos are in en-US or pt-BR; with narration, Claude picks a voice of that language (en-US: `af_heart`, `am_michael` and others; pt-BR: `pm_alex` or `pf_dora`).
+
+### 4. Three full examples
+
+Each one shows what you type, what Claude does for you and what you get. You type only the request; the commands are the ones Claude runs.
+
+#### A tour of an app's user experience, with its real screens
+
+Open Claude Code in the app's folder and type:
+
+```text
+/aav-explain Make a video of about 90 seconds that shows the user experience of this app.
+Start it with "npm run dev" and go through each feature: sign up, the dashboard,
+creating a project and the settings. Show the real screens, click where a user would click,
+and explain what each screen is for. Use test data only. English, with narration.
+```
+
+What Claude does:
+
+1. Creates the run with your code: `aav plan . --title "A tour of the app" --draft`.
+2. Reads the routes and screens to list the features, and writes `analysis.json`.
+3. Writes a capture script (`capture.json`): starts the app with `npm run dev`, opens each screen, types the test data, clicks the buttons and takes a screenshot of each result, with a label on each step.
+4. Records the real screens: `aav capture capture.json --run <run> --add-to-spec`. Password fields are masked, and the browser only talks to the app.
+5. Plans one scene per feature (`UIDemoScene`, with the cursor, a highlight on each click and a zoom on the detail that matters) and shows you the plan.
+6. Checks and renders: `aav spec validate <run>` and `aav render <run> --offline`, then looks at the contact sheet and the QA report.
+
+What you get: `video.mp4` with the real screens marked "real capture", narration, captions in `captions.srt`, and the screenshots and recording in `assets/capture/` inside the run folder.
+
+#### What changes in a branch or pull request
+
+In the repository folder:
+
+```text
+/aav-explain Explain in a video what changes in the branch feature/checkout compared to main:
+how it worked before, how it works now, the lines that matter and the risks.
+It is for the team review, in English, with narration.
+```
+
+What Claude does:
+
+1. Reads the diff and the commits: `aav plan --pr main..feature/checkout --repo . --draft`.
+2. Writes `analysis.json`, where every claim points to a line of the diff.
+3. Plans a before and after video: a title, `BeforeAfterScene`, one `CodeDiffScene` per excerpt that matters, a flow diagram if the flow changed, and the result.
+4. Renders offline and runs QA, which fails the video if a secret from the code shows on screen.
+
+What you get: a video of 1 to 2 minutes you can post in the PR or show in the review.
+
+#### A concept on a whiteboard
+
+In the project folder, or anywhere for a general topic:
+
+```text
+/aav-explain Explain on a whiteboard how a request goes through this project, from the
+HTTP call to the database, with the camera zooming into each step. In pt-BR, with a male voice.
+```
+
+What Claude does:
+
+1. Creates the run with the code that matters: `aav plan src/ "how a request goes through the project" --lang pt-BR --draft`.
+2. Traces the path of a request in the code and writes `analysis.json`.
+3. Draws the flow in Mermaid and turns it into a hand-drawn board: `aav diagram pipeline.mmd --sketch --run <run> --id pipeline`.
+4. Plans a `GraphScene` (or a `MindMapScene` for the parts of a topic) where each narration sentence zooms into one step, with the pt-BR voice `pm_alex`.
+5. Renders offline and runs QA, which also checks that every label fits its box.
+
+What you get: a whiteboard video in the Excalidraw look, narrated in Portuguese, with captions.
+
+### 5. What Claude does, and where the video goes
+
+1. Creates a run folder with your material (`aav plan`) and analyzes it, tying each claim to its proof.
+2. Captures screens, brings in your media or researches sources when the video needs them.
+3. Writes the plan and `video.spec.json`, and shows you the plan in a few lines (format, length, scenes) before rendering, unless you asked for the video directly.
+4. Renders offline (`aav render --offline`), checks the contact sheet and the QA report, and fixes the spec if something fails.
+5. Tells you where the video is and what it claims, with which proof.
+
+The run folder is in `~/.aav/runs/<date>-<title>/` (with a project install, `.aav/runs/` in the project). Inside it: `video.mp4`, `captions.srt`, `qa/contact-sheet.png` and, with more sizes, `formats/<name>/video.mp4`. To change the video, just say what to change ("shorter", "zoom in on the second step", "female voice") and Claude edits the spec and renders again.
+
+### 6. Tips and common problems
+
+- **"Allow this command?" for every step:** allow `Bash(aav:*)` once in Claude Code's permissions so `aav` commands run without asking each time.
+- **Claude says `aav` is not found:** the installer's folder is not in your `PATH` yet. Open a new terminal and start Claude Code from it.
+- **The render stops with a setup error:** `aav setup` was not run on this machine. Run it once and ask Claude to try again.
+- **No voice, or it fails at the `voice` step:** run `aav setup --voice`. It needs Python 3.12 or 3.13; when there is none, setup gets one through uv.
+- **A video or a PDF is not read:** run `aav setup --transcribe` or `aav setup --docs`.
+- **Links to videos:** Claude downloads a reel or video link only after you confirm that you may use it, and through the `yt-dlp` you installed. A local file is simpler.
+- **Codex:** with `--providers codex` the same skills go to `~/.agents/skills`, and the same requests work in plain words.
+
 ## Usage
 
-In the agent, ask for the video with the `/aav-explain` skill. From the terminal, the flow is:
+Inside an agent, see [Using it inside Claude Code](#using-it-inside-claude-code). From the terminal, the flow is:
 
 ```sh
 aav plan --pr main..my-branch --repo . --draft   # creates the run with the diff, the analysis and a draft spec
@@ -88,7 +222,7 @@ aav spec validate <run-folder>                    # schema, evidence and directi
 aav render <run-folder> --offline                 # composes, renders without network and runs QA
 ```
 
-With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
+With `"voice": {"engine": "kokoro", "voice": "af_heart"}` in the spec, the video is narrated. The voice must match the video language (`meta.language`): en-US voices include `af_heart` and `am_michael`; pt-BR voices are `pm_alex`, `pf_dora` and `pm_santa`. Acronyms and terms the voice reads wrong, like CI, QA and JSON in a pt-BR video, get their own pronunciation in `kit/.aav/voice/lexicon.json` without changing the captions; `aav render --no-voice` ignores the voice. `"captions": {"style": "karaoke"}` makes the captions follow the speech word by word, each word lighting up the moment the voice says it (`highlight` moves a colored box onto the word, `pop` brings each word in as it is said; `block`, the default, shows the sentence). The voice itself reports when each word is spoken, so nothing is transcribed. The render delivers `video.mp4` (H.264, yuv420p), `captions.srt`, `qa/contact-sheet.png`, `qa/qa-report.json` and `result.json`. Any input without its own adapter (file, folder, URL or text) also works: `aav plan notes.md "explain the deploy" --draft`.
 
 ### Adapters
 
