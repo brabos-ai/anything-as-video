@@ -3,7 +3,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const VERSION = '0.3.4';
+export const VERSION = '0.3.5';
 
 /** Error the CLI shows without a stack trace. `exit` becomes the exit code. */
 export class AavError extends Error {
