@@ -42,7 +42,7 @@ Every scene lays itself out for each size: a wide frame puts things side by side
 ## 3. Write for the feed
 
 - **Hook in the first 2 seconds:** the first scene says what the viewer gets ("Your API is slow for one reason"), not a logo or a long title. Keep the `TitleScene` short (2 to 3 s) or open on the first point.
-- **Sound off by default:** most feeds start muted. The narration becomes burned-in captions, so every sentence must read well on its own. Keep sentences short.
+- **Sound off by default:** most feeds start muted. The narration becomes burned-in captions, so every sentence must read well on its own. Keep sentences short. A word style holds attention better on a feed: `"captions": {"style": "karaoke"}` (or `highlight`, `pop`) lights each word the moment the voice says it.
 - **Length:** stay inside the placement's limit (`aav formats <name>`; QA warns with `placement-length`). Short placements work best at 15 to 60 s: one idea, three supporting points at most.
 - **Big, few words:** in 9:16 and 4:5 the frame is narrow; at most 3 items per scene, titles of up to 6 words, code of up to 44 characters per line (the lint checks every size the spec renders).
 - **Safe area:** with a placement, aav keeps titles, chips and captions out of the area the app covers. Do not place text by hand near the top or the bottom of a Reel, Short or TikTok.

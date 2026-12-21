@@ -8,6 +8,7 @@
 - **Hierarchy:** one main element per frame; the accent color goes only on what the narration is quoting.
 - **Contrast:** at least WCAG AA (4.5:1) between text and the theme background.
 - **Captions always generated** from the narration, split by sentence, in their own band at the bottom, outside the code area. Also written to `captions.srt`. In a taller frame the band moves up, and with a placement (Reels, Shorts, TikTok) it sits above the area the app covers with its own caption and buttons.
+- **Caption styles:** `captions.style` in the spec. `block` (default) shows up to 12 words of the sentence. `karaoke`, `highlight` and `pop` follow the speech word by word: the voice reports when each word is spoken (Kokoro's phoneme timings), so the highlight lands on the word being said; without a voice, each word gets a share of its caption by its letters. Word captions are short (6 words for karaoke, 4 for the others, `maxWords` to change it) and start anew at each sentence and pause. The styles live in `cli/src/captions/`, one module per style.
 - **Safe area:** a placement (`format.placement`) keeps the content, the chips and the captions out of the parts of the frame the app's interface covers; QA fails any text found there (`text-fit`). See skill `aav-social`.
 
 ## Measured rules
