@@ -2,7 +2,7 @@
   "version": 1,
   "engine": "markitdown",
   "description": "Document and spreadsheet conversion (phase 6). aav setup --docs creates a Python environment and installs MarkItDown with the pdf, docx, pptx and xlsx extras from PyPI, with every version and hash pinned in requirements.lock.txt. After that conversion runs without network. CSV and TSV need none of this: aav reads them directly.",
-  "python": { "min": "3.12", "max": "3.13" },
+  "python": { "min": "3.12", "max": "3.14", "tested": ["3.12", "3.13", "3.14"], "maxReason": "markitdown 0.1.10 declares Requires-Python >=3.10,<3.15" },
   "requirements": "docs/requirements.lock.txt",
   "converter": "docs/convert.py",
   "formats": [".pdf", ".docx", ".pptx", ".xlsx", ".xls"],

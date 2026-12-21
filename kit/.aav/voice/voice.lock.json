@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "kokoro",
   "description": "Local voice (phase 5). aav setup --voice creates a Python environment, installs the packages with pinned hashes and downloads the Kokoro model: first from the official kokoro-onnx release on GitHub, and from Hugging Face if GitHub fails. After that the narration runs without network.",
-  "python": { "min": "3.12", "max": "3.13" },
+  "python": { "min": "3.12", "max": "3.13", "tested": ["3.12", "3.13"], "maxReason": "kokoro-onnx 0.6.1 (the newest release) declares Requires-Python >=3.10,<3.14" },
   "requirements": "voice/requirements.lock.txt",
   "packages": {
     "kokoro-onnx": { "version": "0.6.1", "license": "MIT" },

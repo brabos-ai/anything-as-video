@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { AavError, exists, readJson, run, sha256File, which, writeJson } from './util.mjs';
+import { AavError, exists, readJson, run, runNpm, sha256File, which, writeJson } from './util.mjs';
 import { findInstall, globalRoot } from './paths.mjs';
 
 /**
@@ -95,7 +95,7 @@ export function setupTranscribe({ kit, opts = {}, log = () => {} }) {
     fs.copyFileSync(lockFile, path.join(nodeDir, 'package-lock.json'));
     log('installing sherpa-onnx-node (versions pinned by the lock)');
     // --ignore-scripts: the package needs no install script; the binary ships prebuilt in the platform package
-    const r = run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: nodeDir, shell: process.platform === 'win32' });
+    const r = runNpm(['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: nodeDir });
     if (r.status !== 0) throw new AavError(`transcription npm ci failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Check access to registry.npmjs.org.' });
     steps.push({ step: 'transcription: package', status: 'done', detail: `sherpa-onnx-node ${lock.package.version}` });
   }

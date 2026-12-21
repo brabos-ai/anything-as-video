@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AavError, exists, readJson, run as exec, sha256File, which, writeJson } from '../lib/util.mjs';
+import { AavError, exists, readJson, run as exec, runNpm, sha256File, which, writeJson } from '../lib/util.mjs';
 import { findInstall, locateSelf } from '../lib/paths.mjs';
 import { describeEngine, hyperframesEnv } from '../lib/engine.mjs';
 import { setupVoice } from '../lib/voice.mjs';
@@ -44,10 +44,9 @@ export async function run(v) {
     else {
       const npm = which('npm');
       if (!npm) throw new AavError('Setup needs npm to install the pinned dependencies.', { hint: 'Install Node 22.19+ with npm.' });
-      const r = exec('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], {
+      const r = runNpm(['ci', '--no-audit', '--no-fund', '--loglevel=error'], {
         cwd: engineDir,
         env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1', PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: '1' },
-        shell: process.platform === 'win32',
       });
       if (r.status !== 0) throw new AavError(`npm ci failed: ${(r.stderr || r.stdout).slice(-1200)}`);
       steps.push({ step: 'engine', status: 'done', detail: 'npm ci with pinned versions' });
