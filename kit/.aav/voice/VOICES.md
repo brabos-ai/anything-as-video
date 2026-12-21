@@ -4,7 +4,7 @@ The video language (`meta.language`) decides the voice. The list of voices, the 
 
 ## Rules
 
-1. **The voice belongs to the video language.** en-US uses `af_heart` (default), `am_michael`, `am_fenrir`, `af_bella` or `am_puck`; pt-BR uses `pm_alex` (default) or `pf_dora`. Without `voice.voice`, the render uses the language's default.
+1. **The voice belongs to the video language.** en-US uses `af_heart` (default), `am_michael`, `am_fenrir`, `af_bella` or `am_puck`; pt-BR uses `pm_alex` (default) or `pf_dora`, and `piper_faber` (Piper, optional and non-commercial, see the end of this guide). Without `voice.voice`, the render uses the language's default.
 2. **A voice from another language is an error.** `aav spec validate` reports `voice-language`, the render stops before generating speech and QA fails (`voice-language`). A pt-BR voice reading English comes out with the wrong accent, and the other way around too.
 3. **Character voices (`pm_santa`, `am_santa`) stay out** of explainer videos: they trigger a `voice-avoid` warning.
 4. **pt-BR video with an English term:** write the term the way a Brazilian says it. The kit already ships the common tech terms in `lexicon.json` (GitHub, Claude Code, pull request, merge, deploy, feedback, app...). For a new term, add it to the spec (the `say` value is a pt-BR spelling, so it stays in Portuguese):
@@ -49,6 +49,14 @@ Each sentence was generated on its own and run through Whisper small (sherpa-onn
 
 The pt transcription error counts lexicon words as errors (Whisper writes "ép" where the caption says "app"), so it is useful for comparing rows, not as an absolute score. The differences between the Kokoro pt rows are small; the phoneme replacement follows the model's training and is worth keeping, but whether it sounds Brazilian is for the ear to decide.
 
-## Piper as a next step for pt-BR
+## piper_faber: Piper voice for pt-BR (optional, non-commercial)
 
-Piper (a local, offline engine, with voices trained on recordings of Brazilians) sounded much more native in the same measurement: 0.4% English probability, against 2.4% for Kokoro. The voice tested, `pt-br-edresson-low`, is the only pt-BR voice Piper publishes on GitHub (release v0.0.2 of rhasspy/piper; data CC BY 4.0), and it is low quality (16 kHz). Piper's good pt-BR voices (for example `faber`, medium quality) are only published on Hugging Face and were not measured here. The `piper-tts` 1.9.2 package on PyPI is GPL-3.0. That is why Kokoro remains the default engine until a decision on Piper is made.
+Piper is a local, offline engine whose pt-BR voices were trained on recordings of Brazilians. In the 2026-12-17 measurement the only Piper pt-BR voice then reachable (`pt-br-edresson-low`, 16 kHz) already sounded much more native than Kokoro: 0.4% English probability, against 2.4%. `piper_faber` (`pt_BR-faber-medium`, 22 kHz, male) is the medium-quality Piper voice for pt-BR.
+
+**Install:** `aav setup --voice --piper` (about 70 MB). The voice comes as one archive from the `tts-models` release of k2-fsa/sherpa-onnx on GitHub, which repackages the official Piper voices; the archive, the model, its config and its model card are all checked against the sha256 in `voice.lock.json`. It runs through `piper_tts.py` on the packages the Kokoro voice already installs (onnxruntime, numpy, phonemizer, espeak-ng): neither `piper-tts` (GPL-3.0) nor `sherpa-onnx` is installed.
+
+**Use:** `"voice": {"engine": "piper", "voice": "piper_faber"}` in a pt-BR spec. The lexicon, the caption styles and the word timings work as with Kokoro: Piper does not report timings, but its graph computes how many audio frames each phoneme lasts, and `piper_tts.py` reads that tensor (the model file on disk is not changed).
+
+**License: not for commercial videos.** The model card says the training data is CC0, but the voice was fine-tuned from Piper's en_US `lessac` voice, whose data (Blizzard Challenge 2011, Lessac Technologies) is licensed for research only and excludes commercial use, voice synthesis products included. The Piper maintainer leaves the judgment to the user (rhasspy/piper discussion 271). So `catalog.json` marks it `commercialUse: false`, validate warns `voice-license`, and `pm_alex` stays the pt-BR default. The other good Piper pt-BR voices have the same limit: `cadu` and `jeff` are also fine-tuned from lessac, and `dii` and `miro` are CC BY-NC-SA 4.0.
+
+**Check (2026-12-21):** the same pt-BR sentence, with the kit lexicon, transcribed by Whisper small. Kokoro `pm_alex`: "o Cloud Code abre um pool ricoeste no GitHub. O say roda os testes ... o merg só sai". `piper_faber`: "o Cloud could abre um pulo request no GitHub, o CI roda os testes ... o Merge só sai". Whisper does not measure accent; the samples are for the ear to decide.

@@ -264,7 +264,9 @@ def word_timings(timings, item, lang, g2p):
         if not any(c.isdigit() for c in say):
             n = min(n, letters + 2)
         counts.append(max(1, n))
-    return align_words([(t.phoneme, float(t.start), float(t.end)) for t in timings], [w["w"] for w in words], counts)
+    # kokoro-onnx timings have .phoneme/.start/.end; piper_tts.py passes (phoneme, start, end) tuples
+    timed = [(t.phoneme, float(t.start), float(t.end)) if hasattr(t, "phoneme") else (t[0], float(t[1]), float(t[2])) for t in timings]
+    return align_words(timed, [w["w"] for w in words], counts)
 
 
 def synth(job_file):

@@ -9,12 +9,13 @@ import { setupDocs } from '../lib/docs.mjs';
 import { kitDir } from '../lib/paths.mjs';
 
 export const summary = 'Downloads and pins the render dependencies (npm ci with lock + Chromium) in a local cache';
-export const usage = 'aav setup [--profile minimal|full] [--voice] [--transcribe] [--docs] [--skip-browser] [--project] [--json]';
-export const details = 'Reads deps/deps.lock.json and refuses an engine/package-lock.json with a different hash. With --voice (or --profile full), also installs the Kokoro voice: Python with pinned hashes and the Kokoro model (kokoro-onnx release on GitHub; Hugging Face as an alternative). With --transcribe (or --profile full), installs local transcription for aav ingest: sherpa-onnx-node from the kit package-lock and the Whisper small ONNX model (sherpa-onnx asr-models release on GitHub, pinned sha256; AAV_TRANSCRIBE_MODEL=base downloads the smaller model). With --docs (or --profile full), installs MarkItDown for aav plan (PDF, Word, PowerPoint and Excel to text and data tables), Python with pinned hashes. After setup, render, narration, transcription and document conversion work offline.';
+export const usage = 'aav setup [--profile minimal|full] [--voice [--piper]] [--transcribe] [--docs] [--skip-browser] [--project] [--json]';
+export const details = 'Reads deps/deps.lock.json and refuses an engine/package-lock.json with a different hash. With --voice (or --profile full), also installs the Kokoro voice: Python with pinned hashes and the Kokoro model (kokoro-onnx release on GitHub; Hugging Face as an alternative). With --voice --piper, also downloads the optional Piper voices (piper_faber, pt-BR with a native accent, non-commercial license; sherpa-onnx tts-models release on GitHub, pinned sha256). With --transcribe (or --profile full), installs local transcription for aav ingest: sherpa-onnx-node from the kit package-lock and the Whisper small ONNX model (sherpa-onnx asr-models release on GitHub, pinned sha256; AAV_TRANSCRIBE_MODEL=base downloads the smaller model). With --docs (or --profile full), installs MarkItDown for aav plan (PDF, Word, PowerPoint and Excel to text and data tables), Python with pinned hashes. After setup, render, narration, transcription and document conversion work offline.';
 export const options = {
   profile: { type: 'string', env: 'AAV_SETUP_PROFILE' },
   skipBrowser: { type: 'boolean' },
   voice: { type: 'boolean' },
+  piper: { type: 'boolean' },
   transcribe: { type: 'boolean' },
   docs: { type: 'boolean' },
   project: { type: 'boolean' },
@@ -78,10 +79,11 @@ export async function run(v) {
     versions: { hyperframes: engine.hyperframes.version, shiki: engine.shiki.version, mermaidCli: engine.mermaid.version },
     at: new Date().toISOString(),
   };
+  if (v.piper && !(profile === 'full' || v.voice)) throw new AavError('--piper goes with --voice (or --profile full).');
   if (profile === 'full' || v.voice) {
-    const vs = setupVoice({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`aav setup: ${m}\n`) });
+    const vs = setupVoice({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, piper: Boolean(v.piper), log: (m) => process.stderr.write(`aav setup: ${m}\n`) });
     steps.push(...vs.steps);
-    state.voice = { dir: vs.dir, revision: vs.state.model.revision, voices: vs.state.voices };
+    state.voice = { dir: vs.dir, revision: vs.state.model.revision, voices: vs.state.voices, piper: Object.keys(vs.state.piper?.voices ?? {}) };
   }
   if (profile === 'full' || v.transcribe) {
     const ts = setupTranscribe({ kit: kitDir({ project: v.project, global: v.global }), opts: { project: v.project, global: v.global }, log: (m) => process.stderr.write(`aav setup: ${m}\n`) });

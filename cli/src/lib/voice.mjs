@@ -20,6 +20,11 @@ import { ensureUv } from './uv.mjs';
  * gets voiceWords [{w, start, end}] (seconds in the scene), which the word-by-word caption
  * styles (karaoke, highlight, pop) use. Without them (a model with no duration output), each
  * word gets a share of its sentence by its letters.
+ *
+ * Piper voices (optional, aav setup --voice --piper): a catalog voice with "engine": "piper"
+ * runs through voice/piper_tts.py in the same Python environment, with the same espeak-ng and
+ * onnxruntime. Its archive comes from a GitHub release pinned by sha256 in voice.lock.json
+ * (piper.voices); the word timings come from the model's phoneme durations, as with Kokoro.
  */
 
 const RATE = 24000;
@@ -55,14 +60,25 @@ export function voiceStatus(opts = {}) {
   if (!exists(python)) missing.push('Python environment');
   if (!state?.model || !exists(path.join(dir, state.model.path))) missing.push('model');
   if (!state?.voicesFile || !exists(path.join(dir, state.voicesFile))) missing.push('voices');
+  const piper = Object.keys(piperVoices(state, dir));
   return {
     ready: missing.length === 0,
     dir,
     python,
     state,
     missing,
-    detail: missing.length ? `missing ${missing.join(', ')}` : `Kokoro ${state.model.repo}@${state.model.revision.slice(0, 10)}, voices ${state.voices.join(', ')}`,
+    piper,
+    detail: missing.length ? `missing ${missing.join(', ')}` : `Kokoro ${state.model.repo}@${state.model.revision.slice(0, 10)}, voices ${state.voices.join(', ')}${piper.length ? `; Piper ${piper.join(', ')}` : ''}`,
   };
+}
+
+/** Piper voices recorded in state.json whose files are still on disk. */
+export function piperVoices(state, dir) {
+  const out = {};
+  for (const [id, v] of Object.entries(state?.piper?.voices ?? {})) {
+    if (dir && exists(path.join(dir, v.model)) && exists(path.join(dir, v.config))) out[id] = v;
+  }
+  return out;
 }
 
 /** True when version "X.Y" is at least min "X.Y" (compared as numbers, so 3.14 > 3.9). */
@@ -257,7 +273,7 @@ function fetchFromHuggingface({ src, dir, prev, voices, kit, python, log }) {
  * The model comes from the first lock source that works (GitHub, then Hugging Face).
  * Files with a sha256 in the lock are verified; the others get their sha256 recorded in state.json.
  */
-export function setupVoice({ kit, opts = {}, log = () => {} }) {
+export function setupVoice({ kit, opts = {}, log = () => {}, piper = false }) {
   const lock = voiceLock(kit);
   const dir = voiceDir(opts);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -314,8 +330,59 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
     voices,
     at: new Date().toISOString(),
   };
+  // Piper voices: downloaded only on request (--piper); a later setup without it keeps them
+  const kept = piperVoices(prev, dir);
+  if (piper) {
+    const pv = setupPiper({ kit, lock, dir, python, prev: kept, log });
+    steps.push(...pv.steps);
+    state.piper = { voices: pv.voices };
+  } else if (Object.keys(kept).length) state.piper = { voices: kept };
   writeJson(path.join(dir, 'state.json'), state);
   return { dir, steps, state };
+}
+
+/**
+ * Downloads the lock's Piper voices: one archive per voice from a GitHub release (sha256 checked),
+ * of which only the model, its config and its model card are extracted (piper_tts.py extract,
+ * Python's tarfile with the "data" filter) and checked against the lock.
+ */
+function setupPiper({ kit, lock, dir, python, prev, log }) {
+  const all = lock.piper?.voices ?? {};
+  if (!Object.keys(all).length) throw new AavError('voice.lock.json lists no Piper voice.');
+  const script = path.join(kit, 'voice', 'piper_tts.py');
+  const check = run(python, ['-I', script, 'check']);
+  if (check.status !== 0) throw new AavError(`the Piper voice runner failed to start: ${(check.stderr || check.stdout).slice(-800)}`);
+  const steps = [];
+  const voices = {};
+  for (const [id, v] of Object.entries(all)) {
+    const base = path.join('piper', id);
+    const files = Object.fromEntries(Object.entries(v.files).map(([k, f]) => [k, path.join(base, f.path)]));
+    const ok = (k) => exists(path.join(dir, files[k])) && sha256File(path.join(dir, files[k])) === v.files[k].sha256;
+    if (prev[id] && Object.keys(files).every(ok)) {
+      voices[id] = prev[id];
+      steps.push({ step: `voice: piper ${id}`, status: 'skipped', detail: 'already downloaded with this lock' });
+      continue;
+    }
+    const src = v.source;
+    const archive = path.join(dir, 'piper', 'download', src.file);
+    const url = `https://github.com/${src.repo}/releases/download/${src.tag}/${src.file}`;
+    fetchChecked({ url, dest: archive, expected: src.sha256, hosts: src.hosts, log, rel: src.file });
+    fs.rmSync(path.join(dir, base), { recursive: true, force: true });
+    const x = run(python, ['-I', script, 'extract', archive, path.join(dir, base), ...Object.values(v.files).map((f) => f.path)]);
+    if (x.status !== 0) throw new AavError(`could not extract ${src.file}: ${(x.stderr || x.stdout).slice(-600)}`);
+    for (const [k, f] of Object.entries(v.files)) {
+      const got = sha256File(path.join(dir, files[k]));
+      if (got !== f.sha256) {
+        fs.rmSync(path.join(dir, base), { recursive: true, force: true });
+        throw new AavError(`${f.path} has sha256 ${got}, the lock expects ${f.sha256}.`, { code: 'voice-hash' });
+      }
+    }
+    fs.rmSync(archive, { force: true });
+    voices[id] = { language: v.language, model: files.model, config: files.config, card: files.card, sha256: v.files.model.sha256, source: `${src.repo}@${src.tag}/${src.file}`, license: v.license, commercialUse: v.commercialUse !== false };
+    const warn = v.commercialUse === false ? '; NON-COMMERCIAL license, see voice/VOICES.md' : '';
+    steps.push({ step: `voice: piper ${id}`, status: 'done', detail: `${src.repo}@${src.tag}${warn}` });
+  }
+  return { steps, voices };
 }
 
 /** Voice catalog by video language (voice/catalog.json). */
@@ -329,7 +396,7 @@ export function voiceCatalog(kit) {
 export function voiceInfo(kit, voiceId) {
   for (const [language, entry] of Object.entries(voiceCatalog(kit).languages)) {
     const v = entry.voices.find((x) => x.id === voiceId);
-    if (v) return { ...v, language, kokoroLang: entry.kokoroLang, g2p: entry.g2p ?? 'misaki', lexicon: entry.lexicon };
+    if (v) return { ...v, engine: v.engine ?? 'kokoro', language, kokoroLang: entry.kokoroLang, g2p: v.engine === 'piper' ? 'espeak' : (entry.g2p ?? 'misaki'), lexicon: entry.lexicon };
   }
   return null;
 }
@@ -359,6 +426,8 @@ export function checkVoice(spec, kit) {
   if (!info) errors.push({ code: 'voice-unknown', path: '/voice/voice', message: `voice ${id} is not in the catalog (voice/catalog.json); for ${language} use ${options}` });
   else if (info.language !== language) errors.push({ code: 'voice-language', path: '/voice/voice', message: `voice ${id} is ${info.language} and the video is ${language}; use ${options}` });
   else if (info.use === 'avoid') warnings.push({ code: 'voice-avoid', path: '/voice/voice', message: `voice ${id} should be avoided (${info.why}); prefer ${entry.default}` });
+  if (info && spec.voice.engine && spec.voice.engine !== info.engine) errors.push({ code: 'voice-engine', path: '/voice/engine', message: `voice ${id} is a ${info.engine} voice and the spec says engine ${spec.voice.engine}; use "engine": "${info.engine}" or leave it out` });
+  if (info?.commercialUse === false) warnings.push({ code: 'voice-license', path: '/voice/voice', message: `voice ${id} has a non-commercial license (see voice/VOICES.md): do not use it in a video for a client, an ad or paid content; ${entry.default} has no such limit` });
   const lexicon = loadLexicon(kit, entry.lexicon, spec.voice.lexicon ?? []);
   if (entry.lexicon === 'pt-br') {
     for (const [i, s] of spec.scenes.entries()) {
@@ -529,11 +598,13 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   }
   const lang = info.kokoroLang;
   const g2p = info.g2p;
-  if (!status.stub && !status.state.voices.includes(voice)) throw new AavError(`voice ${voice} was not downloaded (available: ${status.state.voices.join(', ')}).`, { hint: 'Run "aav setup --voice" again to download the catalog voices.' });
+  const piper = info.engine === 'piper' ? (status.stub ? {} : piperVoices(status.state, status.dir)[voice]) : null;
+  if (info.engine === 'piper' && !piper) throw new AavError(`the Piper voice ${voice} is not installed.`, { code: 'voice-missing', hint: 'Run "aav setup --voice --piper" once, with network access (about 70 MB; non-commercial license, see voice/VOICES.md).' });
+  if (!status.stub && !piper && !status.state.voices.includes(voice)) throw new AavError(`voice ${voice} was not downloaded (available: ${status.state.voices.join(', ')}).`, { hint: 'Run "aav setup --voice" again to download the catalog voices.' });
   const speed = spec.voice.speed ?? 1;
   const audioDir = path.join(runDir, 'audio');
   fs.mkdirSync(audioDir, { recursive: true });
-  const engineId = status.stub ? 'stub' : `${status.state.model.repo}@${status.state.model.revision}`;
+  const engineId = status.stub ? 'stub' : piper ? `piper:${voice}@${piper.sha256.slice(0, 16)}` : `${status.state.model.repo}@${status.state.model.revision}`;
   const lexicon = loadLexicon(kit, info.lexicon, spec.voice.lexicon ?? []);
   const plan = [];
   const todo = [];
@@ -554,9 +625,10 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     if (status.stub) stubSynth(todo);
     else {
       const job = path.join(audioDir, 'job.json');
-      writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, g2p, items: todo });
+      if (piper) writeJson(job, { model: path.join(status.dir, piper.model), config: path.join(status.dir, piper.config), lang, voice, speed, items: todo });
+      else writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, g2p, items: todo });
       let cmd = status.python;
-      let args = ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'synth', job];
+      let args = ['-I', path.join(kit, 'voice', piper ? 'piper_tts.py' : 'kokoro_tts.py'), 'synth', job];
       let env = { ...process.env, PYTHONNOUSERSITE: '1', HF_HUB_OFFLINE: '1' };
       if (offline) {
         const wrap = offlineWrapper();

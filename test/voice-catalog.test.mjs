@@ -37,7 +37,8 @@ test('catalog: every voice is in the lock, the default is recommended and no voi
     assert.ok(def, `${language}: the default voice ${entry.default} is in the list`);
     assert.equal(def.use, 'recommended');
     for (const v of entry.voices) {
-      assert.equal(lock.model.voices[v.id]?.language, language, `${v.id} is in voice.lock.json as ${language}`);
+      const locked = v.engine === 'piper' ? lock.piper?.voices?.[v.id] : lock.model.voices[v.id];
+      assert.equal(locked?.language, language, `${v.id} is in voice.lock.json as ${language}`);
       assert.ok(!seen.has(v.id), `${v.id} appears in only one language`);
       seen.add(v.id);
       assert.ok(['recommended', 'alternative', 'avoid'].includes(v.use));
