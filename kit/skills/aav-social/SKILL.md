@@ -55,6 +55,6 @@ aav render <run>               # every size, each with its QA
 aav qa <run>                   # checks every size already rendered
 ```
 
-QA per size: `dimensions` (the file has the size of that format), `text-fit` (no text outside its box or the frame, none under the app's interface, a chip never on top of a title), `placement-length` (a warning when the video is longer than the placement takes). Open the contact sheet of each size before delivering: a layout that is correct can still look crowded in 9:16.
+QA per size: `dimensions` (the file has the size of that format), `text-fit` (no text outside its box or the frame, none under the app's interface, a chip never on top of a title), `placement-length` (a warning when the video is longer than the placement takes). Open the contact sheet of each size before delivering: a layout that is correct can still look crowded in 9:16. The final visual review (`aav review <run>`, then `aav review <run> --formats <name>` for each other size; skill `aav-qa`) is required before delivering.
 
 Never post anything yourself. Give the person the files, one per place.

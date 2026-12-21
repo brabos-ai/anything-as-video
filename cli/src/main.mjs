@@ -12,13 +12,14 @@ import * as spec from './commands/spec.mjs';
 import * as compose from './commands/compose.mjs';
 import * as render from './commands/render.mjs';
 import * as qa from './commands/qa.mjs';
+import * as review from './commands/review.mjs';
 import * as diagram from './commands/diagram.mjs';
 import * as formats from './commands/formats.mjs';
 import * as capture from './commands/capture.mjs';
 import * as ingest from './commands/ingest.mjs';
 import * as source from './commands/source.mjs';
 
-const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, formats, diagram, capture, ingest, source };
+const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, review, formats, diagram, capture, ingest, source };
 
 const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
@@ -35,6 +36,7 @@ function help() {
     '  aav setup                       downloads and pins the render dependencies (once, needs network)',
     '  aav plan <anything>             creates the run with the materials (the agent uses /aav-explain)',
     '  aav render <run-folder>         validates, composes, renders and checks, offline',
+    '  aav review <run-folder>         frames with what the narration says, for the final look before delivering',
     '',
     'Help for a command: aav <command> --help',
   ].join('\n');

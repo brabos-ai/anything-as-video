@@ -148,7 +148,7 @@ export async function renderRun(target, opts = {}) {
     warnings: c.direction.warnings,
     errors: done.flatMap((f) => (f.errors ?? []).map((e) => (done.length > 1 ? `[${f.name}] ${e}` : e))),
     message: ok ? (done.length > 1 ? `${done.length} sizes rendered and checked` : 'video rendered and checked') : done.length > 1 ? `${done.filter((f) => f.status !== 'done').length} of ${done.length} sizes failed` : 'the video was rendered, but QA failed',
-    next: ok ? 'Open the video and the contact sheet to check them.' : done.length > 1 ? 'See qa/qa-report.json in the folder of each size that failed.' : 'See qa/qa-report.json.',
+    next: ok ? `Before delivering, run "aav review ${runDir}" and look at its frames: sync of speech and picture, camera, legibility (skill aav-qa).` : done.length > 1 ? 'See qa/qa-report.json in the folder of each size that failed.' : 'See qa/qa-report.json.',
   };
   if (done.length > 1) result.formats = done.map(({ isolated: _i, failed: _f, ...f }) => f);
   writeRunManifest(runDir, c, engine, result);
