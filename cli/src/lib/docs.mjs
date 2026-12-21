@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AavError, exists, readJson, run, sha256File, writeJson } from './util.mjs';
 import { findInstall, globalRoot } from './paths.mjs';
-import { findPython, venvPython } from './voice.mjs';
+import { ensurePython, pipHint, pythonInstallHint, pythonWanted, venvPython } from './voice.mjs';
 
 /**
  * Document conversion (phase 6): MarkItDown in its own Python environment, installed by
@@ -42,16 +42,16 @@ export function setupDocs({ kit, opts = {}, log = () => {} }) {
   const steps = [];
   if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'docs: python', status: 'skipped', detail: 'environment already installed with this lock' });
   else {
-    const sys = findPython(lock);
-    if (!sys) throw new AavError(`Document conversion needs Python ${lock.python.min} or ${lock.python.max}.`, { hint: 'Install Python and run "aav setup --docs" again. CSV and TSV work without it.' });
+    const found = ensurePython(lock, log);
+    if (!found) throw new AavError(`Document conversion needs Python ${pythonWanted(lock)}.`, { hint: `${pythonInstallHint(lock, 'aav setup --docs')} CSV and TSV work without it.` });
     fs.rmSync(path.join(dir, 'venv'), { recursive: true, force: true });
     log('creating the document Python environment');
-    let r = run(sys, ['-m', 'venv', path.join(dir, 'venv')]);
+    let r = run(found.exe, ['-m', 'venv', path.join(dir, 'venv')]);
     if (r.status !== 0) throw new AavError(`python -m venv failed: ${(r.stderr || r.stdout).slice(-600)}`);
     log('installing MarkItDown and dependencies (pinned hashes)');
     r = run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--require-hashes', '--only-binary=:all:', '-r', reqFile]);
-    if (r.status !== 0) throw new AavError(`pip install failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Check access to pypi.org and files.pythonhosted.org.' });
-    steps.push({ step: 'docs: python', status: 'done', detail: 'MarkItDown installed with pinned hashes' });
+    if (r.status !== 0) throw new AavError(`pip install failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: pipHint(found, lock) });
+    steps.push({ step: 'docs: python', status: 'done', detail: `MarkItDown installed with pinned hashes (Python ${found.version})` });
   }
   const check = run(python, ['-I', path.join(kit, lock.converter), 'check']);
   if (check.status !== 0) throw new AavError(`the document environment failed to import: ${(check.stderr || check.stdout).slice(-800)}`);

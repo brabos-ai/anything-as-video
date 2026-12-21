@@ -58,25 +58,96 @@ export function voiceStatus(opts = {}) {
   };
 }
 
+/** True when version "X.Y" is at least min "X.Y" (compared as numbers, so 3.14 > 3.9). */
+export function pythonAtLeast(version, min) {
+  const [a, b] = version.split('.').map(Number);
+  const [c, d] = min.split('.').map(Number);
+  return a > c || (a === c && b >= d);
+}
+
+/** True when version fits lock.python: at least min and, if the lock has one, at most max. */
+export function pythonFits(version, lock) {
+  const { min, max } = lock.python;
+  return pythonAtLeast(version, min) && (!max || pythonAtLeast(max, version));
+}
+
+/** The tested versions that fit the lock, newest first. */
+function testedVersions(lock) {
+  return (lock.python.tested ?? []).filter((v) => pythonFits(v, lock)).sort((x, y) => (pythonAtLeast(x, y) ? -1 : 1));
+}
+
+/** Text for messages: "3.12 or 3.13", "3.12, 3.13 or 3.14", or "3.12 or newer" without a max. */
+export function pythonWanted(lock) {
+  const tested = testedVersions(lock).reverse();
+  if (!lock.python.max || tested.length < 2) return lock.python.max ? `${lock.python.min} to ${lock.python.max}` : `${lock.python.min} or newer`;
+  return `${tested.slice(0, -1).join(', ')} or ${tested.at(-1)}`;
+}
+
+/**
+ * Finds a Python that fits lock.python (min, and max when the lock has one: a pinned package can
+ * declare an upper bound, like kokoro-onnx 0.6.1 with Requires-Python <3.14). Prefers the versions in
+ * lock.python.tested, newest first, then any other Python that fits, then a Python managed by uv.
+ * Returns { exe, version, tested } or null.
+ */
 export function findPython(lock) {
-  const ok = (bin) => {
-    const r = run(bin, ['-c', 'import sys;print("%d.%d"%sys.version_info[:2])']);
+  const probe = (bin, pre) => {
+    const r = run(bin, [...pre, '-c', 'import sys;print("%d.%d"%sys.version_info[:2]);print(sys.executable)']);
     if (r.status !== 0) return null;
-    const v = r.stdout.trim();
-    return v >= lock.python.min && v <= lock.python.max ? v : null;
+    const [version, exe] = r.stdout.trim().split(/\r?\n/);
+    return version && exe && pythonFits(version, lock) ? { exe, version } : null;
   };
-  const names = process.platform === 'win32' ? ['py -3.13', 'py -3.12', 'python'] : ['python3.13', 'python3.12', 'python3'];
+  const tested = testedVersions(lock);
+  const names = process.platform === 'win32'
+    ? [...tested.map((v) => `py -${v}`), 'py -3', 'python', 'python3']
+    : [...tested.map((v) => `python${v}`), 'python3', 'python'];
+  let other = null;
   for (const n of names) {
     const [bin, ...pre] = n.split(' ');
     if (!which(bin)) continue;
-    if (pre.length) {
-      const r = run(bin, [...pre, '-c', 'import sys;print(sys.executable)']);
-      if (r.status === 0 && ok(r.stdout.trim())) return r.stdout.trim();
-      continue;
+    const found = probe(bin, pre);
+    if (!found) continue;
+    if (tested.includes(found.version)) return { ...found, tested: true };
+    other ??= { ...found, tested: false };
+  }
+  if (other) return other;
+  if (which('uv')) {
+    for (const v of tested) {
+      const r = run('uv', ['python', 'find', '--no-project', v]);
+      const exe = r.status === 0 ? r.stdout.trim().split(/\r?\n/).pop() : '';
+      const found = exe ? probe(exe, []) : null;
+      if (found) return { ...found, tested: tested.includes(found.version) };
     }
-    if (ok(bin)) return which(bin);
   }
   return null;
+}
+
+/**
+ * findPython, and when none fits but uv is installed, asks uv for the newest tested version
+ * (uv downloads a standalone Python into its own folder; nothing else on the system changes).
+ */
+export function ensurePython(lock, log = () => {}) {
+  const found = findPython(lock);
+  if (found || !which('uv')) return found;
+  const [want] = testedVersions(lock);
+  if (!want) return null;
+  log(`no Python ${pythonWanted(lock)} found; installing Python ${want} with uv`);
+  const r = run('uv', ['python', 'install', want]);
+  return r.status === 0 ? findPython(lock) : null;
+}
+
+/** How to get a fitting Python, for the error when none is found. */
+export function pythonInstallHint(lock, again) {
+  const [want] = testedVersions(lock);
+  const how = process.platform === 'win32'
+    ? `Install it with "py install ${want}" (Python install manager), "winget install Python.Python.${want}" or "uv python install ${want}"`
+    : `Install it with your package manager or "uv python install ${want}"`;
+  return `${how}, then run "${again}" again. Other Python versions can stay installed.`;
+}
+
+/** Hint for a failed pip install: an untested Python may lack wheels for the pinned versions. */
+export function pipHint(found, lock) {
+  const net = 'Check access to pypi.org and files.pythonhosted.org.';
+  return found.tested ? net : `Python ${found.version} is newer than the versions this lock was tested with, and a pinned package may have no wheel for it yet. Install Python ${pythonWanted(lock)} as well, or ${net.charAt(0).toLowerCase()}${net.slice(1)}`;
 }
 
 /** Downloads a file with curl (honors the system proxy and follows redirects). */
@@ -184,16 +255,17 @@ export function setupVoice({ kit, opts = {}, log = () => {} }) {
   const python = venvPython(dir);
   if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'voice: python', status: 'skipped', detail: 'environment already installed with this lock' });
   else {
-    const sys = findPython(lock);
-    if (!sys) throw new AavError(`The voice needs Python ${lock.python.min} or ${lock.python.max}.`, { hint: 'Install Python and run "aav setup --voice" again.' });
+    const found = ensurePython(lock, log);
+    if (!found) throw new AavError(`The voice needs Python ${pythonWanted(lock)}.`, { hint: pythonInstallHint(lock, 'aav setup --voice') });
+    const sys = found.exe;
     fs.rmSync(path.join(dir, 'venv'), { recursive: true, force: true });
     log('creating the voice Python environment');
     let r = run(sys, ['-m', 'venv', path.join(dir, 'venv')]);
     if (r.status !== 0) throw new AavError(`python -m venv failed: ${(r.stderr || r.stdout).slice(-600)}`);
     log('installing kokoro-onnx and dependencies (pinned hashes)');
     r = run(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--require-hashes', '--only-binary=:all:', '-r', reqFile]);
-    if (r.status !== 0) throw new AavError(`pip install failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: 'Check access to pypi.org and files.pythonhosted.org.' });
-    steps.push({ step: 'voice: python', status: 'done', detail: 'kokoro-onnx installed with pinned hashes' });
+    if (r.status !== 0) throw new AavError(`pip install failed: ${(r.stderr || r.stdout).slice(-1200)}`, { hint: pipHint(found, lock) });
+    steps.push({ step: 'voice: python', status: 'done', detail: `kokoro-onnx installed with pinned hashes (Python ${found.version})` });
   }
   const check = run(python, ['-I', path.join(kit, 'voice', 'kokoro_tts.py'), 'check']);
   if (check.status !== 0) throw new AavError(`the voice environment failed to import: ${(check.stderr || check.stdout).slice(-800)}`);

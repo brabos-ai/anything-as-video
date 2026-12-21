@@ -67,7 +67,7 @@
     "voice": {
       "kind": "voice-lock",
       "path": "voice/voice.lock.json",
-      "note": "aav setup --voice (or --profile full): Python 3.12/3.13, kokoro-onnx with pinned hashes and the Kokoro-82M v1.0 model in ONNX (kokoro-onnx release on GitHub, Hugging Face as a fallback)"
+      "note": "aav setup --voice (or --profile full): Python 3.12 or 3.13 (kokoro-onnx does not support 3.14 yet), kokoro-onnx with pinned hashes and the Kokoro-82M v1.0 model in ONNX (kokoro-onnx release on GitHub, Hugging Face as a fallback)"
     },
     "transcribe": {
       "kind": "transcribe-lock",
@@ -77,7 +77,7 @@
     "docs": {
       "kind": "docs-lock",
       "path": "docs/docs.lock.json",
-      "note": "aav setup --docs (or --profile full): Python 3.12/3.13 and MarkItDown 0.1.10 (MIT) with its pdf, docx, pptx and xlsx extras, every package with pinned hashes. Used by aav plan to turn documents and spreadsheets into text and data tables."
+      "note": "aav setup --docs (or --profile full): Python 3.12 to 3.14 and MarkItDown 0.1.10 (MIT) with its pdf, docx, pptx and xlsx extras, every package with pinned hashes. Used by aav plan to turn documents and spreadsheets into text and data tables."
     },
     "vhs": {
       "kind": "user-tool",
