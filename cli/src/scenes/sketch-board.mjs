@@ -101,12 +101,12 @@ const t2 = (x) => (Math.max(0, x) + OFFSET).toFixed(2);
 const draw = (at, dur = 0.55) => (at < 0 ? '' : `stroke-dasharray:1;animation:sk-draw ${dur}s cubic-bezier(.3,.1,.3,1) ${t2(at)}s both`);
 const fade = (at, dur = 0.35) => (at < 0 ? '' : `animation:aav-fade ${dur}s ease-out ${t2(at)}s both`);
 
-/** Camera keyframes: ease between framings, flying out and back in when the jump is far. */
-function cameraCss(name, duration, states, bw, bh) {
-  const tf = (c) => `transform:translate(${(bw / 2).toFixed(1)}px,${(bh / 2).toFixed(1)}px) scale(${c.s}) translate(${(-c.cx).toFixed(1)}px,${(-c.cy).toFixed(1)}px)`;
-  const ease = 'animation-timing-function:cubic-bezier(.65,0,.35,1)';
-  const pct = (t) => Math.min(100, Math.max(0, (t / duration) * 100)).toFixed(3);
-  const frames = [`0%{${tf(states[0].cam)};${ease}}`];
+/**
+ * When the camera moves to each state: { start, end, far } per state index (null when it does not move).
+ * A move never starts before the previous one ends; a far jump flies out and back in (FLY).
+ */
+export function cameraMoves(states, duration, bw) {
+  const moves = states.map(() => null);
   let last = 0;
   for (let i = 1; i < states.length; i++) {
     const a = states[i - 1].cam;
@@ -116,14 +116,29 @@ function cameraCss(name, duration, states, bw, bh) {
     const lowS = Math.min(a.s, b.s);
     const far = Math.hypot(a.cx - b.cx, a.cy - b.cy) * lowS > bw * 0.45;
     const dur = Math.min(far ? FLY : MOVE, Math.max(0.3, (states[i + 1]?.at ?? duration) - start - 0.2));
-    frames.push(`${pct(start)}%{${tf(a)};${ease}}`);
-    if (far) {
-      const mid = { cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2, s: Math.round(lowS * 0.72 * 1000) / 1000 };
-      frames.push(`${pct(start + dur / 2)}%{${tf(mid)};${ease}}`);
-    }
-    frames.push(`${pct(start + dur)}%{${tf(b)};${ease}}`);
+    moves[i] = { start, end: start + dur, far, lowS };
     last = start + dur;
   }
+  return moves;
+}
+
+/** Camera keyframes: ease between framings, flying out and back in when the jump is far. */
+function cameraCss(name, duration, states, bw, bh) {
+  const tf = (c) => `transform:translate(${(bw / 2).toFixed(1)}px,${(bh / 2).toFixed(1)}px) scale(${c.s}) translate(${(-c.cx).toFixed(1)}px,${(-c.cy).toFixed(1)}px)`;
+  const ease = 'animation-timing-function:cubic-bezier(.65,0,.35,1)';
+  const pct = (t) => Math.min(100, Math.max(0, (t / duration) * 100)).toFixed(3);
+  const frames = [`0%{${tf(states[0].cam)};${ease}}`];
+  cameraMoves(states, duration, bw).forEach((m, i) => {
+    if (!m) return;
+    const a = states[i - 1].cam;
+    const b = states[i].cam;
+    frames.push(`${pct(m.start)}%{${tf(a)};${ease}}`);
+    if (m.far) {
+      const mid = { cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2, s: Math.round(m.lowS * 0.72 * 1000) / 1000 };
+      frames.push(`${pct((m.start + m.end) / 2)}%{${tf(mid)};${ease}}`);
+    }
+    frames.push(`${pct(m.end)}%{${tf(b)};${ease}}`);
+  });
   frames.push(`100%{${tf(states.at(-1).cam)}}`);
   return `@keyframes ${name}{${frames.join('')}}`;
 }
@@ -226,6 +241,7 @@ export function renderBoard(scene, ctx, layout) {
     parts.push(`<g data-n="${esc(n.id)}"${meta}${dim ? ` style="animation:${cls}-n${ni} ${scene.duration}s linear ${t2(0)}s both"` : ''}>${body}</g>`);
   }
   // rings around what the narration is talking about
+  const moves = cameraMoves(states, scene.duration, board.w);
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   states.forEach((st, i) => {
     if (!st.ring?.length) return;
@@ -237,8 +253,12 @@ export function renderBoard(scene, ctx, layout) {
     const w = x1 - x0;
     const h = y1 - y0;
     const ring = gen.ellipse((x0 + x1) / 2, (y0 + y1) / 2, w * 1.14 + 44, h * 1.3 + 36, { seed: hash(`r${i}${st.ring.join()}`), roughness: 1.4, bowing: 1.5, stroke: pal.ring, strokeWidth: 3 });
-    const start = st.at + 0.75;
+    // the ring draws once the camera has settled on its framing: a ring drawn while the board pans or
+    // zooms under it reads as loose arcs that flicker
     const end = states[i + 1]?.at;
+    const settled = (moves[i]?.end ?? st.at) + 0.1;
+    const start = Math.max(st.at + 0.3, settled);
+    if (end !== undefined && start > end - 0.4) return;
     const anim = [`sk-draw .55s cubic-bezier(.3,.1,.3,1) ${t2(start)}s both`];
     if (end !== undefined) anim.push(`sk-out .3s ease-in ${t2(end)}s forwards`);
     for (const x of gen.toPaths(ring)) parts.push(`<path d="${slim(x.d)}" fill="none" stroke="${pal.ring}" stroke-width="3" stroke-linecap="round" pathLength="1" style="stroke-dasharray:1;animation:${anim.join(',')}"/>`);
@@ -249,10 +269,14 @@ export function renderBoard(scene, ctx, layout) {
   const checkStates = states.filter((st) => !st.portal).map((st) => ({ at: +st.at.toFixed(2), s: st.cam.s, cx: +st.cam.cx.toFixed(1), cy: +st.cam.cy.toFixed(1), bw: +board.w.toFixed(1), bh: +board.h.toFixed(1), focus: st.focus ? [...st.focus] : null }));
   css.push(cameraCss(`${cls}-cam`, scene.duration, states, board.w, board.h));
   css.push(`.${cls} .sk-board{position:absolute;left:${board.x.toFixed(1)}px;top:${board.y.toFixed(1)}px;width:${board.w.toFixed(1)}px;height:${board.h.toFixed(1)}px;border-radius:${ctx.u(22)};background:${pal.board};overflow:hidden;box-shadow:0 ${ctx.u(20)} ${ctx.u(60)} rgba(0,0,0,0.35)}
-.${cls} .sk-board svg{position:absolute;left:0;top:0}
+.${cls} .sk-board .sk-cam{position:absolute;left:0;top:0}
+.${cls} .sk-board svg{position:absolute;left:0;top:0;overflow:visible}
 @keyframes sk-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes sk-out{from{opacity:1}to{opacity:0}}`);
-  const svg = `<svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}"><g class="sk-cam" data-sk-states="${esc(JSON.stringify(checkStates))}" style="animation:${cls}-cam ${scene.duration}s linear ${t2(0)}s both">${parts.join('\n')}</g></svg>`;
+  // The camera moves an HTML layer around the SVG, not a group inside it: HyperFrames seeks animations on
+  // HTML elements per clip on every frame, while a camera on an SVG group could show the position of an
+  // earlier frame on some machines (the board jumped back and forth during a pan or a zoom).
+  const svg = `<div class="sk-cam" data-sk-states="${esc(JSON.stringify(checkStates))}" style="width:${board.w.toFixed(1)}px;height:${board.h.toFixed(1)}px;transform-origin:0 0;animation:${cls}-cam ${scene.duration}s linear 0s both"><svg width="${board.w.toFixed(1)}" height="${board.h.toFixed(1)}" viewBox="0 0 ${board.w.toFixed(1)} ${board.h.toFixed(1)}" overflow="visible">${parts.join('\n')}</svg></div>`;
   return {
     html: `${sceneTitle(p.title, ctx)}<div class="sk-board" style="animation:aav-fade .4s ease-out 0s both">${svg}</div>`,
     css: css.join('\n'),

@@ -54,5 +54,31 @@
       "am_santa": { "language": "en-US" }
     }
   },
+  "piper": {
+    "description": "Optional Piper voices (aav setup --voice --piper). They run on the packages above (onnxruntime, numpy, phonemizer, espeakng-loader) through voice/piper_tts.py; piper-tts and sherpa-onnx are not installed. Each voice is one archive from a GitHub release, checked by sha256; only the model, its config and its model card are extracted, and each is checked too.",
+    "voices": {
+      "piper_faber": {
+        "language": "pt-BR",
+        "upstream": "Piper voice pt_BR-faber-medium (rhasspy/piper-voices v1.0.0)",
+        "source": {
+          "kind": "github-release",
+          "repo": "k2-fsa/sherpa-onnx",
+          "tag": "tts-models",
+          "file": "vits-piper-pt_BR-faber-medium.tar.bz2",
+          "sha256": "7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83",
+          "note": "the official Piper voice repackaged by the sherpa-onnx project (Apache-2.0 code); the archive carries Piper's MODEL_CARD",
+          "hosts": ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]
+        },
+        "files": {
+          "model": { "path": "vits-piper-pt_BR-faber-medium/pt_BR-faber-medium.onnx", "sha256": "956b4f1733903891c4ba0973d0603b2a3d8c09c8432fb3bb5203a90a7431daca" },
+          "config": { "path": "vits-piper-pt_BR-faber-medium/pt_BR-faber-medium.onnx.json", "sha256": "7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f" },
+          "card": { "path": "vits-piper-pt_BR-faber-medium/MODEL_CARD", "sha256": "01f1a5bcfd0538782726059ae407eae9c2dd1b5b35f7298fd53a68de91afe563" }
+        },
+        "license": "training data CC0 (OHF-Voice/voice-datasets); fine-tuned from the Piper en_US lessac voice, whose data (Blizzard Challenge 2011, Lessac Technologies) is licensed for research only",
+        "commercialUse": false,
+        "licenseNote": "The lessac data license forbids commercial use, voice synthesis products included. Whether that reaches a voice fine-tuned from it is not settled (rhasspy/piper discussion 271), so treat piper_faber as non-commercial: tests, studies, personal videos."
+      }
+    }
+  },
   "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "huggingface.co (fallback)", "*.hf.co (fallback)"]
 }

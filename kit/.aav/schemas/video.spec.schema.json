@@ -251,15 +251,19 @@
       "additionalProperties": false,
       "properties": {
         "engine": {
-          "const": "kokoro"
+          "enum": [
+            "kokoro",
+            "piper"
+          ],
+          "description": "optional: the catalog says which engine each voice uses (Kokoro by default; piper_faber is Piper). When given, it must match the voice"
         },
         "voice": {
           "type": [
             "string",
             "null"
           ],
-          "pattern": "^[a-z]{2}_[a-z0-9]+$",
-          "description": "Kokoro voice, in the same language as meta.language (see voice/catalog.json in the kit): pt-BR uses pm_alex (default) or pf_dora; en-US uses af_heart (default), am_michael, am_fenrir, af_bella or am_puck. null or missing = the default voice for the language"
+          "pattern": "^[a-z]{2,5}_[a-z0-9]+$",
+          "description": "voice in the same language as meta.language (see voice/catalog.json in the kit): pt-BR uses pm_alex (default), pf_dora or piper_faber (Piper, native accent, non-commercial, needs aav setup --voice --piper); en-US uses af_heart (default), am_michael, am_fenrir, af_bella or am_puck. null or missing = the default voice for the language"
         },
         "lexicon": {
           "type": "array",

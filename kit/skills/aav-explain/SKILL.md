@@ -27,7 +27,7 @@ You orchestrate two sessions. This one is the **planning session** (it may use t
 4. **Plan** following the `aav-plan` skill: choose the form of each part (one video can mix a board, media, charts and text; dive into a node of a board and come back), write `plan.md` and `video.spec.json`. To explain (not demonstrate) a topic, the parts of a system or a flow, draw it on a whiteboard following the `aav-whiteboard` skill. For a video meant for social media (Reels, Shorts, TikTok, a feed) or in several sizes, follow the `aav-social` skill.
 5. **Show the plan** to the person in a few lines (format, length, scenes). Go ahead if they already asked for the video directly.
 6. **Render** following the `aav-render` skill (isolated session, `aav render <run> --offline`).
-7. **Check** following the `aav-qa` skill and deliver: path to `video.mp4`, length, and what the video claims with which proof.
+7. **Check and review** following the `aav-qa` skill: `aav qa`, then the final visual review with `aav review` (look at the frames, compare each one with what the narration says at that instant, fix the spec and render again, up to 3 rounds). Only then deliver: path to `video.mp4`, length, what the video claims with which proof, and what the review checked and fixed.
 
 ## Rules
 
@@ -36,3 +36,4 @@ You orchestrate two sessions. This one is the **planning session** (it may use t
 - A simulation (mockup, sample data) gets `"simulated": true` and is never the only proof.
 - Read the guides in `direction/` (installed with the kit, for example `~/.aav/direction/`) before writing the spec.
 - If the render fails, read `result.json` and `qa/qa-report.json`, fix the spec and render again. Stop after 3 attempts and explain what is missing.
+- Never deliver a video you have not looked at: the final visual review (`aav review`, skill `aav-qa`) is part of every delivery, also for a small change.

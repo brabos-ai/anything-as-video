@@ -96,6 +96,6 @@ aav spec validate <run>
 aav qa <run> --spec-only
 ```
 
-`diagram-legibility` fails when a focused node would be drawn with text smaller than 24 px at 1080p: focus on fewer nodes at a time or shorten the labels. The render's QA check `text-fit` puts the camera at every step and fails if a node's text runs past its own shape or a node in focus runs past the board; its message names the scene, the text and the step. After the render, the contact sheet has one frame per step: check that each zoom shows the node the sentence names.
+`diagram-legibility` fails when a focused node would be drawn with text smaller than 24 px at 1080p: focus on fewer nodes at a time or shorten the labels. The render's QA check `text-fit` puts the camera at every step and fails if a node's text runs past its own shape or a node in focus runs past the board; its message names the scene, the text and the step. After the render, run `aav review <run>` (skill `aav-qa`): it takes a frame once the camera settles on each step, with the words being said at that instant. Check that each zoom lands on the node the sentence names while it is named, and that the camera does not go out and back in between two steps (`camera-bounce`).
 
 A full example is in `examples/specs/valid/whiteboard` in the repository.

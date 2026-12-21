@@ -1,6 +1,6 @@
 {
   "name": "anything-as-video",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Skills and tools that let a coding agent explain anything and deliver an MP4 video rendered locally.",
   "license": "Apache-2.0",

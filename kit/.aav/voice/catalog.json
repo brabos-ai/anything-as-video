@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Voices per video language. The plan skill picks the voice by meta.language: it uses the language's 'default', or another one with use 'recommended' or 'alternative' when the video calls for a different timbre. Never use a voice from another language: validate reports an error and QA fails. 'avoid' marks character voices. The measurement is in voice/VOICES.md (17 sentences in pt-BR and 8 in English, transcribed by Whisper small on 2026-12-17).",
+  "description": "Voices per video language. The plan skill picks the voice by meta.language: it uses the language's 'default', or another one with use 'recommended' or 'alternative' when the video calls for a different timbre. Never use a voice from another language: validate reports an error and QA fails. 'avoid' marks character voices. A voice without 'engine' is Kokoro; 'engine': 'piper' marks an optional Piper voice (aav setup --voice --piper), and 'commercialUse': false means its license does not allow commercial videos. The measurement is in voice/VOICES.md (17 sentences in pt-BR and 8 in English, transcribed by Whisper small on 2026-12-17).",
   "engine": "kokoro",
   "languages": {
     "pt-BR": {
@@ -11,9 +11,10 @@
       "voices": [
         { "id": "pm_alex", "gender": "male", "use": "recommended", "why": "the Kokoro pt-BR voice with the least English trace in the measurement (Whisper gave 2.4% English probability, against 3.2% for pf_dora) and the most stable across sentences" },
         { "id": "pf_dora", "gender": "female", "use": "alternative", "why": "Kokoro's only female pt-BR voice; sounds less Brazilian than pm_alex, use it when the video calls for a female voice" },
+        { "id": "piper_faber", "engine": "piper", "gender": "male", "use": "alternative", "commercialUse": false, "why": "Piper voice trained on a Brazilian speaker: native accent, where the Kokoro pt voices sound close to Spanish. Optional (aav setup --voice --piper) and non-commercial: its base model's data is licensed for research only" },
         { "id": "pm_santa", "gender": "male", "use": "avoid", "why": "character voice (Santa Claus), not suitable for explanations" }
       ],
-      "note": "Kokoro's pt voices come out almost identical to the Spanish ones (pf_dora and ef_dora are 96% similar in the voice vector), so the accent has a limit. For pt-BR with a native accent, see the Piper recommendation in voice/VOICES.md."
+      "note": "Kokoro's pt voices come out almost identical to the Spanish ones (pf_dora and ef_dora are 96% similar in the voice vector), so the accent has a limit. For pt-BR with a native accent there is piper_faber (Piper, non-commercial); see voice/VOICES.md."
     },
     "en-US": {
       "kokoroLang": "en-us",

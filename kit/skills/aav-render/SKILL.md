@@ -14,7 +14,7 @@ This session only needs the run folder. Do not open the network, do not download
    - `--quality draft` for a quick draft, `delivery` for the final version.
    - With `format.variants` in the spec, the same video is rendered in every size listed: the main one in the run folder, each other in `formats/<name>/`. `--formats a,b` renders only those (placements, aspects or `WxH`; `aav formats` lists them). See skill `aav-social`.
 3. Read `result.json`:
-   - `done`: video in `video.mp4`, captions in `captions.srt`, contact sheet in `qa/contact-sheet.png`. With several sizes, `formats` lists each one with its folder, video, contact sheet and status.
+   - `done`: video in `video.mp4`, captions in `captions.srt`, contact sheet in `qa/contact-sheet.png`. With several sizes, `formats` lists each one with its folder, video, contact sheet and status. Not ready to deliver yet: the planning session runs the final visual review (`aav review <run>`, skill `aav-qa`). `aav review` also reads only the run folder.
    - `failed` at the `plan` step: the spec breaks a rule; fix it in the planning session (skill `aav-plan`).
    - `failed` at the `render` step: see `logs/render.log`.
    - `failed` at the `qa` step: see `qa/qa-report.json` (skill `aav-qa`).

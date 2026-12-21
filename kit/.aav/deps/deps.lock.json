@@ -67,7 +67,7 @@
     "voice": {
       "kind": "voice-lock",
       "path": "voice/voice.lock.json",
-      "note": "aav setup --voice (or --profile full): Python 3.12 or 3.13 (kokoro-onnx does not support 3.14 yet), kokoro-onnx with pinned hashes and the Kokoro-82M v1.0 model in ONNX (kokoro-onnx release on GitHub, Hugging Face as a fallback)"
+      "note": "aav setup --voice (or --profile full): Python 3.12 or 3.13 (kokoro-onnx does not support 3.14 yet), kokoro-onnx with pinned hashes and the Kokoro-82M v1.0 model in ONNX (kokoro-onnx release on GitHub, Hugging Face as a fallback); with --piper, the optional Piper voices listed in voice.lock.json (piper.voices, sherpa-onnx tts-models release on GitHub, pinned sha256)"
     },
     "transcribe": {
       "kind": "transcribe-lock",

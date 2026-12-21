@@ -7,6 +7,7 @@ import { textFit } from '../lib/text-fit.mjs';
 import { formatIssues } from './spec.mjs';
 import { exists } from '../lib/util.mjs';
 import { specFormats } from '../lib/format.mjs';
+import { renderedSpec } from '../lib/review.mjs';
 
 export const summary = 'Checks a run: the spec\'s direction rules and, if there is a video, the file, frames, contact sheet and secrets';
 export const usage = 'aav qa <run-folder|video.spec.json> [--spec-only] [--video file.mp4] [--formats a,b] [--json]';
@@ -31,10 +32,12 @@ export async function run(v, pos) {
     .map((format) => ({ format, outDir: format.name === main.name ? c.runDir : path.join(c.runDir, 'formats', format.name) }))
     .map((t) => ({ ...t, video: path.resolve(v.video && t.format === main ? v.video : path.join(t.outDir, 'video.mp4')) }))
     .filter((t, i, all) => all.length === 1 || exists(t.video));
+  // with a voice, the render stretched each scene to fit its speech: check the video against those durations
+  const spec = renderedSpec(c.spec, c.runDir).spec;
   const reports = [];
   for (const t of targets) {
     const fit = await textFit({ runDir: c.runDir, engine, compDir: path.join(t.outDir, 'composition'), zones: t.format.zones, warnZones: t.format.warnZones });
-    const report = qaVideo({ spec: c.spec, runDir: c.runDir, video: t.video, direction: c.direction, kit: c.kit, textFit: fit, format: t.format, outDir: t.outDir });
+    const report = qaVideo({ spec, runDir: c.runDir, video: t.video, direction: c.direction, kit: c.kit, textFit: fit, format: t.format, outDir: t.outDir });
     reports.push({ ...t, report });
   }
   const lines = [];
