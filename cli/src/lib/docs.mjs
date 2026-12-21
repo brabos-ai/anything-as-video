@@ -42,7 +42,7 @@ export function setupDocs({ kit, opts = {}, log = () => {} }) {
   const steps = [];
   if (exists(python) && prev.requirementsSha === reqSha) steps.push({ step: 'docs: python', status: 'skipped', detail: 'environment already installed with this lock' });
   else {
-    const found = ensurePython(lock, log);
+    const found = ensurePython(lock, { kit, opts, log });
     if (!found) throw new AavError(`Document conversion needs Python ${pythonWanted(lock)}.`, { hint: `${pythonInstallHint(lock, 'aav setup --docs')} CSV and TSV work without it.` });
     fs.rmSync(path.join(dir, 'venv'), { recursive: true, force: true });
     log('creating the document Python environment');
