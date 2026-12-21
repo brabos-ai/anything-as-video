@@ -51,7 +51,8 @@ export async function run(v, pos) {
   const size = Math.round(num(v.size, 'size', 160, 1080, 480));
   const only = v.formats ? v.formats.split(',').map((x) => x.trim()).filter(Boolean) : null;
   const c = check(pos[0], { ...v, formats: only });
-  if (!c.validation.ok) throw new AavError('the spec is invalid: run "aav spec validate" and fix it first.');
+  // the review only reads: a spec that does not validate (a missing asset, say) still has its scenes and times
+  if (!c.validation.ok && !c.spec?.scenes?.length) throw new AavError('the spec has no scenes: run "aav spec validate" and fix it first.');
   const { spec } = renderedSpec(c.spec, c.runDir);
   const main = specFormats(c.spec, c.kit)[0];
   const targets = (v.video ? [main] : only ? c.formats : [main]).map((format) => {
@@ -62,7 +63,7 @@ export async function run(v, pos) {
   const reviews = [];
   for (const t of targets) {
     if (!exists(t.video)) throw new AavError(`no video at ${t.video}: run "aav render ${pos[0]}" first.`);
-    const r = await buildReview({ spec, runDir: c.runDir, video: t.video, workDir: t.outDir, kit: c.kit, format: t.format, engine, compDir: path.join(t.outDir, 'composition'), every, explicit: v.every !== undefined, from, to, max, size, scan: !v.noScan });
+    const r = await buildReview({ spec, runDir: c.runDir, video: t.video, workDir: t.outDir, kit: c.kit, format: t.format, engine, compDir: path.join(t.outDir, 'composition'), every, explicit: v.every !== undefined, from, to, max, size, scan: !v.noScan, notes: c.validation.ok ? [] : [`the spec does not validate (${c.validation.errors.length} errors, see aav spec validate); scenes that depend on what is missing are reviewed from the frames only`] });
     if (r.error) throw new AavError(`could not read ${t.video}: ${r.error}`);
     reviews.push({ ...t, review: r });
   }

@@ -3,7 +3,9 @@ import path from 'node:path';
 import { exists, readJson, run, writeJson, writeText } from './util.mjs';
 import { totalDuration } from './spec.mjs';
 import { bulletTimes, captionCues, logEventTimes, nodeTimes, sceneWords, sourceTimes } from './timing.mjs';
-import { FLY, SKETCH_SCENES, layoutFor, planBoardScene, stepTimes } from './sketch.mjs';
+import { SKETCH_SCENES, boardRect, layoutFor, planBoardScene, stepTimes } from './sketch.mjs';
+import { frameLayout } from './format.mjs';
+import { cameraMoves } from '../scenes/sketch-board.mjs';
 import { probeMedia } from './media.mjs';
 import { highlightWindow, zoomTransform, zoomWindows } from '../scenes/ui-demo.mjs';
 import { probe } from './qa.mjs';
@@ -121,13 +123,18 @@ export function sceneEvents(scene, index, spec, { kit, runDir, format } = {}) {
           const plan = planBoardScene(spec, index, { kit, runDir, format });
           const layout = layoutFor(scene, spec, { kit, runDir });
           const label = new Map(layout.nodes.map((n) => [n.id, n.label]));
-          for (const st of plan.states) {
+          const board = boardRect(frameLayout(format ?? spec.format, kit), Boolean(p.title));
+          const tiedAll = (p.steps ?? []).length > 0 && p.steps.every((x) => x.sentence !== undefined);
+          const moves = cameraMoves(plan.states, D, board.w);
+          plan.states.forEach((st, k) => {
             const ids = st.focus ? [...st.focus] : [];
             const names = ids.map((id) => label.get(id) ?? id);
             const what = st.portal ? `dive into "${names[0]}"` : st.overview || !ids.length ? 'whole board' : `focus on ${names.map((n) => `"${n}"`).join(', ')}`;
-            camera.push({ at: st.at, scale: st.cam?.s ?? 1, move: st.at > 0 ? FLY : 0, what, overview: Boolean(st.overview) });
-            if (ids.length && !st.portal && !st.overview) shows.push({ at: st.at, text: names.join(' '), kind: 'focus', points: true });
-          }
+            const m = moves[k];
+            camera.push({ at: m ? m.start : st.at, scale: st.cam?.s ?? 1, move: m ? r2(m.end - m.start) : 0, what, overview: Boolean(st.overview) });
+            // a step tied to its sentence moves with the speech by construction: the frames still show it
+            if (ids.length && !st.portal && !st.overview) shows.push({ at: st.at, text: names.join(' '), kind: 'focus', points: true, tied: tiedAll });
+          });
         }
     }
   } catch (err) {
@@ -172,14 +179,15 @@ export function suspects(scene, start, events, words, { voiced }) {
     const seq = [level(cam[sp.from - 1]) === 'in' ? 'zoomed in' : 'whole view', ...moves.map((m) => (m === 'in' ? 'zoom in' : 'zoom out'))].join(' → ');
     add(cam[sp.from].at, 'camera-bounce', `the camera goes ${seq} between +${r2(cam[sp.from].at)}s and +${r2(cam[sp.to].at)}s, still for only ${r2(Math.max(0, shortest))}s in between: it reads as a jolt`, scene.type === 'UIDemoScene' ? 'drop the "until" of the first zoom (or set it to the next zoom\'s "at") so the camera goes straight from box to box, merge the boxes into one, or leave 2 s or more between them' : 'go straight from one part to the next, or hold each framing for at least 2 s');
   }
+  const rush = SKETCH_SCENES.has(scene.type) ? 1.2 : 0.7;
   for (let i = 2; i < cam.length; i++) {
-    if (inSpan.has(i) || still(i) >= 0.7) continue;
+    if (inSpan.has(i) || still(i) >= rush) continue;
     add(cam[i].at, 'camera-rush', `the camera moves again at +${r2(cam[i].at)}s, only ${r2(Math.max(0, still(i)))}s after settling on "${cam[i - 1].what}": too fast to read`, 'tie the moves to the narration sentences or spread them out');
   }
   // 2. sync: an item that points at something shows far from the moment the narration names it
   if (words.length) {
     for (const s of events.shows) {
-      if (!s.text) continue;
+      if (!s.text || s.tied) continue;
       const said = mentions(s.text, words);
       if (said === null) continue;
       if (!said.length) {
@@ -350,7 +358,7 @@ function milestoneMoments(segments) {
  * video, compDir its composition (to read when each element comes in and goes out) and engine the
  * render engine (Chromium for that reading). Without them the review still works, with fewer moments.
  */
-export async function buildReview({ spec, runDir, video, workDir = runDir, kit, format, engine = null, compDir = null, every = 2, explicit = false, from = 0, to = Infinity, max = 120, size = 480, scan = true, voiced = Boolean(spec.voice) }) {
+export async function buildReview({ spec, runDir, video, workDir = runDir, kit, format, engine = null, compDir = null, every = 2, explicit = false, from = 0, to = Infinity, max = 120, size = 480, scan = true, notes: given = [], voiced = Boolean(spec.voice) }) {
   const dir = path.join(workDir, 'review');
   for (const sub of ['frames', 'sheets', 'targets', 'scan']) fs.rmSync(path.join(dir, sub), { recursive: true, force: true });
   for (const sub of ['frames', 'sheets']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
@@ -358,7 +366,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
   if (info.error) return { error: info.error };
   const videoSeconds = Number(info.format.duration);
   const total = totalDuration(spec);
-  const notes = [];
+  const notes = [...given];
 
   // per scene: start, events, words, cues, pointing effects and suspects
   let t0 = 0;
@@ -414,7 +422,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
       const strip = stripAround(video, f, { fps: scanResult.fps, frames: scanResult.frames, out: path.join(dir, 'scan', `${String(k + 1).padStart(2, '0')}-${f.kind}-${f.t.toFixed(2)}s.jpg`), size: Math.min(size, 360) });
       f.strip = strip ? path.relative(workDir, strip) : null;
       const sc = sceneAt(perScene, f.t);
-      sc.suspects.push({ scene: sc.id, at: f.t, kind: f.kind, detail: f.detail, fix: f.kind === 'flash' ? 'open the strip: find what blinks and fix the scene that draws it (an animation that ends and restarts, a step that hides an element for an instant)' : f.kind === 'blank' ? 'open the strip: an empty frame inside a scene usually means media that did not load or a scene shorter than its content' : 'open the strip: if the jump is not wanted, ease it (a transition, a camera move tied to a sentence)', strip: f.strip });
+      sc.suspects.push({ scene: sc.id, at: f.t, kind: f.kind, detail: f.detail, fix: f.kind === 'jitter' ? 'open the strip: if a board camera or a moving layer shakes, render again with the current aav (the whiteboard camera moved to an HTML layer for this) and check again; if it remains, tell the person the render engine shook on this machine' : f.kind === 'flash' ? 'open the strip: find what blinks and fix the scene that draws it (an animation that ends and restarts, a step that hides an element for an instant)' : f.kind === 'blank' ? 'open the strip: an empty frame inside a scene usually means media that did not load or a scene shorter than its content' : 'open the strip: if the jump is not wanted, ease it (a transition, a camera move tied to a sentence)', strip: f.strip });
       extra.push({ t: f.t, why: `scan: ${f.kind}`, prio: 0 });
     });
   }

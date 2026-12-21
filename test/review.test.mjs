@@ -52,6 +52,20 @@ test('frame scan: a one-frame flash, a two-frame vanish and a flat frame are fou
   assert.deepEqual(at('blank'), [[90, 90]]);
 });
 
+test('frame scan: a pan that steps back every few frames is a shaking move; the same pan without that is clean', () => {
+  const dir = tmpDir('aav-jitter-');
+  const make = (x, out) => sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0xf3f4f8:s=320x180:r=30:d=3', '-f', 'lavfi', '-i', 'color=c=0x223366:s=60x40:r=30:d=3', '-f', 'lavfi', '-i', 'color=c=0xcc3333:s=40x30:r=30:d=3', '-filter_complex', `[0][1]overlay=x='${x}':y=60[a];[a][2]overlay=x='${x}+90':y=110`, '-pix_fmt', 'yuv420p', out]);
+  const smooth = path.join(dir, 'smooth.mp4');
+  const shaky = path.join(dir, 'shaky.mp4');
+  assert.equal(make('n*2', smooth).code, 0);
+  // every sixth frame shows where the boxes were two frames before, like a frame rendered stale
+  assert.equal(make('if(eq(mod(n\\,6)\\,0)\\,(n-2)*2\\,n*2)', shaky).code, 0);
+  assert.deepEqual(scanVideo(smooth).findings.filter((f) => f.kind !== 'blank'), []);
+  const f = scanVideo(shaky).findings;
+  assert.deepEqual(f.map((x) => x.kind), ['jitter'], JSON.stringify(f));
+  assert.ok(f[0].to - f[0].from > 40);
+});
+
 test('targets: a highlight off its captured element and a click on the wrong one are found', () => {
   const run = tmpDir('aav-targets-');
   fs.mkdirSync(path.join(run, 'capture', 'signup'), { recursive: true });

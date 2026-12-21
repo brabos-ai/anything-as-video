@@ -10,6 +10,8 @@ import { exists } from './util.mjs';
  *   each other again (a blink, a flash, an element that vanishes for an instant and comes back);
  * - blank: a frame with almost nothing on it (black, white or one flat color), past the very start
  *   and end of the video;
+ * - jitter: during a move (a pan, a zoom), frames that step back toward where the picture was a frame
+ *   before, so the move shakes back and forth instead of gliding;
  * - jump: a sudden large change between two neighbor frames in the middle of a scene (a cut, a
  *   camera snap or a layout that pops), away from the cuts between scenes.
  * Each finding comes with the frame range, so the review exports the frames around it at full size.
@@ -25,6 +27,8 @@ export const SCAN_LIMITS = {
   jump: 70, // a block that changes this much in one frame, with a large part of the frame changing too
   jumpMean: 18,
   blankStd: 3, // standard deviation of the luma below which a frame is flat
+  jitterMove: 3, // a block counts as moving above this change per frame
+  jitterBack: 0.55, // ...and steps back when frame i+1 is this close to frame i-1, relative to each step
 };
 
 function decode(video, fps) {
@@ -120,12 +124,73 @@ export function scanVideo(video, { cuts = [], limits = SCAN_LIMITS } = {}) {
       const out = step[i + L].blocks[k];
       if (back <= Math.max(limits.flashBack, step[i].max * 0.12) && out >= limits.flashIn * 0.6) {
         const area = Math.round((step[i].mean / Math.max(1, step[i].max)) * 100);
+        const whole = area >= 60;
         const atCut = nearCut(i + L, 0.1);
-        findings.push({ kind: 'flash', from: i, to: i + L - 1, t: t(i), detail: atCut ? `${L} frame${L > 1 ? 's' : ''} at ${t(i)}s, right before the cut to the next scene, ${L > 1 ? 'differ' : 'differs'} sharply from the frames before: something starts to change and the cut stops it halfway (a move or an exit cut short by the scene's end)` : `${L} frame${L > 1 ? 's' : ''} at ${t(i)}s ${L > 1 ? 'differ' : 'differs'} sharply from the frames around ${L > 1 ? 'them' : 'it'}, which match again: a blink or something that vanishes for an instant (${area < 15 ? 'a small part of the frame' : 'a large part of the frame'})` });
+        findings.push({ kind: 'flash', from: i, to: i + L - 1, t: t(i), whole, detail: atCut ? `${L} frame${L > 1 ? 's' : ''} at ${t(i)}s, right before the cut to the next scene, ${L > 1 ? 'differ' : 'differs'} sharply from the frames before: something starts to change and the cut stops it halfway (a move or an exit cut short by the scene's end)` : `${L} frame${L > 1 ? 's' : ''} at ${t(i)}s ${L > 1 ? 'differ' : 'differs'} sharply from the frames around ${L > 1 ? 'them' : 'it'}, which match again: a blink or something that vanishes for an instant (${area < 15 ? 'a small part of the frame' : 'a large part of the frame'})` });
         for (let k = i; k <= i + L; k++) covered.add(k);
         break;
       }
     }
+  }
+
+  // jitter: in a move, frame i+1 comes back toward frame i-1 in many blocks (a smooth move keeps going)
+  const shaky = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (nearCut(i, 0.15) || nearCut(i + 1, 0.15)) continue;
+    const a = step[i].blocks;
+    const b = step[i + 1].blocks;
+    let moving = 0;
+    let candidates = false;
+    for (let k = 0; k < a.length; k++) if (a[k] > limits.jitterMove && b[k] > limits.jitterMove) {
+      moving++;
+      candidates = true;
+    }
+    if (!candidates || moving < 4) continue;
+    const back = blockDiff(frame(i - 1), frame(i + 1), W, h).blocks;
+    let bad = 0;
+    for (let k = 0; k < a.length; k++) if (a[k] > limits.jitterMove && b[k] > limits.jitterMove && back[k] < limits.jitterBack * Math.min(a[k], b[k])) bad++;
+    if (bad >= Math.max(3, moving * 0.25)) shaky.push(i);
+  }
+  // A shaking move is a run of events close together: shaky frames, and blinks of a part of the frame
+  // (a stale frame in a pan shows up as a blink). One event on its own is a blink, not a shake; a blink
+  // of the whole frame (a flat frame, a white flash) is never part of a shake.
+  const blinks = findings.filter((f) => f.kind === 'flash' && !f.whole);
+  const inBlink = new Set();
+  for (const f of findings) if (f.kind === 'flash') for (let j = f.from - 1; j <= f.to + 1; j++) inBlink.add(j);
+  const events = [...blinks.map((f) => ({ from: f.from, to: f.to, flash: f })), ...shaky.filter((i) => !inBlink.has(i)).map((i) => ({ from: i, to: i }))].sort((x, y) => x.from - y.from);
+  const gap = Math.round(0.4 * fps);
+  for (let k = 0; k < events.length; ) {
+    let end = k;
+    while (end + 1 < events.length && events[end + 1].from - events[end].to <= gap) end++;
+    const run = events.slice(k, end + 1);
+    k = end + 1;
+    if (run.length < 2) continue;
+    const from = run[0].from;
+    const to = Math.max(...run.map((e) => e.to));
+    const count = run.reduce((m, e) => m + e.to - e.from + 1, 0);
+    for (const e of run) if (e.flash) findings.splice(findings.indexOf(e.flash), 1);
+    findings.push({ kind: 'jitter', from, to, t: t(from), detail: `from ${t(from)}s to ${t(to + 1)}s the picture moves back and forth instead of gliding (${count} frame${count > 1 ? 's' : ''} step back toward an earlier position): the camera or an element shakes during the move` });
+  }
+
+  // runs a few frames apart are one shaking move, and a blink right next to one is part of it
+  const near = Math.round(0.6 * fps);
+  findings.sort((x, y) => x.from - y.from);
+  for (let i = 0; i < findings.length; i++) {
+    const f = findings[i];
+    if (f.kind !== 'jitter') continue;
+    for (let j = 0; j < findings.length; j++) {
+      const g = findings[j];
+      if (j === i || !(g.kind === 'jitter' || (g.kind === 'flash' && !g.whole))) continue;
+      if (g.to >= f.from - near && g.from <= f.to + near) {
+        f.from = Math.min(f.from, g.from);
+        f.to = Math.max(f.to, g.to);
+        f.t = t(f.from);
+        findings.splice(j, 1);
+        if (j < i) i--;
+        j = -1;
+      }
+    }
+    f.detail = `from ${t(f.from)}s to ${t(f.to + 1)}s the picture moves back and forth instead of gliding: frames step back toward an earlier position, so the camera or an element shakes during the move`;
   }
 
   // blank: flat frames away from the first and last 0.25 s; consecutive ones form one finding
@@ -165,12 +230,15 @@ export function scanVideo(video, { cuts = [], limits = SCAN_LIMITS } = {}) {
  */
 export function stripAround(video, finding, { fps, frames, out, size = 360 }) {
   const a = Math.max(0, finding.from - 2);
-  const b = Math.min(frames - 1, finding.to + 2);
+  const b = Math.min(frames - 1, finding.to + 2, a + 11);
   const k = b - a + 1;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const label = "drawtext=text='%{eif\\:n+" + a + "\\:d}  %{pts\\:hms}':x=6:y=h-22:fontsize=16:fontcolor=white";
   const base = `fps=${fps},select='between(n\\,${a}\\,${b})',scale=${size}:-2`;
-  const tries = [`${base},pad=iw:ih+28:0:0:color=0x05070f,${label},tile=${k}x1:padding=4:color=0x05070f`, `${base},tile=${k}x1:padding=4:color=0x05070f`];
+  const cols = Math.min(6, k);
+  const rows = Math.ceil(k / cols);
+  const tiles = `tile=${cols}x${rows}:padding=4:color=0x05070f`;
+  const tries = [`${base},pad=iw:ih+28:0:0:color=0x05070f,${label},${tiles}`, `${base},${tiles}`];
   for (const vf of tries) {
     const r = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', video, '-vf', vf, '-frames:v', '1', '-q:v', '4', out]);
     if (r.status === 0 && exists(out)) return out;
