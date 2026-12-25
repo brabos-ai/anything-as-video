@@ -36,7 +36,7 @@
     "@fontsource/virgil": "5.2.2",
     "@mermaid-js/mermaid-cli": "12.2.0",
     "esbuild": "0.28.2",
-    "hyperframes": "0.10.46",
+    "hyperframes": "0.10.61",
     "playwright-core": "1.66.0",
     "roughjs": "4.6.6",
     "shiki": "4.6.1"
