@@ -899,7 +899,7 @@ urllib3==2.8.1 \
     --hash=sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435 \
     --hash=sha256:e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95
     # via requests
-xlsxwriter==3.3.6 \
-    --hash=sha256:685797489e0a88470efa96c433ff463e0991edd136ca85f99811f549947efe0b \
-    --hash=sha256:eca2c42e07de1b00a7c32154661c7b52b198cb0efa37774e3d2c4b5d79125593
+xlsxwriter==3.3.7 \
+    --hash=sha256:2ccfa028fba09a864806f78894f3b225fe8691cf7cdad01c377fbefffafab97e \
+    --hash=sha256:84de3a3305e003b4d5a8dfaa48af9b62dc0f3c8a216bda967d032e9e6ec738ae
     # via python-pptx
