@@ -9,7 +9,7 @@
     "@fontsource/virgil": "5.2.2",
     "@mermaid-js/mermaid-cli": "12.2.0",
     "hyperframes": "0.10.46",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.66.1",
     "roughjs": "4.6.6",
     "shiki": "4.6.1"
   }
