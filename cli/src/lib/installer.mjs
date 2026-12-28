@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { AavError, VERSION, copyFile, exists, listFiles, matchesAny, readJson, run, sha256File, sha256Text, writeJson } from './util.mjs';
 import { describeSource, skillsDirFor, targetLayout } from './paths.mjs';
 import { ensureGitignore, checkGitignore } from './gitignore.mjs';
+import { blockedError, freePath, isLockError, recoverLeftovers, rename } from './swap.mjs';
 
 /** Never overwritten by install/update: user data and settings. */
 export const PRESERVED = ['*.local.*', '**/*.local.*', 'themes/custom/**', 'runs/**', 'cache/**', 'engine/node_modules/**', 'engine/.setup.json'];
@@ -98,11 +99,14 @@ export function gitignoreDirs(layout, providerMap, providers, skills) {
 /**
  * Installs or updates from a source. Never asks anything.
  * The root folder is built in a temporary folder and only swapped in at the end.
+ * If anything fails before that, the current installation is left as it was.
  */
 export async function installFrom(source, { scope, projectDir, providers, force = false, sourceMeta = {} }) {
   const layout = targetLayout(scope, projectDir);
+  const planned = plannedFiles(source, providers);
+  for (const p of providers) assertProvider(planned.providerMap, p);
+  const warnings = recoverLeftovers(layout.root, { planned: [...planned.files.keys()], preserved: PRESERVED });
   const old = readJson(path.join(layout.root, 'manifest.json'));
-  const warnings = [];
   const conflicts = [];
 
   // Providers: keeps the old ones without --force (removing requires --force).
@@ -115,76 +119,68 @@ export async function installFrom(source, { scope, projectDir, providers, force 
     }
   }
   const { files, providerMap } = plannedFiles(source, finalProviders);
-  for (const p of finalProviders) {
-    if (!providerMap.providers[p]) throw new AavError(`Unknown provider: ${p}. Use: ${Object.keys(providerMap.providers).join(', ')}.`);
-  }
+  for (const p of finalProviders) assertProvider(providerMap, p);
   const skills = skillNames(source);
   const oldFiles = old?.files ?? {};
   const oldProviderMap = old ? readJson(path.join(layout.root, 'provider-map.json')) ?? providerMap : providerMap;
 
   // 1) Builds the new root in a temporary folder.
-  const stage = `${layout.root}.staging-${process.pid}`;
-  fs.rmSync(stage, { recursive: true, force: true });
-  fs.mkdirSync(stage, { recursive: true });
+  const stage = freePath(`${layout.root}.staging-${process.pid}`);
   const newHashes = {};
-  for (const [key, entry] of files) {
-    if (!key.startsWith('aav:')) continue;
-    const rel = key.slice(4);
-    writeEntry(entry, path.join(stage, rel));
-    newHashes[key] = plannedHash(entry);
-  }
-
-  // 2) Carries over the user's files from the old root and respects hand-edited files.
-  if (exists(layout.root)) {
-    const carry = (oldDir, stageDir, rel) => {
-      for (const entry of fs.readdirSync(oldDir, { withFileTypes: true })) {
-        const r = rel ? `${rel}/${entry.name}` : entry.name;
-        const from = path.join(oldDir, entry.name);
-        const to = path.join(stageDir, entry.name);
-        if (r === '.gitignore' || r === 'manifest.json') continue;
-        if (entry.isDirectory()) {
-          if (!exists(to)) {
-            fs.mkdirSync(path.dirname(to), { recursive: true });
-            fs.renameSync(from, to);
-          } else carry(from, to, r);
-          continue;
-        }
-        const key = `aav:${r}`;
-        const wasManaged = key in oldFiles;
-        const willBeManaged = key in newHashes;
-        const modified = wasManaged && sha256File(from) !== oldFiles[key];
-        if (matchesAny(r, PRESERVED)) {
-          fs.copyFileSync(from, to);
-          if (willBeManaged) newHashes[key] = sha256File(to);
-        } else if (willBeManaged) {
-          if (modified && !force) {
-            fs.copyFileSync(from, to);
-            newHashes[key] = oldFiles[key];
-            conflicts.push(r);
-          }
-        } else if (!wasManaged || (modified && !force)) {
-          fs.copyFileSync(from, to);
-          if (wasManaged) conflicts.push(r);
-        }
-      }
-    };
-    carry(layout.root, stage, '');
-  }
-
-  // 3) Swaps the root.
-  if (exists(layout.root)) {
-    const trash = `${layout.root}.old-${process.pid}`;
-    fs.renameSync(layout.root, trash);
-    try {
-      fs.renameSync(stage, layout.root);
-    } catch (err) {
-      fs.renameSync(trash, layout.root);
-      throw err;
+  const moved = []; // folders taken from the current installation, so they can be put back
+  try {
+    fs.mkdirSync(stage, { recursive: true });
+    for (const [key, entry] of files) {
+      if (!key.startsWith('aav:')) continue;
+      const rel = key.slice(4);
+      writeEntry(entry, path.join(stage, rel));
+      newHashes[key] = plannedHash(entry);
     }
-    fs.rmSync(trash, { recursive: true, force: true });
-  } else {
-    fs.mkdirSync(path.dirname(layout.root), { recursive: true });
-    fs.renameSync(stage, layout.root);
+
+    // 2) Carries over the user's files from the old root and respects hand-edited files.
+    if (exists(layout.root)) {
+      const carry = (oldDir, stageDir, rel) => {
+        for (const entry of fs.readdirSync(oldDir, { withFileTypes: true })) {
+          const r = rel ? `${rel}/${entry.name}` : entry.name;
+          const from = path.join(oldDir, entry.name);
+          const to = path.join(stageDir, entry.name);
+          if (r === '.gitignore' || r === 'manifest.json') continue;
+          if (entry.isDirectory()) {
+            if (!exists(to)) {
+              fs.mkdirSync(path.dirname(to), { recursive: true });
+              rename(from, to);
+              moved.push({ from, to });
+            } else carry(from, to, r);
+            continue;
+          }
+          const key = `aav:${r}`;
+          const wasManaged = key in oldFiles;
+          const willBeManaged = key in newHashes;
+          const modified = wasManaged && sha256File(from) !== oldFiles[key];
+          if (matchesAny(r, PRESERVED)) {
+            fs.copyFileSync(from, to);
+            if (willBeManaged) newHashes[key] = sha256File(to);
+          } else if (willBeManaged) {
+            if (modified && !force) {
+              fs.copyFileSync(from, to);
+              newHashes[key] = oldFiles[key];
+              conflicts.push(r);
+            }
+          } else if (!wasManaged || (modified && !force)) {
+            fs.copyFileSync(from, to);
+            if (wasManaged) conflicts.push(r);
+          }
+        }
+      };
+      carry(layout.root, stage, '');
+    }
+
+    // 3) Swaps the root.
+    swapRoot(layout.root, stage, warnings);
+  } catch (err) {
+    const notes = [...warnings, ...undo(layout.root, stage, moved)];
+    if (isLockError(err)) throw blockedError(err, notes);
+    throw err;
   }
 
   // 4) Provider skills.
@@ -250,6 +246,53 @@ export async function installFrom(source, { scope, projectDir, providers, force 
   };
   writeJson(path.join(layout.root, 'manifest.json'), manifest);
   return { layout, manifest, warnings, conflicts, providerMap };
+}
+
+function assertProvider(providerMap, p) {
+  if (!providerMap.providers[p]) throw new AavError(`Unknown provider: ${p}. Use: ${Object.keys(providerMap.providers).join(', ')}.`);
+}
+
+/** Puts `stage` in place of `root`. On failure, `root` is back where it was (or whole in .old-*). */
+function swapRoot(root, stage, warnings) {
+  if (!exists(root)) {
+    fs.mkdirSync(path.dirname(root), { recursive: true });
+    rename(stage, root, root);
+    return;
+  }
+  const trash = freePath(`${root}.old-${process.pid}`);
+  rename(root, trash);
+  try {
+    rename(stage, root, root);
+  } catch (err) {
+    rename(trash, root);
+    throw err;
+  }
+  try {
+    fs.rmSync(trash, { recursive: true, force: true, maxRetries: 3 });
+  } catch (err) {
+    warnings.push(`Installed, but could not remove ${trash} (${err.code}). The next install removes it.`);
+  }
+}
+
+/** Moves the carried folders back and removes `stage`. Returns notes about what could not be undone. */
+function undo(root, stage, moved) {
+  let stuck = !exists(root) && moved.length > 0;
+  if (!stuck) {
+    for (const { from, to } of [...moved].reverse()) {
+      try {
+        rename(to, from);
+      } catch {
+        stuck = true;
+      }
+    }
+  }
+  if (stuck) return [`Some of your folders are still in ${stage}. Nothing was lost: the next install puts them back.`];
+  try {
+    fs.rmSync(stage, { recursive: true, force: true, maxRetries: 3 });
+  } catch (err) {
+    return [`Could not remove ${stage} (${err.code}). The next install removes it.`];
+  }
+  return [];
 }
 
 function skillsBaseOf(key, layout, providerMap) {
