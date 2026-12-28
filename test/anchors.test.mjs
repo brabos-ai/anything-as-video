@@ -11,6 +11,7 @@ import { loadTheme } from '../cli/src/lib/theme.mjs';
 import { buildReview, renderedSpec } from '../cli/src/lib/review.mjs';
 import { buildSegments, joinSegments, sceneLists } from '../cli/src/lib/segments.mjs';
 import { validateSpec } from '../cli/src/lib/spec.mjs';
+import { check } from '../cli/src/lib/pipeline.mjs';
 import { quantizeSpec } from '../cli/src/lib/timing.mjs';
 import { loadLexicon, mixNarration, prepareNarration, spokenText } from '../cli/src/lib/voice.mjs';
 
@@ -371,4 +372,69 @@ test('aav render --no-voice places the anchors', { skip: skip || (process.env.AA
   const res = json(r);
   assert.ok(res.video, r.out);
   assert.doesNotMatch(fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8'), /object Object|NaN/);
+});
+
+// ---------------------------------------------------------------- "until" against a time that is only estimated
+
+const PT = 'Primeiro você digita o seu e-mail no campo azul. Depois clica no botão verde para salvar.';
+/** A run with one pt-BR UIDemoScene whose highlight goes from `at` to `until`. */
+const demoRun = (at, until, voice = { voice: 'pf_dora' }) => {
+  const run = newRun();
+  const spec = { ...specOf({ id: 'demo', type: 'UIDemoScene', duration: 5, narration: PT, simulated: true, props: { media: 'screen', highlights: [{ at, until, box }] } }), assets: media(run), ...(voice ? { voice } : {}) };
+  spec.meta.language = 'pt-BR';
+  fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(spec));
+  return { run, spec };
+};
+
+test('an "until" that only the estimate rejects passes before the voice, and holds with the real times', { skip, timeout: 120000 }, async () => {
+  const { run, spec } = demoRun(a('botão'), 5.1);
+  const c = check(run);
+  assert.deepEqual(c.validation.errors, []);
+  assert.deepEqual(c.direction.errors, []);
+  const warning = c.validation.warnings.find((w) => w.code === 'anchor-until');
+  assert.equal(warning?.path, '/scenes/0/props/highlights/0/until');
+  assert.match(warning.message, /estimated/);
+  const cli = aav(['spec', 'validate', run]);
+  assert.equal(cli.code, 0, cli.out);
+  assert.match(cli.out, /warning .*estimated/);
+  // injected timings: pf_dora says "botão" at 4.93s (the test voice does not time words like it)
+  const words = PT.split(' ').map((w, i) => ({ w, start: w === 'botão' ? 4.93 : i * 0.35, end: i * 0.35 + 0.3 }));
+  const real = resolveAnchors(quantizeSpec({ ...spec, scenes: [{ ...spec.scenes[0], duration: 8, voiceWords: words }] }));
+  assert.deepEqual(real.errors, []);
+  assert.equal(real.spec.scenes[0].props.highlights[0].at, 4.93);
+  assert.match(await html(real.spec, run), /<html/i);
+});
+
+test('"until" on a word said before the "at" word fails before the voice', { skip }, () => {
+  for (const [at, until] of [[a('botão'), a('campo')], [a('botão'), a('botão')], [a('botão', 0.5), a('campo', 0.5)], [a('botão', 2), 2]]) {
+    const { run } = demoRun(at, until);
+    const r = aav(['spec', 'validate', run, '--json']);
+    assert.equal(r.code, 1, r.out);
+    assert.deepEqual(json(r).schema.errors.map((e) => e.code), ['anchor-until'], JSON.stringify([at, until]));
+  }
+});
+
+test('an offset that may put "until" after "at" is left to the real times', { skip }, () => {
+  for (const [at, until] of [[a('botão'), a('campo', 3)], [6, a('campo')]]) {
+    const { run } = demoRun(at, until);
+    const c = check(run);
+    assert.deepEqual([...c.validation.errors, ...c.direction.errors], [], JSON.stringify([at, until]));
+  }
+});
+
+test('without a voice the estimated times are the real ones, so "until" before "at" stays an error', { skip }, () => {
+  const withFlag = check(demoRun(a('botão'), 1).run, { noVoice: true });
+  const noVoiceSpec = check(demoRun(a('botão'), 1, null).run);
+  for (const c of [withFlag, noVoiceSpec]) assert.deepEqual(c.validation.errors.map((e) => e.code), ['anchor-until']);
+});
+
+test('"until" before "at" with the real times fails after the voice and before the render', { skip, timeout: 120000 }, () => {
+  const { run } = demoRun(a('botão'), 0.5);
+  const r = aav(['render', run, '--force', '--json'], { env: { AAV_VOICE_STUB: '1' } });
+  assert.equal(r.code, 1, r.out);
+  const res = json(r);
+  assert.equal(res.message, 'a word anchor cannot be placed', r.out);
+  assert.equal(res.errors[0].code, 'anchor-until');
+  assert.ok(res.errors[0].message.includes(`not after "at" (${wordStart(run, 'demo', 'botão')}s)`), res.errors[0].message);
+  assert.ok(!fs.existsSync(path.join(run, 'composition')) && !fs.existsSync(path.join(run, 'video.mp4')));
 });

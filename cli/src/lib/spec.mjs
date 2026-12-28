@@ -106,6 +106,7 @@ export function validateSpec(spec, { kit, runDir, noVoice = false }) {
   // word anchors: each must name one word of its narration; the checks below see estimated seconds
   const anchored = estimateAnchors(spec, { voiced: Boolean(spec.voice) && !noVoice });
   errors.push(...anchored.errors);
+  warnings.push(...anchored.warnings);
   for (const [i, s] of anchored.spec.scenes.entries()) {
     for (const id of s.evidenceIds ?? []) {
       if (!evidence.has(id)) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/evidenceIds`, message: `unknown evidence: ${id}` });

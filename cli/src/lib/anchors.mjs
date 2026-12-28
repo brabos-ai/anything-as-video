@@ -142,17 +142,22 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
  * One scene with its anchors turned into seconds, inside the scene: never below 0, a start never
  * later than the last frame and an "until" never past the end. The scene gets `anchors`, what each
  * number came from. A field that cannot be resolved becomes 0 and is reported in `errors`.
+ * With `estimated` (a voice is still to come), an "until" that only the guessed times put at or before
+ * "at" is a warning, and is left out of the scene so that nothing else judges the guess.
  */
-function resolveScene(scene, index, fps) {
+function resolveScene(scene, index, fps, estimated) {
   const fields = anchoredFields(scene);
-  if (!fields.length) return { scene, errors: [] };
+  if (!fields.length) return { scene, errors: [], warnings: [] };
   const errors = [];
-  const fail = (f, code, message) => errors.push({ code, path: `/scenes/${index}/props/${f.pointer}`, message: `scene ${scene.id}, ${f.name}: ${message}` });
+  const warnings = [];
+  const issue = (f, code, message) => ({ code, path: `/scenes/${index}/props/${f.pointer}`, message: `scene ${scene.id}, ${f.name}: ${message}` });
+  const fail = (...args) => errors.push(issue(...args));
   const words = narrationWords(scene);
   const starts = words.length ? wordStarts(scene, words) : [];
   const props = structuredClone(scene.props);
   const anchors = [];
   const raw = new Map();
+  const firstWord = new Map();
   for (const f of fields) {
     const holder = f.list ? props[f.list][f.index] : props;
     holder[f.key] = 0;
@@ -172,6 +177,7 @@ function resolveScene(scene, index, fps) {
     const value = Math.min(floor3(Math.max(low, high)), Math.max(f.key === 'pauseAt' ? Math.ceil(low * 1000) / 1000 : 0, round3(time)));
     holder[f.key] = value;
     raw.set(f.name, time);
+    firstWord.set(f.name, got.match.first);
     anchors.push({ field: f.name, ...f.anchor, sentence: words[got.match.first].sentence, matched: words.slice(got.match.first, got.match.last + 1).map((x) => x.w).join(' '), said: round3(said), at: value, clamped: Math.abs(value - time) > 0.002 });
   }
   // "until" must come after "at": compared before clamping, only where an anchor is involved
@@ -182,22 +188,35 @@ function resolveScene(scene, index, fps) {
     const time = (key) => (isAnchor(item[key]) ? raw.get(`${f.list}[${f.index}].${key}`) : item[key]);
     const at = time('at');
     const until = time('until');
-    if (at !== undefined && until !== undefined && until <= at) {
-      fail({ name: `${f.list}[${f.index}].until`, pointer: `${f.list}/${f.index}/until` }, 'anchor-until', `"until" resolves to ${round3(until)}s, not after "at" (${round3(at)}s). Anchor "until" to a later word or give it a larger "offset".`);
+    if (at === undefined || until === undefined || until > at) continue;
+    const field = { name: `${f.list}[${f.index}].until`, pointer: `${f.list}/${f.index}/until` };
+    // wrong with any voice: "at" is an anchor and "until" is a word not said after it, or a number not
+    // after its offset (no word starts before 0), with no larger offset to make up for it
+    const offset = (key) => item[key].offset ?? 0;
+    const certain = isAnchor(item.at) && (isAnchor(item.until)
+      ? firstWord.get(field.name) <= firstWord.get(`${f.list}[${f.index}].at`) && offset('until') <= offset('at')
+      : item.until <= offset('at'));
+    if (!estimated || certain) {
+      fail(field, 'anchor-until', `"until" resolves to ${round3(until)}s, not after "at" (${round3(at)}s). Anchor "until" to a later word or give it a larger "offset".`);
+    } else {
+      warnings.push(issue(field, 'anchor-until', `with estimated times (there is no voice yet), "until" (${round3(until)}s) is not after "at" (${round3(at)}s). "aav render" checks the real times after the voice.`));
+      delete props[f.list][f.index].until;
     }
   }
-  return { scene: { ...scene, props, anchors }, errors };
+  return { scene: { ...scene, props, anchors }, errors, warnings };
 }
 
 /**
  * The spec with every anchor turned into seconds, using the scene durations and word timings it has.
  * A spec without anchors comes back as it is (the same object).
  */
-export function resolveAnchors(spec) {
+export function resolveAnchors(spec, { estimated = false } = {}) {
   const fps = spec.format?.fps ?? 30;
-  const done = spec.scenes.map((s, i) => resolveScene(s, i, fps));
+  const done = spec.scenes.map((s, i) => resolveScene(s, i, fps, estimated));
   const errors = done.flatMap((d) => d.errors);
-  return done.some((d, i) => d.scene !== spec.scenes[i]) ? { spec: { ...spec, scenes: done.map((d) => d.scene) }, errors } : { spec, errors };
+  const warnings = done.flatMap((d) => d.warnings);
+  const changed = done.some((d, i) => d.scene !== spec.scenes[i]);
+  return { spec: changed ? { ...spec, scenes: done.map((d) => d.scene) } : spec, errors, warnings };
 }
 
 /**
@@ -211,5 +230,5 @@ export function estimateAnchors(spec, { voiced = false } = {}) {
     const duration = voiced ? Math.max(s.duration, narrationWords(s).length / wps + SPEECH_PADDING) : s.duration;
     return quantizeSpec({ format: spec.format, scenes: [{ ...s, duration }] }).scenes[0];
   });
-  return scenes.some((s, i) => s !== spec.scenes[i]) ? resolveAnchors({ ...spec, scenes }) : { spec, errors: [] };
+  return scenes.some((s, i) => s !== spec.scenes[i]) ? resolveAnchors({ ...spec, scenes }, { estimated: voiced }) : { spec, errors: [], warnings: [] };
 }

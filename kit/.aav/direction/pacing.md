@@ -18,7 +18,7 @@ A number of seconds guesses when a word will be said; an anchor follows the voic
 - `sentence` and `occurrence` (from 1): needed when the word is said more than once. `occurrence` counts inside the sentence when `sentence` is given. `aav spec validate` lists the options.
 - `offset` (seconds): added to the moment the word starts. This also holds for `until`: to keep a highlight through the word, anchor `until` to a later word or add an offset.
 
-The time is the voice's own for that word (estimated from the letters with no voice), kept inside the scene. `aav review` lists what each anchor resolved to. Fields: `UIDemoScene` `highlights` and `zoom` (`at`, `until`); `at` of `bullets`, code `steps`, flow `nodes`, log `events`, terminal `lines`, source `items` and clip `notes`; `BeforeAfterScene.afterAt`; `MediaScene.pauseAt`. Whiteboard and `MediaScene` steps use `sentence` or a number.
+The time is the voice's own for that word (estimated from the letters with no voice), kept inside the scene. Before the voice, an `until` that only the estimate puts at or before `at` is a warning; `aav render` checks it with the real times. `aav review` lists what each anchor resolved to. Fields: `UIDemoScene` `highlights` and `zoom` (`at`, `until`); `at` of `bullets`, code `steps`, flow `nodes`, log `events`, terminal `lines`, source `items` and clip `notes`; `BeforeAfterScene.afterAt`; `MediaScene.pauseAt`. Whiteboard and `MediaScene` steps use `sentence` or a number.
 
 ## Measured rules
 
