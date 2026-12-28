@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Anchor",
+    "language": "en-US",
+    "recipe": "demo"
+  },
+  "format": {
+    "preset": "landscape"
+  },
+  "evidence": [],
+  "scenes": [
+    {
+      "id": "list",
+      "type": "BulletScene",
+      "duration": 6,
+      "simulated": true,
+      "narration": "The build starts. Then the build ends.",
+      "props": {
+        "title": "Build",
+        "bullets": [
+          {
+            "text": "Start",
+            "at": {
+              "word": "deploy"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
