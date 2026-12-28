@@ -2,6 +2,7 @@ import path from 'node:path';
 import { AavError, readJson, run, writeJson } from './util.mjs';
 import { kitDir } from './paths.mjs';
 import { loadSpec, validateSpec } from './spec.mjs';
+import { estimateAnchors, resolveAnchors } from './anchors.mjs';
 import { lintDirection } from './direction.mjs';
 import { loadTheme } from './theme.mjs';
 import { compose } from './compose.mjs';
@@ -19,7 +20,7 @@ import fs from 'node:fs';
 export function check(target, opts = {}) {
   const kit = opts.kit ?? kitDir(opts);
   const { spec, specFile, runDir } = loadSpec(target);
-  const validation = validateSpec(spec, { kit, runDir });
+  const validation = validateSpec(spec, { kit, runDir, noVoice: Boolean(opts.noVoice) });
   let direction = null;
   let formats = null;
   if (validation.ok) {
@@ -39,7 +40,8 @@ export function check(target, opts = {}) {
       validation.errors.push({ code: 'theme', path: '/theme', message: err.message });
       validation.ok = false;
     }
-    direction = lintDirection(spec, { kit, theme, runDir, formats });
+    const timed = estimateAnchors(spec, { voiced: Boolean(spec.voice) && !opts.noVoice }).spec;
+    direction = lintDirection(timed, { kit, theme, runDir, formats });
   }
   return { kit, spec, specFile, runDir, validation, direction, formats };
 }
@@ -50,10 +52,12 @@ export function writeResult(runDir, result) {
 }
 
 export async function composeRun(target, opts = {}) {
-  const c = check(target, opts);
+  // no voice here: word anchors take the estimated times of the scene as written
+  const c = check(target, { ...opts, noVoice: true });
   if (!c.validation.ok) return { ...c, composed: null };
   const engine = requireEngine(opts);
-  const composed = await compose({ spec: c.spec, runDir: c.runDir, kit: c.kit, engine });
+  const { spec } = resolveAnchors(quantizeSpec(c.spec));
+  const composed = await compose({ spec, runDir: c.runDir, kit: c.kit, engine });
   return { ...c, engine, composed };
 }
 
@@ -98,10 +102,18 @@ export async function renderRun(target, opts = {}) {
       return write(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'See logs/voice.log.' });
     }
     spec = voice.spec;
+  } else if (!preview) fs.rmSync(path.join(runDir, 'audio', 'timeline.json'), { force: true }); // left by an earlier render with voice
+  // word anchors become seconds here: after the voice, before anything is composed or hashed
+  const anchored = resolveAnchors(spec);
+  if (anchored.errors.length) {
+    return write(runDir, { ...base, status: 'failed', step: 'plan', message: 'a word anchor cannot be placed', errors: anchored.errors, next: 'Fix the anchors in video.spec.json and run aav render again.' });
+  }
+  spec = anchored.spec;
+  if (voice) {
     // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
     const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir, formats: c.formats });
     c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
-  } else if (!preview) fs.rmSync(path.join(runDir, 'audio', 'timeline.json'), { force: true }); // left by an earlier render with voice
+  }
   let clips = [];
   try {
     fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });

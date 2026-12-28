@@ -93,3 +93,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: incremental render tests
         run: node --test test/segments.test.mjs test/parallel.test.mjs
+      - name: word anchor tests
+        run: node --test test/anchors.test.mjs
+        env:
+          AAV_SKIP_E2E: '1'

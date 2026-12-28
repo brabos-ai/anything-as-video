@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, readJson, run, writeJson, writeText } from './util.mjs';
+import { resolveAnchors } from './anchors.mjs';
 import { totalDuration } from './spec.mjs';
 import { bulletTimes, captionCues, logEventTimes, nodeTimes, quantizeSpec, sceneWords, sourceTimes } from './timing.mjs';
 import { SKETCH_SCENES, boardRect, layoutFor, planBoardScene, stepTimes } from './sketch.mjs';
@@ -33,14 +34,14 @@ const MAX_ROUNDS = 3;
  */
 export function renderedSpec(spec, runDir) {
   const tl = readJson(path.join(runDir, 'audio', 'timeline.json'));
-  if (!spec.voice || !tl?.scenes?.length) return { spec: quantizeSpec(spec), timeline: null };
+  if (!spec.voice || !tl?.scenes?.length) return { spec: resolveAnchors(quantizeSpec(spec)).spec, timeline: null };
   const byId = new Map(tl.scenes.map((s) => [s.id ?? s.scene, s]));
   const scenes = spec.scenes.map((s) => {
     const t = byId.get(s.id);
     if (!t) return s;
     return { ...s, duration: t.duration, voiceCues: t.cues, voiceWords: t.words, wordTiming: t.wordTiming };
   });
-  return { spec: quantizeSpec({ ...spec, scenes }), timeline: tl };
+  return { spec: resolveAnchors(quantizeSpec({ ...spec, scenes })).spec, timeline: tl };
 }
 
 export { keywords, mentions, norm } from './review-words.mjs';
@@ -76,23 +77,23 @@ export function sceneEvents(scene, index, spec, { kit, runDir, format } = {}) {
       case 'BulletScene':
         bulletTimes(scene).forEach((at, i) => {
           const b = p.bullets[i];
-          shows.push({ at, text: typeof b === 'string' ? b : b.text, kind: 'bullet' });
+          shows.push({ at, text: typeof b === 'string' ? b : b.text, kind: 'bullet', item: i });
         });
         break;
       case 'DataFlowScene':
-        nodeTimes(scene).forEach((at, i) => shows.push({ at, text: p.nodes[i].label, kind: 'node' }));
+        nodeTimes(scene).forEach((at, i) => shows.push({ at, text: p.nodes[i].label, kind: 'node', item: i }));
         break;
       case 'LogTimelineScene':
-        logEventTimes(scene).forEach((at, i) => shows.push({ at, text: p.events[i].text, kind: 'event' }));
+        logEventTimes(scene).forEach((at, i) => shows.push({ at, text: p.events[i].text, kind: 'event', item: i }));
         break;
       case 'SourcesScene':
-        sourceTimes(scene).forEach((at, i) => shows.push({ at, text: p.items[i].title ?? p.items[i].evidence, kind: 'source' }));
+        sourceTimes(scene).forEach((at, i) => shows.push({ at, text: p.items[i].title ?? p.items[i].evidence, kind: 'source', item: i }));
         break;
       case 'UIDemoScene': {
         const m = mediaSize(spec, runDir, p.media);
-        for (const h of p.highlights ?? []) {
+        for (const [item, h] of (p.highlights ?? []).entries()) {
           const w = highlightWindow(h, D);
-          shows.push({ at: w.at, until: w.until, text: h.label ?? null, kind: `highlight (${h.kind ?? 'click'})`, points: true });
+          shows.push({ at: w.at, until: w.until, text: h.label ?? null, kind: `highlight (${h.kind ?? 'click'})`, points: true, item });
         }
         const zooms = zoomWindows(p.zoom, D);
         if (zooms.length) camera.push({ at: 0, scale: 1, move: 0, what: 'whole screen' });
@@ -141,6 +142,14 @@ export function sceneEvents(scene, index, spec, { kit, runDir, format } = {}) {
   } catch (err) {
     return { camera, shows, error: err.message };
   }
+  // an item anchored to a word is in sync with the speech by construction, like a step tied to its sentence
+  const list = { BulletScene: 'bullets', DataFlowScene: 'nodes', LogTimelineScene: 'events', SourcesScene: 'items' }[scene.type];
+  const anchored = new Set((scene.anchors ?? []).map((a) => a.field));
+  shows.forEach((s) => {
+    if (list && anchored.has(`${list}[${s.item}].at`)) s.tied = true;
+    if (s.item !== undefined && anchored.has(`highlights[${s.item}].at`)) s.tied = true;
+    delete s.item;
+  });
   camera.sort((a, b) => a.at - b.at);
   shows.sort((a, b) => a.at - b.at);
   return { camera, shows };
@@ -199,7 +208,7 @@ export function suspects(scene, start, events, words, { voiced }) {
       const late = s.at - near.start;
       // an item that only lists (a bullet) may come a bit before it is read; one that points (a zoom, a highlight) may not
       if (late > 1.5 || (s.points ? late < -1.2 : late < -3.5)) {
-        add(s.at, 'out-of-sync', `${s.kind} "${s.text}" shows at +${r2(s.at)}s and the narration says "${near.w}" at +${r2(near.start)}s (${late > 0 ? `${r2(late)}s late` : `${r2(-late)}s early`})`, s.points ? 'tie the step to its sentence ("sentence": N) instead of a fixed "at", or move "at" to when the word is said' : 'remove the fixed "at", or move it close to when the narration reads the item');
+        add(s.at, 'out-of-sync', `${s.kind} "${s.text}" shows at +${r2(s.at)}s and the narration says "${near.w}" at +${r2(near.start)}s (${late > 0 ? `${r2(late)}s late` : `${r2(-late)}s early`})`, s.points ? 'tie the step to its sentence ("sentence": N) or anchor "at" to the word ({"word": "..."}) instead of a fixed number' : 'remove the fixed "at", or anchor it to the word the narration reads ({"word": "..."})');
       }
     }
   }
@@ -378,7 +387,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
     const cues = s.narration ? captionCues(s) : [];
     const sus = suspects(s, t0, events, words, { voiced });
     const targets = checkTargets(s, spec, runDir);
-    const one = { id: s.id, type: s.type, index: i, start: r2(t0), end: r2(t0 + s.duration), duration: s.duration, narration: s.narration ?? null, wordTiming: s.wordTiming ?? (voiced ? 'estimated' : 'no voice'), events, words, cues, suspects: sus, targets };
+    const one = { id: s.id, type: s.type, index: i, start: r2(t0), end: r2(t0 + s.duration), duration: s.duration, narration: s.narration ?? null, anchors: s.anchors ?? [], wordTiming: s.wordTiming ?? (voiced ? 'estimated' : 'no voice'), events, words, cues, suspects: sus, targets };
     t0 += s.duration;
     return one;
   });
@@ -628,6 +637,7 @@ function reviewMarkdown(r) {
     if (sheet.length) L.push(`Sheet: ${sheet.map((x) => `\`${x.file}\``).join(', ')}`);
     if (sc.narration) L.push(`Narration (${sc.wordTiming === 'model' ? 'word times from the voice' : sc.wordTiming === 'no voice' ? 'no voice: times estimated' : `word times ${sc.wordTiming}`}): "${sc.narration}"`);
     if (sc.camera.length) L.push(`Camera: ${sc.camera.map((c) => `+${r2(c.at - sc.start)}s ${c.what}`).join('; ')}`);
+    if (sc.anchors.length) L.push(`Word anchors: ${sc.anchors.map((a) => `\`${a.field}\` = +${r2(a.at)}s, word "${a.word}" (sentence ${a.sentence}${a.occurrence ? `, occurrence ${a.occurrence}` : ''}) said at +${r2(a.said)}s${a.offset ? `, offset ${a.offset}s` : ''}${a.clamped ? ', **clamped to the scene**' : ''}`).join('; ')}`);
     if (sc.eventsError) L.push(`(could not read the scene's timings: ${sc.eventsError})`);
     L.push('');
     L.push('| # | time | saying | camera | on screen | why this frame |');

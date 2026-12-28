@@ -10,6 +10,16 @@
 - **Quote, pause, explain.** In a clip breakdown, the original clip plays alone, with its own sound; the explanation comes in the next scene, narrated. Narration and original sound together cannot be understood.
 - **Short quoted clip:** 4 to 15 s, at most 20. Cut at the end of a sentence in the transcript, not mid-speech.
 
+## Word anchors
+
+A number of seconds guesses when a word will be said; an anchor follows the voice. Where a time field accepts it, write `{"word": "e-mail", "sentence": 1, "occurrence": 1, "offset": -0.2}` instead of a number:
+
+- `word` (required): a whole word or short phrase of the same scene's `narration`, as written. Case, accents, punctuation and hyphens do not count (`e-mail`, `email` and `e mail` are the same).
+- `sentence` and `occurrence` (from 1): needed when the word is said more than once. `occurrence` counts inside the sentence when `sentence` is given. `aav spec validate` lists the options.
+- `offset` (seconds): added to the moment the word starts. This also holds for `until`: to keep a highlight through the word, anchor `until` to a later word or add an offset.
+
+The time is the voice's own for that word (estimated from the letters with no voice), kept inside the scene. `aav review` lists what each anchor resolved to. Fields: `UIDemoScene` `highlights` and `zoom` (`at`, `until`); `at` of `bullets`, code `steps`, flow `nodes`, log `events`, terminal `lines`, source `items` and clip `notes`; `BeforeAfterScene.afterAt`; `MediaScene.pauseAt`. Whiteboard and `MediaScene` steps use `sentence` or a number.
+
 ## Measured rules
 
 | id | Level | What `aav qa` measures |
