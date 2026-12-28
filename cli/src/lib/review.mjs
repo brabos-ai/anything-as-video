@@ -455,7 +455,8 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
   moments.forEach((m, k) => {
     const n = k + 1;
     const sc = perScene.find((s) => s.id === m.scene) ?? sceneAt(perScene, m.t);
-    const st = r2(m.t - sc.start);
+    // a splice frame is taken just before its time, which can fall short of the scene's rounded start
+    const st = Math.max(0, r2(m.t - sc.start));
     const file = path.join(dir, 'frames', `f${String(n).padStart(3, '0')}-${m.t.toFixed(2)}s.jpg`);
     const g = grab(video, Math.min(m.t, videoSeconds - 0.05), file, scaleFilter, `${n}  ${m.t.toFixed(2)}s`);
     const say = sayingAt(st, sc.cues, sc.words);

@@ -7,6 +7,7 @@ import { textFit } from '../lib/text-fit.mjs';
 import { formatIssues } from './spec.mjs';
 import { exists } from '../lib/util.mjs';
 import { specFormats } from '../lib/format.mjs';
+import { validateSpec } from '../lib/spec.mjs';
 import { renderedSpec } from '../lib/review.mjs';
 import { specHash } from '../lib/voice.mjs';
 import { quantizeSpec } from '../lib/timing.mjs';
@@ -35,7 +36,8 @@ export async function run(v, pos) {
     // the warnings too, in place of the estimated ones, if there is a video and this very spec made its timeline
     if (real.timeline && !real.errors.length && targets.some((t) => exists(t.video)) && real.timeline.specHash === specHash(quantizeSpec(c.spec))) {
       c.direction = voicedDirection(c, spec);
-      c.validation.warnings = c.validation.warnings.filter((w) => w.code !== 'anchor-until');
+      const { warnings } = validateSpec(c.spec, { kit: c.kit, runDir: c.runDir, rendered: spec.scenes });
+      c.validation.warnings = warnings.filter((w) => w.code !== 'anchor-until');
     }
   }
   if (!c.validation.ok || v.specOnly) {

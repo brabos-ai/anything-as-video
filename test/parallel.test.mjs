@@ -220,6 +220,8 @@ test('review.md shows splice times with 2 decimals, and the frame stays the exac
   const [before, after] = review.frames.filter((f) => f.splice);
   assert.equal(before.t, (splices[0].frame - 1 - 0.4) / fps);
   assert.equal(after.t, (splices[0].frame - 0.4) / fps);
+  assert.equal(after.sceneTime, 0);
+  assert.doesNotMatch(md, /\+-/);
   assert.ok(fs.existsSync(path.join(run, before.file)));
 });
 
@@ -245,4 +247,62 @@ test('aav qa drops the estimated "until" warning once the video has a voice', { 
   assert.doesNotMatch(r.out, /estimated times/);
   assert.equal(qa(run, e).direction.ok, true);
   assert.match(validate(), /warning .*estimated/);
+});
+
+/** A run with one scene for each warning that depends on how long the scene lasts, all with a long narration. */
+function mediaRun() {
+  const run = tmpDir('aav-media-');
+  for (const seconds of [6, 12]) {
+    const r = sh('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-f', 'lavfi', '-i', 'color=c=navy:s=320x320:r=24', '-t', String(seconds), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(run, `${seconds}s.mp4`)]);
+    assert.equal(r.code, 0, r.out);
+  }
+  const asset = (seconds) => ({ id: `v${seconds}`, path: `${seconds}s.mp4`, provenance: 'generated', width: 320, height: 320, duration: seconds, hasAudio: false });
+  const narration = 'This narration is long enough to stretch the scene far past the few seconds that the spec gives to it, so the video that exists is not the one that was planned.';
+  const scene = (id, type, duration, props) => ({ id, type, duration, narration, simulated: true, props });
+  const data = {
+    ...spec(),
+    assets: [asset(6), asset(12)],
+    scenes: [
+      scene('pause', 'MediaScene', 3, { media: 'v12', pauseAt: 4 }),
+      // anchored past the end of the scene as written: judged by the word's real time, not the estimated one
+      scene('word', 'MediaScene', 3, { media: 'v12', pauseAt: { word: 'planned' } }),
+      scene('cut', 'MediaClipScene', 3, { media: 'v12', mediaEnd: 5, audio: 'muted' }),
+      scene('short', 'UIDemoScene', 4, { media: 'v6' }),
+    ],
+  };
+  writeSpec(run, data);
+  return { run, data };
+}
+
+const PLANNED = ['media-pause pause', 'media-cut cut'];
+const mediaWarnings = (run, e, data) => qa(run, e, '--spec-only').schema.warnings
+  .filter((w) => /^media-(short|cut|pause)$/.test(w.code))
+  .map((w) => `${w.code} ${data.scenes[Number(w.path.split('/')[2])].id}`);
+
+test('aav qa judges media-short, media-cut and media-pause by the scenes of the render', { skip, timeout: 600000 }, () => {
+  const { run, data } = mediaRun();
+  const e = env();
+  const validate = () => aav(['spec', 'validate', run, '--json'], { env: e }).stdout;
+  const planned = validate();
+  assert.deepEqual(mediaWarnings(run, e, data), PLANNED, 'no video yet');
+  rendered(run, e);
+  assert.deepEqual(mediaWarnings(run, e, data), ['media-short short']);
+  const full = aav(['qa', run], { env: e }).out;
+  assert.match(full, /past the end of the recording/);
+  assert.doesNotMatch(full, /never stops|end of the clip is left out/);
+  assert.equal(validate(), planned, 'spec validate does not read the render');
+
+  // a timeline without specHash (an older render) cannot be matched to the spec: the spec's durations
+  const file = path.join(run, 'audio', 'timeline.json');
+  const timeline = fs.readFileSync(file, 'utf8');
+  const { specHash: _, ...old } = JSON.parse(timeline);
+  fs.writeFileSync(file, JSON.stringify(old));
+  assert.deepEqual(mediaWarnings(run, e, data), PLANNED, 'no specHash');
+  fs.writeFileSync(file, timeline);
+
+  writeSpec(run, { ...data, meta: { ...data.meta, title: 'Changed' } });
+  assert.deepEqual(mediaWarnings(run, e, data), PLANNED, 'spec changed after the render');
+  writeSpec(run, data);
+  fs.rmSync(path.join(run, 'video.mp4'));
+  assert.deepEqual(mediaWarnings(run, e, data), PLANNED, 'video removed');
 });
