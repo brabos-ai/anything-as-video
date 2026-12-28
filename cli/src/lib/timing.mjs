@@ -4,6 +4,16 @@ import { stepTimes } from './sketch.mjs';
 
 const r2 = (x) => Math.round(x * 100) / 100;
 
+/** A scene lasts a whole number of frames: the same rounded duration drives video, audio, captions and timeline. */
+export function sceneFrames(duration, fps = 30) {
+  return Math.max(1, Math.round(duration * fps));
+}
+
+export function quantizeSpec(spec) {
+  const fps = spec.format?.fps ?? 30;
+  return { ...spec, scenes: spec.scenes.map((s) => ({ ...s, duration: sceneFrames(s.duration, fps) / fps })) };
+}
+
 export function bulletTimes(scene) {
   const items = scene.props.bullets;
   const span = Math.max(0.8, Math.min(2.2, (scene.duration - 1.6) / Math.max(1, items.length)));

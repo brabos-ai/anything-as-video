@@ -11,7 +11,7 @@ import { renderedSpec } from '../lib/review.mjs';
 
 export const summary = 'Checks a run: the spec\'s direction rules and, if there is a video, the file, frames, contact sheet and secrets';
 export const usage = 'aav qa <run-folder|video.spec.json> [--spec-only] [--video file.mp4] [--formats a,b] [--json]';
-export const details = 'Checks the spec\'s own size (video.mp4) and every other size rendered in formats/<name>/ (or only the ones in --formats).';
+export const details = 'Checks the spec\'s own size (video.mp4) and every other size rendered in formats/<name>/ (or only the ones in --formats). With a video, scene-boundaries checks that every scene starts on its frame (1 frame of tolerance) and speech-sync that it starts speaking on time (0.1 s).';
 export const options = { specOnly: { type: 'boolean' }, video: { type: 'string' }, formats: { type: 'string' }, project: { type: 'boolean' }, global: { type: 'boolean' } };
 
 export async function run(v, pos) {

@@ -7,6 +7,7 @@ import { findSecrets } from './secrets.mjs';
 import { defaultVoice, voiceInfo } from './voice.mjs';
 import { SKETCH_SCENES, sketchFrameTimes } from './sketch.mjs';
 import { describeTextFit } from './text-fit.mjs';
+import { syncChecks } from './sync-qa.mjs';
 
 export function probe(file) {
   const r = run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
@@ -144,6 +145,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
       if (spec.voice && a && kit) voiceLanguageCheck({ spec, runDir, voice, kit, add });
       const dec = decodeCheck(video);
       add('decode', dec.ok, dec.ok ? 'decodes from start to end without errors' : dec.errors.join(' | '));
+      syncChecks({ video, runDir, formatName: expected.name, add });
     }
   }
   let frames = null;

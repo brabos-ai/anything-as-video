@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { exists, readJson, run, writeJson, writeText } from './util.mjs';
 import { totalDuration } from './spec.mjs';
-import { bulletTimes, captionCues, logEventTimes, nodeTimes, sceneWords, sourceTimes } from './timing.mjs';
+import { bulletTimes, captionCues, logEventTimes, nodeTimes, quantizeSpec, sceneWords, sourceTimes } from './timing.mjs';
 import { SKETCH_SCENES, boardRect, layoutFor, planBoardScene, stepTimes } from './sketch.mjs';
 import { frameLayout } from './format.mjs';
+import { readSegmentIndex } from './segments.mjs';
 import { cameraMoves } from '../scenes/sketch-board.mjs';
 import { probeMedia } from './media.mjs';
 import { highlightWindow, zoomTransform, zoomWindows } from '../scenes/ui-demo.mjs';
@@ -32,14 +33,14 @@ const MAX_ROUNDS = 3;
  */
 export function renderedSpec(spec, runDir) {
   const tl = readJson(path.join(runDir, 'audio', 'timeline.json'));
-  if (!spec.voice || !tl?.scenes?.length) return { spec, timeline: null };
+  if (!spec.voice || !tl?.scenes?.length) return { spec: quantizeSpec(spec), timeline: null };
   const byId = new Map(tl.scenes.map((s) => [s.id ?? s.scene, s]));
   const scenes = spec.scenes.map((s) => {
     const t = byId.get(s.id);
     if (!t) return s;
     return { ...s, duration: t.duration, voiceCues: t.cues, voiceWords: t.words, wordTiming: t.wordTiming };
   });
-  return { spec: { ...spec, scenes }, timeline: tl };
+  return { spec: quantizeSpec({ ...spec, scenes }), timeline: tl };
 }
 
 export { keywords, mentions, norm } from './review-words.mjs';
@@ -241,7 +242,8 @@ export function pickMoments(spec, perScene, { every = 2, max = 120, explicit = f
     for (const sp of ev.suspects) key.push({ t: at(sp.at - t0 + 0.2), why: `suspect: ${sp.kind}`, prio: 0 });
     t0 += D;
   });
-  for (const x of extra) key.push({ t: r2(Math.min(total - 0.05, Math.max(0, x.t))), why: x.why, prio: x.prio ?? 2 });
+  // `keep`: an exact frame (a splice) that is never rounded or merged with its neighbors
+  for (const x of extra) key.push({ t: x.keep ? x.t : r2(Math.min(total - 0.05, Math.max(0, x.t))), why: x.why, prio: x.prio ?? 2, keep: x.keep, scene: x.scene });
   const lo = Math.max(0, from);
   const hi = Math.min(total, to);
   const step = explicit ? every : Math.max(every, (hi - lo) / max);
@@ -253,13 +255,13 @@ export function pickMoments(spec, perScene, { every = 2, max = 120, explicit = f
   for (const m of all) {
     const last = merged.at(-1);
     // a group never spans more than `merge` from its first moment, so merging cannot chain along
-    if (last && m.t - last.first < merge) {
+    if (last && !m.keep && !last.keep && m.t - last.first < merge) {
       if (!last.why.includes(m.why)) last.why.push(m.why);
       if (m.prio < last.prio) {
         last.t = m.t;
         last.prio = m.prio;
       }
-    } else merged.push({ t: m.t, first: m.t, why: [m.why], prio: m.prio });
+    } else merged.push({ ...m, first: m.t, why: [m.why] });
   }
   all = merged.map(({ first: _f, ...m }) => m);
   // too many: drop the plain interval frames first, then the sentence frames
@@ -426,6 +428,13 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
       extra.push({ t: f.t, why: `scan: ${f.kind}`, prio: 0 });
     });
   }
+  // after a partial render: what was rendered again, and a frame on each side of every splice
+  const incremental = incrementalInfo(readSegmentIndex(runDir, format?.name ?? ''), perScene);
+  for (const s of incremental?.splices ?? []) {
+    const exact = (frame) => (frame - 0.4) / incremental.fps;
+    extra.push({ t: exact(s.frame - 1), why: `splice ${s.from} → ${s.to}: last frame before`, prio: 0, keep: true, scene: s.from });
+    extra.push({ t: exact(s.frame), why: `splice ${s.from} → ${s.to}: first frame after`, prio: 0, keep: true, scene: s.to });
+  }
   for (const sc of perScene) sc.suspects.sort((x, y) => x.at - y.at);
 
   const moments = pickMoments(spec, perScene, { every, max, explicit, from, to, extra });
@@ -436,7 +445,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
   const frames = [];
   moments.forEach((m, k) => {
     const n = k + 1;
-    const sc = sceneAt(perScene, m.t);
+    const sc = perScene.find((s) => s.id === m.scene) ?? sceneAt(perScene, m.t);
     const st = r2(m.t - sc.start);
     const file = path.join(dir, 'frames', `f${String(n).padStart(3, '0')}-${m.t.toFixed(2)}s.jpg`);
     const g = grab(video, Math.min(m.t, videoSeconds - 0.05), file, scaleFilter, `${n}  ${m.t.toFixed(2)}s`);
@@ -447,6 +456,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
       scene: sc.id,
       sceneTime: st,
       why: m.why,
+      splice: Boolean(m.keep),
       saying: say.context,
       sentence: say.sentence,
       word: say.word,
@@ -515,6 +525,7 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
     window: from > 0 || to < Infinity ? { from, to: Math.min(to, total) } : null,
     scan: scanResult ? { fps: scanResult.fps, frames: scanResult.frames, findings: scanResult.findings ?? [], error: scanResult.error ?? null } : null,
     notes,
+    incremental: incremental && { ...incremental, splices: incremental.splices.map((s) => ({ ...s, frames: frames.filter((f) => f.why.some((w) => w.startsWith(`splice ${s.from} → ${s.to}:`))).map((f) => f.n) })) },
     scenes: perScene.map(({ words: _w, cues, events, targets: _t, ...s }) => ({ ...s, sentences: cues.map((c) => ({ start: r2(s.start + c.start), end: r2(s.start + c.end), text: c.text })), camera: events.camera.map((c) => ({ ...c, at: r2(s.start + c.at) })), shows: events.shows.map((x) => ({ ...x, at: r2(s.start + x.at) })), eventsError: events.error ?? null })),
     elements: milestones,
     effects,
@@ -527,6 +538,20 @@ export async function buildReview({ spec, runDir, video, workDir = runDir, kit, 
   writeJson(path.join(dir, 'review.json'), review);
   writeText(path.join(dir, 'review.md'), reviewMarkdown(review));
   return { ...review, dir: path.relative(workDir, dir) || '.' };
+}
+
+/** From the last render's segment index, when it reused some scenes and rendered others. */
+function incrementalInfo(index, perScene) {
+  if (!index || index.scenes.length !== perScene.length || index.scenes.some((s, i) => s.id !== perScene[i].id)) return null;
+  const rendered = index.scenes.filter((s) => s.rendered).map((s) => s.id);
+  if (!rendered.length || rendered.length === index.scenes.length) return null;
+  let frame = 0;
+  const splices = [];
+  index.scenes.forEach((s, i) => {
+    if (i) splices.push({ from: index.scenes[i - 1].id, to: s.id, frame, at: r2(frame / index.fps) });
+    frame += s.frames;
+  });
+  return { fps: index.fps, rendered, reused: index.scenes.filter((s) => !s.rendered).map((s) => s.id), splices };
 }
 
 export const CHECKLIST = [
@@ -558,6 +583,18 @@ function reviewMarkdown(r) {
   L.push('5. Check every item of the checklist. Fix `video.spec.json` (never the composition), render again, run `aav review` again. Write what you checked and fixed in `review/verdict.md`.');
   L.push('');
   L.push('Times: `12.4s` is the time in the video; `+1.2s` is the time from the start of the scene, the unit the spec\'s `at` and `until` use. Frames are taken every few seconds and at every moment that matters: the start, middle and end of each scene, each sentence, each element starting to come in, fully in, starting to leave and gone, each camera move, and the start, peak and end of each pointing effect. Moments closer than 0.2 s share one frame, which lists them all.');
+  if (r.incremental) {
+    const inc = r.incremental;
+    L.push('');
+    L.push('## Partial render');
+    L.push('');
+    L.push(`Rendered again: ${inc.rendered.map((x) => `\`${x}\``).join(', ')}. Reused: ${inc.reused.map((x) => `\`${x}\``).join(', ')}.`);
+    L.push('The visual review of every scene rendered again is required. Check each splice too: the frame before and the frame after must be the end of one scene and the start of the next.');
+    L.push('');
+    L.push('| splice | at | frames |');
+    L.push('|---|---|---|');
+    for (const s of inc.splices) L.push(`| \`${s.from}\` → \`${s.to}\` | ${s.at}s | ${s.frames.join(', ')} |`);
+  }
   L.push('');
   L.push('## Checklist');
   L.push('');
@@ -585,7 +622,7 @@ function reviewMarkdown(r) {
   L.push('## Scenes');
   for (const sc of r.scenes) {
     L.push('');
-    L.push(`### ${sc.index + 1}. \`${sc.id}\` (${sc.type}), ${sc.start}s to ${sc.end}s`);
+    L.push(`### ${sc.index + 1}. \`${sc.id}\` (${sc.type}), ${sc.start}s to ${sc.end}s${r.incremental?.rendered.includes(sc.id) ? ' (rendered again)' : ''}`);
     L.push('');
     const sheet = r.sheets.filter((x) => x.scene === sc.id);
     if (sheet.length) L.push(`Sheet: ${sheet.map((x) => `\`${x.file}\``).join(', ')}`);
