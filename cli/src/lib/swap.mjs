@@ -9,8 +9,8 @@ import { AavError, exists, matchesAny, readJson, sha256File } from './util.mjs';
 const LOCK_CODES = ['EPERM', 'EBUSY', 'EACCES'];
 /** Waits between attempts, in ms (about 3s in total). AAV_RENAME_DELAYS="100,200" overrides them. */
 const DELAYS = [100, 200, 300, 500, 800, 1000];
-/** Preserved data the user writes: a different copy of it in a leftover folder is never deleted. */
-const USER_WRITTEN = ['*.local.*', '**/*.local.*', 'themes/custom/**', 'runs/**'];
+/** Regenerable data: a different copy of it in a leftover folder can be dropped. */
+const REGENERABLE = ['cache/**', 'engine/node_modules/**'];
 
 export function isLockError(err) {
   return LOCK_CODES.includes(err?.code);
@@ -112,7 +112,8 @@ function recoverFrom(orphan, root, managed, preserved) {
         }
       } else if (isKit(r)) continue;
       else if (!missing) {
-        if (matchesAny(r, USER_WRITTEN) && sha256File(from) !== sha256File(to)) differing.push(r);
+        // Any other file the user owns: a different copy is kept in the leftover folder, never dropped.
+        if (!matchesAny(r, REGENERABLE) && sha256File(from) !== sha256File(to)) differing.push(r);
         continue;
       }
       fs.mkdirSync(path.dirname(to), { recursive: true });

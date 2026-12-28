@@ -222,6 +222,18 @@ test('recovery never overwrites and keeps the leftover folder that has other ver
   assert.equal(fs.readFileSync(path.join(orphan, 'runs', 'r1', 'video.spec.json'), 'utf8'), USER_FILES['runs/r1/video.spec.json']);
 });
 
+test('recovery keeps a different version of a user file outside runs, themes/custom and *.local.*', () => {
+  const { home, root, update } = installed();
+  const orphan = path.join(home, '.aav.staging-999999999');
+  writeFiles(root, { 'notes/n': 'a' });
+  writeFiles(orphan, { 'notes/n': 'b' });
+  const r = update();
+  assert.equal(r.code, 0, r.out);
+  assert.match(json(r).warnings.join('\n'), /Kept .*notes\/n.*nothing was overwritten/);
+  assert.equal(fs.readFileSync(path.join(root, 'notes', 'n'), 'utf8'), 'a');
+  assert.equal(fs.readFileSync(path.join(orphan, 'notes', 'n'), 'utf8'), 'b');
+});
+
 test('an install interrupted in the middle of the swap is recovered', () => {
   const { home, root, update } = installed();
   fs.renameSync(root, path.join(home, '.aav.old-999999999'));
