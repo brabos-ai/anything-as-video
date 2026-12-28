@@ -16,10 +16,20 @@ try {
   console.warn(`example media not drawn: ${e.message}`);
 }
 
+const TMP_DIRS = [];
+process.on('exit', () => {
+  for (const d of TMP_DIRS) {
+    // A transient antivirus lock on Windows must not break the exit of the test process.
+    try {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 3 });
+    } catch {}
+  }
+});
+
 /** Isolated temporary folder, deleted when the process ends. */
 export function tmpDir(prefix = 'aav-test-') {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  process.on('exit', () => fs.rmSync(d, { recursive: true, force: true }));
+  TMP_DIRS.push(d);
   return d;
 }
 
