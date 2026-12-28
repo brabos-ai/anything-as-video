@@ -92,4 +92,4 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: '1'
       - name: incremental render tests
-        run: node --test test/segments.test.mjs
+        run: node --test test/segments.test.mjs test/parallel.test.mjs

@@ -3,6 +3,10 @@
  * named by the hash of what the scene renders (its isolated composition and the files it uses, plus size,
  * fps, quality and the kit and HyperFrames versions). Only scenes without a valid segment are rendered;
  * the video is then the segments joined by FFmpeg, which also draws the progress bar and adds the sound.
+ *
+ * A full render and a --scene preview may run in the same folder at once, so every temporary file carries
+ * the pid of its process (work-<pid>/ or <name>.partial-<pid>.<ext>) and is only removed by others once
+ * that process is gone. hold.partial-<pid>.txt lists the segments a render is still using.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +16,7 @@ import { hyperframesEnv } from './engine.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { sceneFrames } from './timing.mjs';
 import { parseColor } from './theme.mjs';
-import { rename } from './swap.mjs';
+import { isRunning, rename } from './swap.mjs';
 
 export const segmentDir = (runDir, formatName) => path.join(runDir, 'segments', formatName);
 export const readSegmentIndex = (runDir, formatName) => readJson(path.join(segmentDir(runDir, formatName), 'index.json')) ?? null;
@@ -25,6 +29,31 @@ export function partialName(file) {
   const ext = path.extname(file);
   return `${file.slice(0, file.length - ext.length)}.partial-${process.pid}${ext}`;
 }
+
+const OWNED = /^work-(\d+)$|\.partial-(\d+)\.[^.]+$/;
+const HOLD = /^hold\.partial-\d+\.txt$/;
+const holdFile = (dir) => path.join(dir, partialName('hold.txt'));
+const alive = (pid) => pid === process.pid || isRunning(pid);
+
+function remove(file) {
+  try {
+    fs.rmSync(file, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    // still locked (Windows): a later render removes it
+  }
+}
+
+/** Removes the temporary files of processes that no longer exist. `prefix` limits it to some names. */
+export function removeDeadTemps(dir, prefix = '') {
+  if (!exists(dir)) return;
+  for (const f of fs.readdirSync(dir)) {
+    const m = f.startsWith(prefix) && f.match(OWNED);
+    if (m && !alive(Number(m[1] ?? m[2]))) remove(path.join(dir, f));
+  }
+}
+
+/** Ends this process's claim on the segments of a size. */
+export const releaseSegments = (dir) => remove(holdFile(dir));
 
 export function segmentKey(compDir, params) {
   const files = listFiles(compDir).map((f) => [f, sha256File(path.join(compDir, f))]);
@@ -72,6 +101,7 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
   const fps = spec.format.fps ?? 30;
   const made = new Set();
   const out = [];
+  releaseSegments(dir);
   try {
     for (const [i, scene] of spec.scenes.entries()) {
       if (only !== null && i !== only) continue;
@@ -81,13 +111,21 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
       const hash = segmentKey(compDir, { ...want, fps, quality, aav: VERSION, kit: kitVersion, hyperframes: engine.hyperframes.version });
       const file = path.join(dir, `${hash}.mp4`);
       let rendered = false;
+      // claimed before looking at it, so the cleanup of another render does not take it away
+      fs.appendFileSync(holdFile(dir), `${path.basename(file)}\n`);
       if (!made.has(hash) && (noCache || !validSegment(file, want))) {
-        const tmp = partialName(file);
+        // inside the work folder: HyperFrames puts its own temporary folder next to the output
+        const tmp = path.join(work, path.basename(partialName(file)));
         fs.rmSync(tmp, { force: true });
         try {
           await renderScene(compDir, tmp, want);
           if (!validSegment(tmp, want)) throw new AavError(`the render of scene ${scene.id} is incomplete (expected ${want.frames} frames of ${want.width}x${want.height})`);
-          rename(tmp, file);
+          try {
+            rename(tmp, file);
+          } catch (err) {
+            // Windows: another render made the same segment and is reading it
+            if (!validSegment(file, want)) throw err;
+          }
         } finally {
           fs.rmSync(tmp, { force: true });
         }
@@ -97,6 +135,9 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
       out.push({ id: scene.id, index: i, file, frames: want.frames, rendered });
       fs.rmSync(compDir, { recursive: true, force: true });
     }
+  } catch (err) {
+    releaseSegments(dir);
+    throw err;
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -128,8 +169,8 @@ export function joinSegments({ segments, out, wav = null, theme, width, height, 
   const frames = segments.reduce((n, s) => n + s.frames, 0);
   const total = totalFrames ?? frames;
   const h = barHeight(width, height);
-  const list = path.join(dir, 'concat.txt');
-  const bar = path.join(dir, 'progress.ppm');
+  const list = path.join(dir, partialName('concat.txt'));
+  const bar = path.join(dir, partialName('progress.ppm'));
   // relative names (hex hashes) next to the list: no path to escape on any system
   writeText(list, segments.map((s) => `file '${path.basename(s.file)}'\n`).join(''));
   writeBar(bar, width, h, theme);
@@ -142,6 +183,7 @@ export function joinSegments({ segments, out, wav = null, theme, width, height, 
     `[main][bar]overlay=x=0:y=${height - h}:eval=frame:enable='gt(${at},0)':format=yuv420[v]`,
   ].join(';');
   fs.mkdirSync(path.dirname(out), { recursive: true });
+  removeDeadTemps(path.dirname(out), `${path.basename(out, path.extname(out))}.partial-`);
   const tmp = partialName(out);
   const args = ['-v', 'error', '-nostdin', '-y', '-f', 'concat', '-i', list, '-loop', '1', '-framerate', String(fps), '-i', bar];
   if (wav) args.push('-i', wav);
@@ -171,8 +213,18 @@ export function writeSegmentIndex({ runDir, formatName, segments, fps, width, he
     clips,
     scenes: segments.map((s) => ({ id: s.id, file: path.basename(s.file), frames: s.frames, rendered: s.rendered })),
   }, null, 2) + '\n');
-  // unused segments, and what a killed render left behind
-  for (const f of fs.readdirSync(dir)) if (f.startsWith('work-') || (f.endsWith('.mp4') && !keep.has(f))) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+  // what a killed render left behind, and the segments neither this video nor a running render uses
+  removeDeadTemps(dir);
+  const files = fs.readdirSync(dir);
+  for (const f of files.filter((x) => HOLD.test(x) && x !== path.basename(holdFile(dir)))) {
+    try {
+      for (const held of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) keep.add(held);
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err; // released meanwhile
+    }
+  }
+  for (const f of files) if (f.endsWith('.mp4') && !OWNED.test(f) && !keep.has(f)) remove(path.join(dir, f));
+  releaseSegments(dir);
 }
 
 export function sceneLists(segments) {
