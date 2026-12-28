@@ -57,7 +57,8 @@ export function freePath(base) {
   return p;
 }
 
-function isRunning(pid) {
+/** Whether another process with this pid exists (false for this one). */
+export function isRunning(pid) {
   if (pid === process.pid) return false;
   try {
     process.kill(pid, 0);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -159,7 +160,8 @@ test('an interrupted or incomplete render never leaves a segment that counts', {
   const [again] = await build(spec, run);
   assert.equal(again.rendered, true);
   // and the index drops what the video no longer uses
-  fs.writeFileSync(path.join(dir, 'old.partial-1.mp4'), 'x');
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  fs.writeFileSync(path.join(dir, `old.partial-${gone}.mp4`), 'x');
   writeSegmentIndex({ runDir: run, formatName: path.basename(dir), segments: [again], fps: 24, width: 320, height: 320 });
   assert.deepEqual(fs.readdirSync(dir).sort(), [path.basename(again.file), 'index.json'].sort());
 });

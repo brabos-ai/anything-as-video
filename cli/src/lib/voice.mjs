@@ -5,6 +5,8 @@ import { findInstall, globalRoot } from './paths.mjs';
 import { offlineWrapper } from './isolate.mjs';
 import { estimateWords, narrationSentences, sceneFrames } from './timing.mjs';
 import { ensureUv } from './uv.mjs';
+import { rename } from './swap.mjs';
+import { partialName } from './segments.mjs';
 
 /**
  * Local narration with Kokoro (phase 5).
@@ -622,11 +624,13 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     plan.push({ scene, parts });
   }
   if (todo.length) {
-    if (status.stub) stubSynth(todo, speed);
+    // synthesized under this process's names, then moved: a render running now never reads half a file
+    const items = todo.map((x) => ({ ...x, out: partialName(x.out), wordsOut: partialName(x.wordsOut) }));
+    if (status.stub) stubSynth(items, speed);
     else {
-      const job = path.join(audioDir, 'job.json');
-      if (piper) writeJson(job, { model: path.join(status.dir, piper.model), config: path.join(status.dir, piper.config), lang, voice, speed, items: todo });
-      else writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, g2p, items: todo });
+      const job = path.join(audioDir, partialName('job.json'));
+      if (piper) writeJson(job, { model: path.join(status.dir, piper.model), config: path.join(status.dir, piper.config), lang, voice, speed, items });
+      else writeJson(job, { model: path.join(status.dir, status.state.model.path), voices: path.join(status.dir, status.state.voicesFile), lang, voice, speed, g2p, items });
       let cmd = status.python;
       let args = ['-I', path.join(kit, 'voice', piper ? 'piper_tts.py' : 'kokoro_tts.py'), 'synth', job];
       let env = { ...process.env, PYTHONNOUSERSITE: '1', HF_HUB_OFFLINE: '1' };
@@ -642,6 +646,9 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
       fs.writeFileSync(path.join(runDir, 'logs', 'voice.log'), `${r.stdout}\n${r.stderr}`);
       if (r.status !== 0) throw new AavError(`voice synthesis failed: ${(r.stderr || r.stdout).trim().slice(-800)}`, { hint: 'See logs/voice.log.' });
       fs.rmSync(job, { force: true });
+    }
+    for (const [i, x] of items.entries()) {
+      for (const k of ['out', 'wordsOut']) if (exists(x[k])) rename(x[k], todo[i][k]);
     }
   }
   // timings: each sentence in its place; caption blocks split the sentence by letter count
@@ -716,8 +723,9 @@ export function mixNarration({ timeline = [], clips = [], duration, runDir, out 
 /**
  * Cuts the original audio of each MediaClipScene with audio "original" and writes it to audio/,
  * mono 24 kHz, loudness-normalized with a short fade at both ends. Returns where each one enters the video.
+ * `temporary` writes files of this process only, for the caller to delete.
  */
-export function prepareClipAudio({ spec, runDir }) {
+export function prepareClipAudio({ spec, runDir, temporary = false }) {
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
   const clips = [];
   let t = 0;
@@ -730,7 +738,8 @@ export function prepareClipAudio({ spec, runDir }) {
       if (a.duration) end = Math.min(end, a.duration);
       const len = Math.min(end - from, s.duration);
       if (len > 0.05) {
-        const rel = path.join('audio', `clip-${s.id}.wav`);
+        const name = `clip-${s.id}.wav`;
+        const rel = path.join('audio', temporary ? partialName(name) : name);
         const fadeOut = Math.min(0.2, len / 4);
         const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(from), '-t', String(len), '-i', path.join(runDir, a.path), '-vn', '-ac', '1',
           '-af', `loudnorm=I=-18:TP=-2:LRA=11,afade=t=in:st=0:d=0.05,afade=t=out:st=${Math.max(0, len - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`,
