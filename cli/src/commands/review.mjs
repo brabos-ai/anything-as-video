@@ -20,6 +20,7 @@ export const details = [
   'Without an explicit --every, a long video caps at --max frames by thinning the plain interval frames; an explicit --every is never thinned.',
   'Each frame says the word being spoken at that instant, the camera and what is on screen. review.md lists the suspects (out of sync,',
   'off target, camera bounce, blink, jitter, flat frame, jump, silence) and the checklist of the final review (skill aav-qa).',
+  'After a partial render (scenes reused), it also lists the scenes rendered again and takes the frame before and after every splice.',
   'Each new render reviewed counts as a round; the skill stops at 3.',
 ].join('\n');
 export const options = {
@@ -74,6 +75,7 @@ export async function run(v, pos) {
     lines.push(`Review ready (round ${r.round} of ${r.maxRounds}): ${path.join(dir, 'review.md')}`);
     lines.push(`  ${r.frames.length} frames in ${path.join(dir, 'frames')}, ${r.sheets.length} sheets in ${path.join(dir, 'sheets')}${r.targetMaps.length ? `, ${r.targetMaps.length} target maps in ${path.join(dir, 'targets')}` : ''}`);
     lines.push(`  ${r.elements.length} element entrances, exits and moves, ${r.effects.length} pointing effects${r.scan && !r.scan.error ? `, ${r.scan.frames} frames scanned` : ''}`);
+    if (r.incremental) lines.push(`  partial render: look first at the scenes rendered again (${r.incremental.rendered.join(', ')}) and at the ${r.incremental.splices.length} splices (review.md, "Partial render")`);
     for (const n of r.notes) lines.push(`  note: ${n}`);
     if (!r.timingMatches) lines.push(`  warning: the video lasts ${r.videoSeconds}s and the spec ${r.specSeconds}s; render again before reviewing`);
     if (r.suspects.length) {
@@ -100,6 +102,7 @@ export async function run(v, pos) {
     scannedFrames: first.review.scan?.frames ?? null,
     targetMaps: first.review.targetMaps.map((m) => path.join(first.outDir, m.file)),
     notes: first.review.notes,
+    incremental: first.review.incremental ?? null,
   };
   if (reviews.length > 1) result.formats = reviews.map((r) => ({ name: r.format.name, review: path.join(r.outDir, 'review', 'review.md'), suspects: r.review.suspects.length, round: r.review.round }));
   return { result, text: lines.join('\n') };

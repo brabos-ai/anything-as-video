@@ -72,3 +72,24 @@ jobs:
         run: npm run build
       - name: install tests
         run: npm run test:installer
+
+  render-windows:
+    # Incremental render (segments, join, sync QA) on Windows: real FFmpeg, test patterns instead of Chrome.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: ffmpeg
+        run: |
+          choco install ffmpeg -y --no-progress
+          ffmpeg -version
+      - name: dependencies (versions pinned by the lockfile)
+        run: npm ci --no-audit --no-fund
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+      - name: incremental render tests
+        run: node --test test/segments.test.mjs

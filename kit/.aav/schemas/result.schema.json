@@ -12,8 +12,12 @@
     "video": { "type": ["string", "null"] },
     "qaReport": { "type": ["string", "null"] },
     "message": { "type": "string" },
-    "errors": { "type": "array", "items": { "type": "string" } },
-    "next": { "type": "array", "items": { "type": "string" } },
+    "errors": { "type": "array", "items": { "type": ["string", "object"] } },
+    "next": { "type": ["string", "array"], "items": { "type": "string" } },
+    "scenes": { "$ref": "#/$defs/scenes" },
+    "preview": { "type": "string", "description": "aav render --scene only (printed with --json, never written to result.json): the preview file of the scene." },
+    "previews": { "type": "array", "items": { "type": "string" } },
+    "scene": { "type": "string" },
     "formats": {
       "description": "Only when more than one size was rendered (format.variants or --formats): one entry per size. video and qaReport above point to the first one.",
       "type": "array",
@@ -30,8 +34,21 @@
           "folder": { "type": "string" },
           "video": { "type": ["string", "null"] },
           "qaReport": { "type": ["string", "null"] },
-          "contactSheet": { "type": ["string", "null"] }
+          "contactSheet": { "type": ["string", "null"] },
+          "scenes": { "$ref": "#/$defs/scenes" }
         }
+      }
+    }
+  },
+  "$defs": {
+    "scenes": {
+      "description": "Incremental render: ids of the scenes rendered now and of those whose segment was reused. Top level: the first size.",
+      "type": ["object", "null"],
+      "required": ["rendered", "reused"],
+      "additionalProperties": false,
+      "properties": {
+        "rendered": { "type": "array", "items": { "type": "string" } },
+        "reused": { "type": "array", "items": { "type": "string" } }
       }
     }
   }

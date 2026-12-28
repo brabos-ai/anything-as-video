@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
-import { totalDuration } from './spec.mjs';
 import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
 import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
 import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
 import { nodeFill } from '../scenes/sketch-board.mjs';
-import { captionCues, wordCaptionCues } from './timing.mjs';
+import { captionCues, quantizeSpec, sceneFrames, wordCaptionCues } from './timing.mjs';
 import { captionStyle } from '../captions/index.mjs';
 import { SCENES } from '../scenes/index.mjs';
 import { clipSpan, clock } from '../scenes/media-clip.mjs';
@@ -67,6 +66,9 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 *{box-sizing:border-box}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:radial-gradient(ellipse at 20% 0%, var(--surface2) 0%, var(--bg) 55%)}
 .aav-scene{position:absolute;inset:0;overflow:hidden}
+/* HyperFrames times a CSS animation on an SVG element from wherever it was when the page was read, so a running one
+   came out ahead by the page load time, different on every render. Born paused, it starts at 0. */
+svg,svg *{animation-play-state:paused !important}
 .aav-in{position:absolute;inset:0;padding:${layout.padTop.toFixed(1)}px ${layout.padRight.toFixed(1)}px ${layout.captionBand.toFixed(1)}px ${layout.padLeft.toFixed(1)}px;display:flex;flex-direction:column}
 .aav-h{margin:0 0 ${u(36)};font-size:${u(vertical ? 58 : 60)};font-weight:800;letter-spacing:-0.02em;line-height:1.1}
 .aav-kicker{font-size:${u(28)};font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:${u(22)}}
@@ -132,18 +134,27 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--b
 .aav-bg-dim{position:absolute;inset:0;background:var(--bg)}`;
 }
 
+// Seconds as written in the composition, never a hair above the frame boundary (HyperFrames takes ceil(duration * fps)).
+const secs = (x) => Math.floor(x * 1e6 + 1e-3) / 1e6;
+
 /**
  * Builds composition/index.html (HyperFrames) from the validated spec.
  * Everything comes from local files: fonts, assets and code highlighting.
+ *
+ * With `only` (a scene index) it builds that scene alone, into `compDir`, for its own video segment:
+ * nothing in it depends on where the scene sits (class s0, time 0, no progress bar, only the files it
+ * uses), while what the neighbors change in it (the color of a dive, carried board nodes) stays.
  */
-export async function compose({ spec, runDir, kit, engine, format = null, outDir = null }) {
+export async function compose({ spec: given, runDir, kit, engine, format = null, outDir = null, only = null, compDir: into = null }) {
+  const spec = quantizeSpec(given);
+  const isolated = only !== null;
   const frame = frameLayout(format ?? resolveFormat(spec.format, kit));
   const { W, H, unit, vertical, layout, area } = frame;
   const fps = spec.format.fps ?? 30;
   const theme = loadTheme(kit, spec.theme ?? 'default');
   const out = outDir ?? runDir;
   const strings = STRINGS[spec.meta.language] ?? STRINGS['en-US'];
-  const compDir = path.join(out, 'composition');
+  const compDir = into ?? path.join(out, 'composition');
   fs.rmSync(compDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(compDir, 'assets'), { recursive: true });
 
@@ -163,7 +174,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   }
 
   // Whiteboard scenes: hand-drawn font and roughjs, only when the video has one
-  const sketchy = spec.scenes.some((s) => SKETCH_SCENES.has(s.type));
+  const sketchy = (isolated ? [spec.scenes[only]] : spec.scenes).some((s) => SKETCH_SCENES.has(s.type));
   let rough = null;
   if (sketchy) {
     rough = await loadRough(engine);
@@ -179,7 +190,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   for (const a of spec.assets ?? []) {
     const ext = path.extname(a.path).toLowerCase();
     const dest = `assets/${a.id}${ext}`;
-    copyFile(path.join(runDir, a.path), path.join(compDir, dest));
+    if (!isolated) copyFile(path.join(runDir, a.path), path.join(compDir, dest));
     assetSrc.set(a.id, dest);
   }
   const assets = new Map((spec.assets ?? []).map((a) => [a.id, a]));
@@ -210,14 +221,16 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
   const clips = [];
   const css = [];
   const srt = [];
-  let t = 0;
+  let frames = 0;
   let cueN = 0;
   const cap = captionStyle(spec);
   if (cap.style.css(cap.opts)) css.push(cap.style.css(cap.opts));
   for (const [i, scene] of spec.scenes.entries()) {
+    if (isolated && i !== only) continue;
+    const t = frames / fps;
     const impl = SCENES[scene.type];
     if (!impl) throw new AavError(`scene type without a renderer: ${scene.type}`);
-    const cls = `s${i}`;
+    const cls = `s${isolated ? 0 : i}`;
     const flow = sketchFlow(spec, i, { kit, runDir, frame });
     const ctx = {
       cls,
@@ -234,7 +247,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
       evidence: (id) => evidence.get(id) ?? null,
       assetSrc: (id) => assetSrc.get(id),
       code: scene.type === 'CodeDiffScene' ? await codeTokens(engine, scene, theme) : null,
-      start: Math.round(t * 1000) / 1000,
+      start: secs(t),
       media,
       poster: null,
       kit,
@@ -287,7 +300,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
         : original
           ? `<div class="aav-badge aav-real">${esc(strings.original)}</div>`
           : '';
-    const start = Math.round(t * 1000) / 1000;
+    const start = secs(t);
     // Background: the user's photo or video behind any scene, dimmed so the text stays readable.
     let bg = '';
     if (scene.background?.media && assetSrc.has(scene.background.media)) {
@@ -316,7 +329,7 @@ export async function compose({ spec, runDir, kit, engine, format = null, outDir
     if (flow.enter) cover(portalColor(boardRoot(scene, spec).id, flow.enter), false);
     if (flow.detailIn) cover(portalColor(flow.detailIn.board, flow.detailIn.node), false);
     if (flow.detailOut) cover(portalColor(flow.detailOut.board, flow.detailOut.node), true);
-    clips.push(`<div id="scene-${esc(scene.id)}" class="clip aav-scene ${cls}" data-start="${start}" data-duration="${scene.duration}" data-track-index="1">
+    clips.push(`<div id="scene-${isolated ? cls : esc(scene.id)}" class="clip aav-scene ${cls}" data-start="${start}" data-duration="${secs(scene.duration)}" data-track-index="1">
 ${bg}<div class="aav-in" style="${trStyle}">
 ${out.html}
 </div>
@@ -324,16 +337,19 @@ ${badge}${evChip}${portals.join('')}
 </div>`);
     for (const cue of cap.style.words ? wordCaptionCues(scene, cap.opts) : captionCues(scene)) {
       cueN++;
-      const s = Math.round((t + cue.start) * 1000) / 1000;
+      const s = secs(t + cue.start);
       const d = Math.round((cue.end - cue.start) * 1000) / 1000;
       clips.push(`<div id="cap-${cueN}" class="clip aav-cap aav-cap-${cap.style.id}" data-start="${s}" data-duration="${d}" data-track-index="2">${cap.style.html(cue, cap.opts)}</div>`);
       srt.push(`${cueN}\n${srtTime(t + cue.start)} --> ${srtTime(t + cue.end)}\n${cue.text}\n`);
     }
-    t += scene.duration;
+    frames += sceneFrames(scene.duration, fps);
   }
-  const total = totalDuration(spec);
-  clips.push(`<div id="progress" class="clip aav-progress" data-start="0" data-duration="${total}" data-track-index="3" style="animation:aav-progress ${total}s linear 0s both"></div>`);
-  css.push('@keyframes aav-progress{from{width:0}to{width:100%}}');
+  const total = secs(frames / fps);
+  // the progress bar depends on the whole video: segments leave it out and the join draws it
+  if (!isolated) {
+    clips.push(`<div id="progress" class="clip aav-progress" data-start="0" data-duration="${total}" data-track-index="3" style="animation:aav-progress ${total}s linear 0s both"></div>`);
+    css.push('@keyframes aav-progress{from{width:0}to{width:100%}}');
+  }
 
   const csp = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:";
   const html = `<!doctype html>
@@ -341,7 +357,7 @@ ${badge}${evChip}${portals.join('')}
 <head>
 <meta charset="UTF-8"/>
 <meta http-equiv="Content-Security-Policy" content="${csp}"/>
-<title>${esc(spec.meta.title)}</title>
+<title>${isolated ? 'scene' : esc(spec.meta.title)}</title>
 <style>
 ${faces.join('\n')}
 ${baseCss(theme, W, H, unit, layout, vertical)}
@@ -356,6 +372,13 @@ ${clips.join('\n')}
 </html>
 `;
   writeText(path.join(compDir, 'index.html'), html);
+  if (isolated) {
+    for (const a of spec.assets ?? []) {
+      const dest = assetSrc.get(a.id);
+      if (html.includes(dest)) copyFile(path.join(runDir, a.path), path.join(compDir, dest));
+    }
+    return { compDir, width: W, height: H, fps };
+  }
   writeText(path.join(out, 'captions.srt'), srt.join('\n'));
-  return { compDir, index: path.join(compDir, 'index.html'), captionsFile: path.join(out, 'captions.srt'), format: frame.format, width: W, height: H, fps, duration: total, scenes: spec.scenes.length, captions: cueN };
+  return { compDir, index: path.join(compDir, 'index.html'), captionsFile: path.join(out, 'captions.srt'), format: frame.format, width: W, height: H, fps, duration: Math.round(total * 1000) / 1000, scenes: spec.scenes.length, captions: cueN };
 }
