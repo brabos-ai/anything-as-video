@@ -582,6 +582,9 @@ function sentenceWords(part, seconds) {
   return { source: 'estimated', words: estimateWords(part.text, 0, seconds) };
 }
 
+/** Which spec a timeline.json was made from (the spec as given to prepareNarration, quantized). */
+export const specHash = (spec) => sha256Text(JSON.stringify(spec));
+
 /**
  * Synthesizes the narration of every scene (offline) and returns an adjusted spec:
  * each scene lasts at least as long as its speech and gets voiceCues with the real timings.
@@ -695,7 +698,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     frames += sceneFrames(s.duration, fps);
   }
   const fitted = { ...spec, scenes };
-  if (writeTimeline) writeJson(path.join(audioDir, 'timeline.json'), { engine: engineId, voice, language: info.language, lang, g2p, speed, scenes: timeline });
+  if (writeTimeline) writeJson(path.join(audioDir, 'timeline.json'), { specHash: specHash(spec), engine: engineId, voice, language: info.language, lang, g2p, speed, scenes: timeline });
   return { spec: fitted, timeline, voice, language: info.language, use: info.use, g2p, engine: engineId, stub: Boolean(status.stub) };
 }
 

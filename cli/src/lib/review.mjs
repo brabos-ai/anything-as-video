@@ -34,14 +34,14 @@ const MAX_ROUNDS = 3;
  */
 export function renderedSpec(spec, runDir) {
   const tl = readJson(path.join(runDir, 'audio', 'timeline.json'));
-  if (!spec.voice || !tl?.scenes?.length) return { spec: resolveAnchors(quantizeSpec(spec)).spec, timeline: null };
+  if (!spec.voice || !tl?.scenes?.length) return { ...resolveAnchors(quantizeSpec(spec)), timeline: null };
   const byId = new Map(tl.scenes.map((s) => [s.id ?? s.scene, s]));
   const scenes = spec.scenes.map((s) => {
     const t = byId.get(s.id);
     if (!t) return s;
     return { ...s, duration: t.duration, voiceCues: t.cues, voiceWords: t.words, wordTiming: t.wordTiming };
   });
-  return { spec: resolveAnchors(quantizeSpec({ ...spec, scenes })).spec, timeline: tl };
+  return { ...resolveAnchors(quantizeSpec({ ...spec, scenes })), timeline: tl };
 }
 
 export { keywords, mentions, norm } from './review-words.mjs';
@@ -645,7 +645,7 @@ function reviewMarkdown(r) {
     for (const f of r.frames.filter((x) => x.scene === sc.id)) {
       const saying = f.word ? `…${f.saying}…` : f.saying && f.pause === 'between words' ? `…${f.saying}…` : `(${f.pause}${f.saying ? `: ${f.saying}` : ''})`;
       const cam = f.camera ? `${f.camera.moving ? 'moving to ' : ''}${f.camera.what}` : '';
-      L.push(`| ${f.n} | ${f.t}s (+${f.sceneTime}) | ${cell(saying)} | ${cell(cam)} | ${cell(f.onScreen.join('; '))} | ${cell(list(f.why))} |`);
+      L.push(`| ${f.n} | ${r2(f.t)}s (+${f.sceneTime}) | ${cell(saying)} | ${cell(cam)} | ${cell(f.onScreen.join('; '))} | ${cell(list(f.why))} |`);
     }
   }
   L.push('');

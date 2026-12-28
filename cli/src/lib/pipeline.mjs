@@ -46,6 +46,12 @@ export function check(target, opts = {}) {
   return { kit, spec, specFile, runDir, validation, direction, formats };
 }
 
+/** The direction rules with the voice's durations: each scene already fits its speech. */
+export function voicedDirection(c, spec) {
+  const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir: c.runDir, formats: c.formats });
+  return { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
+}
+
 export function writeResult(runDir, result) {
   writeJson(path.join(runDir, 'result.json'), result);
   return result;
@@ -111,8 +117,7 @@ export async function renderRun(target, opts = {}) {
   spec = anchored.spec;
   if (voice) {
     // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
-    const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir, formats: c.formats });
-    c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
+    c.direction = voicedDirection(c, spec);
   }
   let clips = [];
   try {
