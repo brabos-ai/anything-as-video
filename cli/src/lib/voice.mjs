@@ -556,10 +556,10 @@ export function writeWav(file, samples, rate = RATE) {
 }
 
 /** Tests only: a short tone per word, to exercise timing and mixing without the model. */
-function stubSynth(items) {
+function stubSynth(items, speed) {
   for (const it of items) {
     const words = it.text.split(/\s+/).filter(Boolean).length;
-    const n = Math.round((0.15 + words * 0.32) * RATE);
+    const n = Math.round(((0.15 + words * 0.32) / speed) * RATE);
     const s = new Int16Array(n);
     for (let i = 0; i < n; i++) s[i] = Math.round(Math.sin((2 * Math.PI * 220 * i) / RATE) * 6000 * Math.min(1, i / 400, (n - i) / 400));
     writeWav(it.out, s);
@@ -622,7 +622,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     plan.push({ scene, parts });
   }
   if (todo.length) {
-    if (status.stub) stubSynth(todo);
+    if (status.stub) stubSynth(todo, speed);
     else {
       const job = path.join(audioDir, 'job.json');
       if (piper) writeJson(job, { model: path.join(status.dir, piper.model), config: path.join(status.dir, piper.config), lang, voice, speed, items: todo });
