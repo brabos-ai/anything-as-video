@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AavError, exists, readJson, run, sha256File, sha256Text, which, writeJson } from './util.mjs';
 import { findInstall, globalRoot } from './paths.mjs';
 import { offlineWrapper } from './isolate.mjs';
-import { estimateWords, narrationSentences } from './timing.mjs';
+import { estimateWords, narrationSentences, sceneFrames } from './timing.mjs';
 import { ensureUv } from './uv.mjs';
 
 /**
@@ -556,10 +556,10 @@ export function writeWav(file, samples, rate = RATE) {
 }
 
 /** Tests only: a short tone per word, to exercise timing and mixing without the model. */
-function stubSynth(items) {
+function stubSynth(items, speed) {
   for (const it of items) {
     const words = it.text.split(/\s+/).filter(Boolean).length;
-    const n = Math.round((0.15 + words * 0.32) * RATE);
+    const n = Math.round(((0.15 + words * 0.32) / speed) * RATE);
     const s = new Int16Array(n);
     for (let i = 0; i < n; i++) s[i] = Math.round(Math.sin((2 * Math.PI * 220 * i) / RATE) * 6000 * Math.min(1, i / 400, (n - i) / 400));
     writeWav(it.out, s);
@@ -585,7 +585,7 @@ function sentenceWords(part, seconds) {
  * each scene lasts at least as long as its speech and gets voiceCues with the real timings.
  * The WAVs live in <run>/audio/ and are reused when text and voice do not change.
  */
-export function prepareNarration({ spec, runDir, kit, offline = false, opts = {} }) {
+export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}, writeTimeline = true }) {
   const status = voiceStatus(opts);
   if (!status.ready) {
     throw new AavError(`the voice is not installed (${status.detail}).`, { code: 'voice-missing', hint: 'Run "aav setup --voice" once, with network access.' });
@@ -622,7 +622,7 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
     plan.push({ scene, parts });
   }
   if (todo.length) {
-    if (status.stub) stubSynth(todo);
+    if (status.stub) stubSynth(todo, speed);
     else {
       const job = path.join(audioDir, 'job.json');
       if (piper) writeJson(job, { model: path.join(status.dir, piper.model), config: path.join(status.dir, piper.config), lang, voice, speed, items: todo });
@@ -647,8 +647,10 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
   // timings: each sentence in its place; caption blocks split the sentence by letter count
   const r3 = (x) => Math.round(x * 1000) / 1000;
   const timeline = [];
+  const fps = spec.format?.fps ?? 30;
+  const whole = (d) => sceneFrames(d, fps) / fps;
   const scenes = plan.map(({ scene, parts }) => {
-    if (!parts.length) return { ...scene, voiceCues: [], voiceWords: [] };
+    if (!parts.length) return { ...scene, duration: whole(scene.duration), voiceCues: [], voiceWords: [] };
     let t = LEAD;
     const cues = [];
     const words = [];
@@ -672,20 +674,21 @@ export function prepareNarration({ spec, runDir, kit, offline = false, opts = {}
       return at;
     });
     const need = Math.ceil((t + TAIL) * 10) / 10;
-    const duration = Math.max(scene.duration, need);
+    const duration = whole(Math.max(scene.duration, need));
     const wordTiming = sources.has('estimated') ? 'estimated' : [...sources][0];
     timeline.push({ scene: scene.id, start: 0, duration, speech: r3(t - LEAD), sentences: speech, cues, words, wordTiming });
     return { ...scene, duration, voiceCues: cues, voiceWords: words, wordTiming };
   });
   // start of each scene in the video (scenes without narration also count on the clock)
-  let clock = 0;
+  // counted in frames, so it never drifts
+  let frames = 0;
   for (const s of scenes) {
     const tl = timeline.find((x) => x.scene === s.id);
-    if (tl) tl.start = Math.round(clock * 1000) / 1000;
-    clock += s.duration;
+    if (tl) tl.start = frames / fps;
+    frames += sceneFrames(s.duration, fps);
   }
   const fitted = { ...spec, scenes };
-  writeJson(path.join(audioDir, 'timeline.json'), { engine: engineId, voice, language: info.language, lang, g2p, speed, scenes: timeline });
+  if (writeTimeline) writeJson(path.join(audioDir, 'timeline.json'), { engine: engineId, voice, language: info.language, lang, g2p, speed, scenes: timeline });
   return { spec: fitted, timeline, voice, language: info.language, use: info.use, g2p, engine: engineId, stub: Boolean(status.stub) };
 }
 
@@ -739,11 +742,4 @@ export function prepareClipAudio({ spec, runDir }) {
     t += s.duration;
   }
   return clips;
-}
-
-/** Puts the voice track into the MP4 (video copied, AAC audio). */
-export function muxAudio({ video, wav, out }) {
-  const r = run('ffmpeg', ['-y', '-v', 'error', '-nostdin', '-i', video, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out]);
-  if (r.status !== 0) throw new AavError(`ffmpeg failed to mux the audio: ${r.stderr.trim().slice(-600)}`);
-  return out;
 }

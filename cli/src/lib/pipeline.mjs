@@ -1,15 +1,17 @@
 import path from 'node:path';
-import { AavError, readJson, run, runLogged, writeJson } from './util.mjs';
+import { AavError, readJson, run, writeJson } from './util.mjs';
 import { kitDir } from './paths.mjs';
 import { loadSpec, validateSpec } from './spec.mjs';
+import { estimateAnchors, resolveAnchors } from './anchors.mjs';
 import { lintDirection } from './direction.mjs';
 import { loadTheme } from './theme.mjs';
 import { compose } from './compose.mjs';
-import { hyperframesEnv, requireEngine } from './engine.mjs';
-import { offlineWrapper } from './isolate.mjs';
+import { requireEngine } from './engine.mjs';
+import { buildSegments, hyperframesRenderer, joinSegments, sceneLists, writeSegmentIndex } from './segments.mjs';
+import { quantizeSpec, sceneFrames } from './timing.mjs';
 import { qaVideo } from './qa.mjs';
 import { textFit } from './text-fit.mjs';
-import { mixNarration, muxAudio, prepareClipAudio, prepareNarration } from './voice.mjs';
+import { mixNarration, prepareClipAudio, prepareNarration, readWav, writeWav } from './voice.mjs';
 import { totalDuration } from './spec.mjs';
 import { specFormats } from './format.mjs';
 import fs from 'node:fs';
@@ -18,7 +20,7 @@ import fs from 'node:fs';
 export function check(target, opts = {}) {
   const kit = opts.kit ?? kitDir(opts);
   const { spec, specFile, runDir } = loadSpec(target);
-  const validation = validateSpec(spec, { kit, runDir });
+  const validation = validateSpec(spec, { kit, runDir, noVoice: Boolean(opts.noVoice) });
   let direction = null;
   let formats = null;
   if (validation.ok) {
@@ -38,7 +40,8 @@ export function check(target, opts = {}) {
       validation.errors.push({ code: 'theme', path: '/theme', message: err.message });
       validation.ok = false;
     }
-    direction = lintDirection(spec, { kit, theme, runDir, formats });
+    const timed = estimateAnchors(spec, { voiced: Boolean(spec.voice) && !opts.noVoice }).spec;
+    direction = lintDirection(timed, { kit, theme, runDir, formats });
   }
   return { kit, spec, specFile, runDir, validation, direction, formats };
 }
@@ -49,10 +52,12 @@ export function writeResult(runDir, result) {
 }
 
 export async function composeRun(target, opts = {}) {
-  const c = check(target, opts);
+  // no voice here: word anchors take the estimated times of the scene as written
+  const c = check(target, { ...opts, noVoice: true });
   if (!c.validation.ok) return { ...c, composed: null };
   const engine = requireEngine(opts);
-  const composed = await compose({ spec: c.spec, runDir: c.runDir, kit: c.kit, engine });
+  const { spec } = resolveAnchors(quantizeSpec(c.spec));
+  const composed = await compose({ spec, runDir: c.runDir, kit: c.kit, engine });
   return { ...c, engine, composed };
 }
 
@@ -62,11 +67,17 @@ export async function renderRun(target, opts = {}) {
   const c = check(target, opts);
   const runDir = c.runDir;
   const base = { run: runDir, video: null, qaReport: null };
+  // a preview leaves the final video and everything that describes it (result.json, timeline, captions) alone
+  const preview = opts.scene !== undefined && opts.scene !== null;
+  const write = (dir, result) => (preview ? result : writeResult(dir, result));
+  if (preview && c.spec?.scenes && !c.spec.scenes.some((s) => s.id === opts.scene)) {
+    throw new AavError(`unknown scene: ${opts.scene}`, { hint: `Scenes: ${c.spec.scenes.map((s) => s.id).join(', ')}.` });
+  }
   if (!c.validation.ok) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'plan', message: 'invalid spec', errors: c.validation.errors, next: 'Fix video.spec.json and run aav render again.' });
+    return write(runDir, { ...base, status: 'failed', step: 'plan', message: 'invalid spec', errors: c.validation.errors, next: 'Fix video.spec.json and run aav render again.' });
   }
   if (!c.direction.ok && !opts.force) {
-    return writeResult(runDir, {
+    return write(runDir, {
       ...base,
       status: 'failed',
       step: 'plan',
@@ -77,19 +88,27 @@ export async function renderRun(target, opts = {}) {
     });
   }
   if (c.spec.meta.draft && opts.requireReviewed) {
-    return writeResult(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec is still a draft (meta.draft)', next: 'Review the script and narration and remove meta.draft.' });
+    return write(runDir, { ...base, status: 'needs-approval', step: 'plan', message: 'spec is still a draft (meta.draft)', next: 'Review the script and narration and remove meta.draft.' });
   }
   const engine = requireEngine(opts);
   writeJson(path.join(runDir, 'logs', '.keep.json'), {});
-  let spec = c.spec;
+  let spec = quantizeSpec(c.spec);
   let voice = null;
   if (spec.voice && !opts.noVoice) {
     try {
-      voice = prepareNarration({ spec, runDir, kit: c.kit, offline: Boolean(opts.offline), opts });
+      voice = prepareNarration({ spec, runDir, kit: c.kit, offline: Boolean(opts.offline), opts, writeTimeline: !preview });
     } catch (err) {
-      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'See logs/voice.log.' });
+      return write(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: err.hint ?? 'See logs/voice.log.' });
     }
     spec = voice.spec;
+  } else if (!preview) fs.rmSync(path.join(runDir, 'audio', 'timeline.json'), { force: true }); // left by an earlier render with voice
+  // word anchors become seconds here: after the voice, before anything is composed or hashed
+  const anchored = resolveAnchors(spec);
+  if (anchored.errors.length) {
+    return write(runDir, { ...base, status: 'failed', step: 'plan', message: 'a word anchor cannot be placed', errors: anchored.errors, next: 'Fix the anchors in video.spec.json and run aav render again.' });
+  }
+  spec = anchored.spec;
+  if (voice) {
     // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
     const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir, formats: c.formats });
     c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
@@ -99,20 +118,23 @@ export async function renderRun(target, opts = {}) {
     fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });
     clips = prepareClipAudio({ spec, runDir });
   } catch (err) {
-    return writeResult(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run aav ingest again if needed).' });
+    return write(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run aav ingest again if needed).' });
   }
   const withAudio = Boolean(voice) || clips.length > 0;
   // The sound is the same for every size: mix it once.
   let wav = null;
   if (withAudio) {
     try {
-      wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration: totalDuration(spec), runDir, out: path.join(runDir, 'audio', voice ? 'narration.wav' : 'mix.wav') });
+      const fps = spec.format.fps ?? 30;
+      const duration = spec.scenes.reduce((n, s) => n + sceneFrames(s.duration, fps), 0) / fps;
+      wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration, runDir, out: path.join(runDir, 'audio', preview ? 'preview.wav' : voice ? 'narration.wav' : 'mix.wav') });
     } catch (err) {
-      return writeResult(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'See logs/voice.log.' });
+      return write(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'See logs/voice.log.' });
     }
   }
   const main = specFormats(spec, c.kit)[0];
   const formats = c.formats ?? [main];
+  if (preview) return renderPreview({ c, spec, runDir, formats: opts.formats?.length ? formats : [main], main, engine, opts, wav, started });
   const done = [];
   let isolated = false;
   for (const format of formats) {
@@ -122,7 +144,7 @@ export async function renderRun(target, opts = {}) {
     const one = await renderFormat({ c, spec, runDir, outDir, format, engine, opts, voice, clips, wav, out: path.resolve(isMain && opts.output ? opts.output : path.join(outDir, 'video.mp4')) });
     if (one.isolated) isolated = true;
     if (one.failed) {
-      if (formats.length === 1) return writeResult(runDir, { ...base, ...one.failed });
+      if (formats.length === 1) return write(runDir, { ...base, ...one.failed });
       done.push({ name: format.name, label: format.label, width: format.width, height: format.height, status: 'failed', step: one.failed.step, message: one.failed.message, errors: one.failed.errors ?? [], folder: path.relative(runDir, outDir) || '.' });
       continue;
     }
@@ -139,6 +161,7 @@ export async function renderRun(target, opts = {}) {
     qaReport: first.qaReport ?? null,
     contactSheet: first.contactSheet ?? null,
     captions: first.captions ?? null,
+    scenes: first.scenes ?? null,
     format: { name: first.name, label: first.label, width: first.width, height: first.height },
     durationSeconds: first.durationSeconds ?? totalDuration(spec),
     renderSeconds: seconds,
@@ -152,45 +175,25 @@ export async function renderRun(target, opts = {}) {
   };
   if (done.length > 1) result.formats = done.map(({ isolated: _i, failed: _f, ...f }) => f);
   writeRunManifest(runDir, c, engine, result);
-  return writeResult(runDir, result);
+  return write(runDir, result);
 }
 
-/** Composes, renders, adds the sound and checks one size. Returns its summary, or { failed } with the result to write. */
+/** Composes, renders the scenes that changed, joins them with the sound and checks one size. Returns its summary, or { failed } with the result to write. */
 async function renderFormat({ c, spec, runDir, outDir, format, engine, opts, voice, clips, wav, out }) {
   const rel = (f) => path.relative(runDir, f);
   fs.mkdirSync(path.join(outDir, 'logs'), { recursive: true });
+  // the whole composition is not rendered: text-fit, review, captions and the secret scan read it
   const composed = await compose({ spec, runDir, kit: c.kit, engine, format, outDir });
-  const silent = wav ? path.join(outDir, 'logs', 'video-no-audio.mp4') : out;
   const logFile = path.join(outDir, 'logs', 'render.log');
-  const args = [engine.hyperframes.bin, 'render', composed.compDir, '-o', silent, '-q', opts.quality ?? 'looks', '--fps', String(composed.fps), '--refuse-outside-files', '--no-browser-gpu', '--quiet'];
-  if (opts.workers) args.push('-w', String(opts.workers));
-  let cmd = process.execPath;
-  let cmdArgs = args;
-  let env = hyperframesEnv(engine, { HYPERFRAMES_RENDER_LOCK: 'off' });
-  let isolated = false;
-  if (opts.offline) {
-    const wrap = offlineWrapper();
-    if (!wrap) {
-      return { failed: { status: 'failed', step: 'render', message: 'could not isolate the network on this system (needs Linux with unshare and python3)', next: 'Run without --offline or on a Linux with user namespaces.' } };
-    }
-    const w = wrap(cmd, cmdArgs);
-    cmd = w.cmd;
-    cmdArgs = w.args;
-    env = { ...env, ...w.env };
-    isolated = true;
+  let segments;
+  try {
+    segments = await renderSegments({ c, spec, runDir, format, engine, opts, logFile, fps: composed.fps });
+    joinSegments({ segments, out, wav, theme: loadTheme(c.kit, spec.theme ?? 'default'), width: composed.width, height: composed.height, fps: composed.fps, quality: opts.quality });
+    writeSegmentIndex({ runDir, formatName: format.name, segments, fps: composed.fps, width: composed.width, height: composed.height, clips: clips.map((x) => x.scene) });
+  } catch (err) {
+    return { failed: { status: 'failed', step: 'render', message: `${err.message.split(':')[0]} for ${format.label}`, errors: [err.message], next: err.hint ?? `See ${rel(logFile)}.` } };
   }
-  const r = await runLogged(cmd, cmdArgs, { logFile, env, cwd: runDir });
-  if (r.status !== 0) {
-    return { failed: { status: 'failed', step: 'render', message: `HyperFrames failed (exit code ${r.status})${format.name ? ` for ${format.label}` : ''}`, errors: [r.tail.slice(-1500)], next: `See ${rel(logFile)}.` } };
-  }
-  if (wav) {
-    try {
-      muxAudio({ video: silent, wav, out });
-      fs.rmSync(silent, { force: true });
-    } catch (err) {
-      return { failed: { status: 'failed', step: 'voice', message: err.message, next: `The video without audio was left at ${rel(silent)}.` } };
-    }
-  }
+  const isolated = Boolean(opts.offline);
   const fit = await textFit({ runDir, engine, compDir: composed.compDir, zones: format.zones, warnZones: format.warnZones });
   const report = qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit, textFit: fit, format, outDir });
   return {
@@ -205,10 +208,61 @@ async function renderFormat({ c, spec, runDir, outDir, format, engine, opts, voi
     qaReport: path.join(outDir, 'qa', 'qa-report.json'),
     contactSheet: report.contactSheet ? path.join(outDir, report.contactSheet) : null,
     captions: composed.captionsFile,
+    scenes: sceneLists(segments),
     durationSeconds: composed.duration,
     errors: report.checks.filter((x) => !x.ok && x.level === 'error').map((x) => `${x.id}: ${x.detail}`),
     warnings: report.checks.filter((x) => !x.ok && x.level === 'warning').map((x) => `${x.id}: ${x.detail}`),
     isolated,
+  };
+}
+
+function renderSegments({ c, spec, runDir, format, engine, opts, logFile, fps, only = null }) {
+  const renderScene = hyperframesRenderer({ engine, runDir, logFile, fps, opts });
+  return buildSegments({ spec, runDir, kit: c.kit, engine, format, quality: opts.quality, noCache: Boolean(opts.noCache), only, renderScene });
+}
+
+/** --scene: one scene with its sound and its stretch of the progress bar, in preview/. The final video is not touched. */
+async function renderPreview({ c, spec, runDir, formats, main, engine, opts, wav, started }) {
+  const fps = spec.format.fps ?? 30;
+  const index = spec.scenes.findIndex((s) => s.id === opts.scene);
+  const frames = spec.scenes.map((s) => sceneFrames(s.duration, fps));
+  const before = frames.slice(0, index).reduce((a, b) => a + b, 0);
+  const total = frames.reduce((a, b) => a + b, 0);
+  let sound = null;
+  if (wav) {
+    const { rate, samples } = readWav(wav);
+    sound = path.join(runDir, 'audio', 'preview.wav');
+    writeWav(sound, samples.slice(Math.round((before / fps) * rate), Math.round(((before + frames[index]) / fps) * rate)), rate);
+  }
+  const theme = loadTheme(c.kit, spec.theme ?? 'default');
+  const previews = [];
+  let segments;
+  try {
+    for (const format of formats) {
+      const logFile = path.join(runDir, 'logs', 'render.log');
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      segments = await renderSegments({ c, spec, runDir, format, engine, opts, logFile, fps, only: index });
+      const isMain = format.name === main.name;
+      const out = path.resolve(isMain && opts.output ? opts.output : path.join(runDir, 'preview', `${opts.scene}${isMain ? '' : `-${format.name}`}.mp4`));
+      joinSegments({ segments, out, wav: sound, theme, width: format.width, height: format.height, fps, quality: opts.quality, startFrame: before, totalFrames: total });
+      previews.push(out);
+    }
+  } finally {
+    if (sound) fs.rmSync(sound, { force: true });
+  }
+  return {
+    run: runDir,
+    status: 'done',
+    step: 'render',
+    preview: previews[0],
+    previews,
+    video: null,
+    qaReport: null,
+    scene: opts.scene,
+    scenes: sceneLists(segments),
+    durationSeconds: Math.round((frames[index] / fps) * 1000) / 1000,
+    renderSeconds: Math.round((Date.now() - started) / 100) / 10,
+    message: `preview of scene ${opts.scene}; the final video was not touched`,
   };
 }
 

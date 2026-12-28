@@ -13,7 +13,11 @@ This session only needs the run folder. Do not open the network, do not download
    - `--offline` really blocks the network on Linux. Where that is not possible, the render still runs without accessing the network; `result.json` reports `networkIsolated`.
    - `--quality draft` for a quick draft, `delivery` for the final version.
    - With `format.variants` in the spec, the same video is rendered in every size listed: the main one in the run folder, each other in `formats/<name>/`. `--formats a,b` renders only those (placements, aspects or `WxH`; `aav formats` lists them). See skill `aav-social`.
+   - **Incremental.** Each scene is rendered to its own silent segment in `segments/<size>/`, keyed by a hash of what it renders (picture, text, captions, assets, fonts, theme, size, fps, quality, kit and HyperFrames versions; not its position). Rendering again only renders the scenes that changed and joins all of them, drawing the progress bar and adding the sound. You never pick the cuts: fix the spec and render. Every scene lasts a whole number of frames.
+   - `--scene <id>` renders only that scene, with its sound, to `preview/<id>.mp4`: a quick look while fixing it. It does not touch `video.mp4`, `result.json` or the timeline, and runs no QA; render the whole video before delivering.
+   - `--no-cache` renders every scene again (use it if a reused scene looks wrong, for example after updating Chrome or FFmpeg).
 3. Read `result.json`:
+   - `scenes.rendered` and `scenes.reused`: which scenes were rendered now and which came from their segments (per size in `formats[].scenes`).
    - `done`: video in `video.mp4`, captions in `captions.srt`, contact sheet in `qa/contact-sheet.png`. With several sizes, `formats` lists each one with its folder, video, contact sheet and status. Not ready to deliver yet: the planning session runs the final visual review (`aav review <run>`, skill `aav-qa`). `aav review` also reads only the run folder.
    - `failed` at the `plan` step: the spec breaks a rule; fix it in the planning session (skill `aav-plan`).
    - `failed` at the `render` step: see `logs/render.log`.

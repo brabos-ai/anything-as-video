@@ -7,6 +7,7 @@ import { mediaKind } from './media.mjs';
 import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 import { parseMindmap } from './sketch.mjs';
 import { resolveFormat } from './format.mjs';
+import { estimateAnchors } from './anchors.mjs';
 
 export { PRESETS } from './format.mjs';
 
@@ -56,7 +57,7 @@ export function loadSpec(target) {
  * Spec validation: schema + sanity checks (ids, files, voice).
  * Does not include the direction rules (those live in direction.mjs).
  */
-export function validateSpec(spec, { kit, runDir }) {
+export function validateSpec(spec, { kit, runDir, noVoice = false }) {
   const validate = schemaValidator(kit, 'video.spec');
   const errors = [];
   const warnings = [];
@@ -102,7 +103,10 @@ export function validateSpec(spec, { kit, runDir }) {
       warnings.push({ code: 'evidence-material', path: `/evidence/${i}/ref/material`, message: `material "${e.ref.material}" is not an asset, a spec source or a run material` });
     }
   }
-  for (const [i, s] of spec.scenes.entries()) {
+  // word anchors: each must name one word of its narration; the checks below see estimated seconds
+  const anchored = estimateAnchors(spec, { voiced: Boolean(spec.voice) && !noVoice });
+  errors.push(...anchored.errors);
+  for (const [i, s] of anchored.spec.scenes.entries()) {
     for (const id of s.evidenceIds ?? []) {
       if (!evidence.has(id)) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/evidenceIds`, message: `unknown evidence: ${id}` });
     }

@@ -1030,8 +1030,7 @@
                       "type": "string"
                     },
                     "at": {
-                      "type": "number",
-                      "minimum": 0
+                      "$ref": "#/$defs/time"
                     }
                   }
                 }
@@ -1096,8 +1095,7 @@
               ],
               "properties": {
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "lines": {
                   "type": "array",
@@ -1182,8 +1180,7 @@
                   ]
                 },
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 }
               }
             }
@@ -1230,8 +1227,7 @@
             "$ref": "#/$defs/props/side"
           },
           "afterAt": {
-            "type": "number",
-            "minimum": 0
+            "$ref": "#/$defs/time"
           }
         }
       },
@@ -1320,12 +1316,10 @@
               ],
               "properties": {
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "until": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "box": {
                   "$ref": "#/$defs/box"
@@ -1353,12 +1347,10 @@
               ],
               "properties": {
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "until": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "box": {
                   "$ref": "#/$defs/box"
@@ -1435,8 +1427,7 @@
               ],
               "properties": {
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 },
                 "text": {
                   "type": "string",
@@ -1512,8 +1503,7 @@
             "description": "video: second where the scene starts"
           },
           "pauseAt": {
-            "type": "number",
-            "exclusiveMinimum": 0,
+            "$ref": "#/$defs/timeAfterStart",
             "description": "video: second of the scene where the video stops on its frame"
           },
           "motion": {
@@ -1629,8 +1619,7 @@
                   "type": "boolean"
                 },
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 }
               }
             }
@@ -1687,8 +1676,7 @@
                   "type": "boolean"
                 },
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 }
               }
             }
@@ -1811,8 +1799,7 @@
                   "description": "title shown (default: the evidence label or claim)"
                 },
                 "at": {
-                  "type": "number",
-                  "minimum": 0
+                  "$ref": "#/$defs/time"
                 }
               }
             }
@@ -1899,6 +1886,61 @@
             "description": "id of an earlier GraphScene: keep drawing the same board, with what it already showed (use instead of layout)"
           }
         }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "word"
+      ],
+      "description": "A time given by a word of this scene's narration: the moment the voice starts saying it, plus offset. Matched in the narration as written; case, accents, punctuation and hyphens do not count.",
+      "properties": {
+        "word": {
+          "type": "string",
+          "minLength": 1,
+          "description": "word or short phrase of the narration"
+        },
+        "sentence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "narration sentence (1-based) to look in"
+        },
+        "occurrence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "which match when the word repeats (1 = first), counted inside sentence when given"
+        },
+        "offset": {
+          "type": "number",
+          "description": "seconds added to the word's start (negative = before)"
+        }
+      }
+    },
+    "time": {
+      "description": "Seconds from the start of the scene, or a word anchor.",
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/$defs/anchor"
+      },
+      "else": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "timeAfterStart": {
+      "description": "Seconds (above 0) from the start of the scene, or a word anchor.",
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/$defs/anchor"
+      },
+      "else": {
+        "type": "number",
+        "exclusiveMinimum": 0
       }
     },
     "box": {
