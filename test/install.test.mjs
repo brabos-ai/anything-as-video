@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { ROOT, aav, fakeHome, json, sh, tmpDir, walkFiles } from './helpers/run.mjs';
 
@@ -296,18 +296,47 @@ test('Windows: a file open in cache the whole time fails with exit 1 and JSON', 
   assert.deepEqual(leftovers(home), []);
 });
 
-test('Windows: install.ps1 -Json reports a blocked install as JSON with exit 1', winOnly, async (t) => {
-  assert.equal(sh(process.execPath, ['scripts/build.mjs']).code, 0);
-  const pkg = tmpDir('aav-pkg-');
-  fs.cpSync(path.join(ROOT, 'kit'), path.join(pkg, 'kit'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'dist', 'aav.mjs'), path.join(pkg, 'aav.mjs'));
-  const zip = path.join(tmpDir('aav-rel-'), 'aav.zip');
-  const packed = sh('powershell', ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:AAV_PKG, $env:AAV_PKG_ZIP)'], { env: { AAV_PKG: pkg, AAV_PKG_ZIP: zip } });
-  assert.equal(packed.code, 0, packed.out);
-  const { home, env, root } = installed();
-  const holder = await holdFile(path.join(root, 'cache', 'voice', 'model.bin'));
-  t.after(holder.stop);
-  const r = sh('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'install.ps1'), '-Zip', zip, '-Providers', 'claude', '-NoPath', '-Json'], { env: { ...env, AAV_RENAME_DELAYS: '100,100' }, cwd: home });
-  assert.equal(r.code, 1, r.out);
-  assert.equal(json(r).code, 'install-blocked');
-});
+/** JSON from stdout; a failure shows everything install.ps1 printed, stderr included. */
+function psJson(r) {
+  try {
+    return json(r);
+  } catch (err) {
+    return assert.fail(`stdout is not JSON (${err.message}), exit ${r.code}:\n${r.out}`);
+  }
+}
+
+// Strip PSModulePath so Windows PowerShell 5.1 does not inherit PowerShell 7's module path on CI.
+function psEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  for (const k of Object.keys(env)) {
+    if (k.toLowerCase() === 'psmodulepath') delete env[k];
+  }
+  return env;
+}
+
+function runPs(shell, args, { cwd = ROOT, env = {}, timeout = 600000 } = {}) {
+  const r = spawnSync(shell, args, { cwd, env: psEnv(env), stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', out: (r.stdout ?? '') + (r.stderr ?? '') };
+}
+
+// Windows PowerShell 5.1 and PowerShell 7+ differ in how they handle native output and errors: test both.
+for (const shell of ['powershell', 'pwsh']) {
+  const found = WIN && runPs(shell, ['-NoProfile', '-Command', 'exit 0']).code === 0;
+  const opts = { skip: !found && (WIN ? `${shell} is not installed` : 'needs Windows file locking') };
+
+  test(`Windows: install.ps1 -Json reports a blocked install as JSON with exit 1 (${shell})`, opts, async (t) => {
+    assert.equal(sh(process.execPath, ['scripts/build.mjs']).code, 0);
+    const pkg = tmpDir('aav-pkg-');
+    fs.cpSync(path.join(ROOT, 'kit'), path.join(pkg, 'kit'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'dist', 'aav.mjs'), path.join(pkg, 'aav.mjs'));
+    const zip = path.join(tmpDir('aav-rel-'), 'aav.zip');
+    const packed = runPs(shell, ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:AAV_PKG, $env:AAV_PKG_ZIP)'], { env: { AAV_PKG: pkg, AAV_PKG_ZIP: zip } });
+    assert.equal(packed.code, 0, packed.out);
+    const { home, env, root } = installed();
+    const holder = await holdFile(path.join(root, 'cache', 'voice', 'model.bin'));
+    t.after(holder.stop);
+    const r = runPs(shell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'install.ps1'), '-Zip', zip, '-Providers', 'claude', '-NoPath', '-Json'], { env: { ...env, AAV_RENAME_DELAYS: '100,100' }, cwd: home });
+    assert.equal(r.code, 1, r.out);
+    assert.equal(psJson(r).code, 'install-blocked', r.out);
+  });
+}
