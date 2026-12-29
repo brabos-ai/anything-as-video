@@ -27,15 +27,15 @@ const TOUR = ['tour-first', 'tour-nochange', 'tour-title', 'tour-narration'];
 const CLIP = ['clip-first', 'clip-nochange'];
 const ALL = [...TOUR, 'short16', 'parallel', ...CLIP];
 const LABELS = {
-  'tour-first': 'a) tour pt-BR, first render (--no-cache, narration cached)',
-  'tour-nochange': 'a) tour pt-BR, no change',
-  'tour-title': "a) tour pt-BR, one scene's title changed",
-  'tour-narration': "a) tour pt-BR, one scene's narration changed (new duration)",
-  short16: 'b) 16 scenes of 3 s, no voice (--no-cache)',
-  'parallel-A': 'c) two renders at once, first',
-  'parallel-B': 'c) two renders at once, second',
-  'clip-first': 'd) clip with original audio (--no-cache)',
-  'clip-nochange': 'd) clip with original audio, no change',
+  'tour-first': '(a) tour pt-BR, first render (--no-cache, narration cached)',
+  'tour-nochange': '(b) tour pt-BR, no change',
+  'tour-title': "(c) tour pt-BR, one scene's title changed",
+  'tour-narration': "(d) tour pt-BR, one scene's narration changed (new duration)",
+  short16: '16 scenes of 3 s, no voice (--no-cache)',
+  'parallel-A': 'two renders at once, first',
+  'parallel-B': 'two renders at once, second',
+  'clip-first': 'clip with original audio (--no-cache)',
+  'clip-nochange': 'clip with original audio, no change',
 };
 
 const { values: args } = parseArgs({
@@ -70,6 +70,12 @@ const results = {}; // case -> [run]
 const loads = {}; // case -> { start, end }
 const notes = [];
 const failures = [];
+let invalid = false;
+/** A note that makes the measurement invalid: the report is still printed, and the exit code is 1. */
+const invalidate = (note) => {
+  notes.push(note);
+  invalid = true;
+};
 let voiceUsed = null;
 
 const readSpec = (run) => JSON.parse(fs.readFileSync(path.join(run, 'video.spec.json'), 'utf8'));
@@ -125,8 +131,8 @@ function record(name, result, expected = null) {
   const m = measure(result);
   (results[name] ??= []).push(m);
   const n = results[name].length;
-  if (m.status !== 'done') notes.push(`${name}, run ${n}: the render ended as ${m.status} (${m.errors.join('; ')})`);
-  if (expected && rendered(m).join() !== expected.join()) notes.push(`${name}, run ${n}: expected to render [${expected.join(', ')}], rendered [${rendered(m).join(', ')}]`);
+  if (m.status !== 'done') invalidate(`${name}, run ${n}: the render ended as ${m.status} (${m.errors.join('; ')})`);
+  if (expected && rendered(m).join() !== expected.join()) invalidate(`${name}, run ${n}: expected to render [${expected.join(', ')}], rendered [${rendered(m).join(', ')}]`);
   log(`${name} ${n}/${RUNS}: ${m.renderSeconds}s`);
   if (args['json-out']) writeJsonOut();
   return m;
@@ -230,7 +236,7 @@ async function tourCases(wants) {
       edit(spec.scenes.find((s) => s.id === scene));
       writeSpec(copy, spec);
       const m = record(name, await render(copy), [scene]);
-      if (name === 'tour-narration' && m.durationSeconds === last.durationSeconds) notes.push(`${name}, run ${i + 1}: the total duration did not change`);
+      if (name === 'tour-narration' && m.durationSeconds === last.durationSeconds) invalidate(`${name}, run ${i + 1}: the total duration did not change`);
       fs.rmSync(copy, { recursive: true, force: true });
     });
   }
@@ -376,4 +382,4 @@ try {
 } finally {
   if (!args.work) fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 });
 }
-process.exitCode = failures.length ? 1 : 0;
+process.exitCode = failures.length || invalid ? 1 : 0;
