@@ -15,6 +15,8 @@
     "errors": { "type": "array", "items": { "type": ["string", "object"] } },
     "next": { "type": ["string", "array"], "items": { "type": "string" } },
     "scenes": { "$ref": "#/$defs/scenes" },
+    "renderSeconds": { "type": "number", "description": "Total time of aav render, in seconds." },
+    "timings": { "$ref": "#/$defs/timings" },
     "preview": { "type": "string", "description": "aav render --scene only (printed with --json, never written to result.json): the preview file of the scene." },
     "previews": { "type": "array", "items": { "type": "string" } },
     "scene": { "type": "string" },
@@ -49,6 +51,52 @@
       "properties": {
         "rendered": { "type": "array", "items": { "type": "string" } },
         "reused": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "seconds": { "type": "number", "minimum": 0 },
+    "timings": {
+      "description": "Full aav render that reaches QA: how long each stage took, in seconds. plan, voice and audio happen once; the other stages happen for every size. Not written by --scene.",
+      "type": "object",
+      "required": ["plan", "voice", "audio", "formats"],
+      "additionalProperties": false,
+      "properties": {
+        "plan": { "$ref": "#/$defs/seconds", "description": "Loading and validating the spec, resolving anchors and direction: everything before the first size that is not voice or audio." },
+        "voice": { "$ref": "#/$defs/seconds", "description": "Narration synthesis (0 without voice)." },
+        "audio": { "$ref": "#/$defs/seconds", "description": "Clip audio extraction and audio mix." },
+        "formats": {
+          "description": "One entry per rendered size, the first size first (also with a single size). A size that failed has 0 in the stages it did not reach.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "compose", "sceneSetup", "sceneRender", "join", "textFit", "qa", "scenes"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "compose": { "$ref": "#/$defs/seconds", "description": "Composition of the whole video." },
+              "sceneSetup": { "$ref": "#/$defs/seconds", "description": "Preparing the scenes: isolated composition, hash and segment validation." },
+              "sceneRender": { "$ref": "#/$defs/seconds", "description": "HyperFrames rendering the scenes (0 when all are reused)." },
+              "join": { "$ref": "#/$defs/seconds", "description": "Joining the segments and writing their index." },
+              "textFit": { "$ref": "#/$defs/seconds", "description": "Text-fit check." },
+              "qa": { "$ref": "#/$defs/seconds", "description": "Video QA." },
+              "scenes": {
+                "description": "Every scene, in spec order.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "frames", "rendered", "setup", "render"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string" },
+                    "frames": { "type": "integer", "minimum": 1 },
+                    "rendered": { "type": "boolean", "description": "false: the segment was reused." },
+                    "setup": { "$ref": "#/$defs/seconds" },
+                    "render": { "$ref": "#/$defs/seconds" }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

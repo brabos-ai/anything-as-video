@@ -18,6 +18,7 @@ This session only needs the run folder. Do not open the network, do not download
    - `--no-cache` renders every scene again (use it if a reused scene looks wrong, for example after updating Chrome or FFmpeg).
 3. Read `result.json`:
    - `scenes.rendered` and `scenes.reused`: which scenes were rendered now and which came from their segments (per size in `formats[].scenes`).
+   - `renderSeconds` (total) and `timings` (seconds): `plan` (validation), `voice` and `audio` once, then `timings.formats[]`, one entry per size (also with a single size), with `name`, `compose`, `sceneSetup`, `sceneRender`, `join`, `textFit`, `qa` and `scenes[]` (`id`, `frames`, `rendered`, `setup`, `render`, in spec order). Use it to see which stage takes the time.
    - `done`: video in `video.mp4`, captions in `captions.srt`, contact sheet in `qa/contact-sheet.png`. With several sizes, `formats` lists each one with its folder, video, contact sheet and status. Not ready to deliver yet: the planning session runs the final visual review (`aav review <run>`, skill `aav-qa`). `aav review` also reads only the run folder.
    - `failed` at the `plan` step: the spec breaks a rule; fix it in the planning session (skill `aav-plan`).
    - `failed` at the `render` step: see `logs/render.log`.
