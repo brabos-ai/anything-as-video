@@ -92,8 +92,10 @@ export function hyperframesRenderer({ engine, runDir, logFile, fps, opts }) {
 /**
  * Makes every scene of a size have a valid segment, rendering only the missing ones (all with noCache).
  * `only` limits it to one scene index. Returns [{ id, index, file, frames, rendered }].
+ * `times`, when given, receives per scene { id, frames, rendered, setup, render } in ms: `render` is the
+ * time in renderScene (0 for a reused segment) and `setup` the rest of the scene's work.
  */
-export async function buildSegments({ spec, runDir, kit, engine, format, quality = 'looks', noCache = false, only = null, renderScene }) {
+export async function buildSegments({ spec, runDir, kit, engine, format, quality = 'looks', noCache = false, only = null, renderScene, times = null }) {
   const dir = segmentDir(runDir, format.name);
   const work = path.join(dir, `work-${process.pid}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -105,6 +107,8 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
   try {
     for (const [i, scene] of spec.scenes.entries()) {
       if (only !== null && i !== only) continue;
+      const sceneStarted = performance.now();
+      let renderMs = 0;
       const compDir = path.join(work, String(i));
       const c = await compose({ spec, runDir, kit, engine, format, only: i, compDir });
       const want = { frames: sceneFrames(scene.duration, fps), width: c.width, height: c.height };
@@ -118,7 +122,9 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
         const tmp = path.join(work, path.basename(partialName(file)));
         fs.rmSync(tmp, { force: true });
         try {
+          const renderStarted = performance.now();
           await renderScene(compDir, tmp, want);
+          renderMs = performance.now() - renderStarted;
           if (!validSegment(tmp, want)) throw new AavError(`the render of scene ${scene.id} is incomplete (expected ${want.frames} frames of ${want.width}x${want.height})`);
           try {
             rename(tmp, file);
@@ -134,6 +140,7 @@ export async function buildSegments({ spec, runDir, kit, engine, format, quality
       made.add(hash);
       out.push({ id: scene.id, index: i, file, frames: want.frames, rendered });
       fs.rmSync(compDir, { recursive: true, force: true });
+      times?.push({ id: scene.id, frames: want.frames, rendered, setup: performance.now() - sceneStarted - renderMs, render: renderMs });
     }
   } catch (err) {
     releaseSegments(dir);

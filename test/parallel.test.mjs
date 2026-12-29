@@ -3,6 +3,7 @@ import { fork, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { AAV, ROOT, aav, json, sh, tmpDir } from './helpers/run.mjs';
 import { resolveEngine } from '../cli/src/lib/engine.mjs';
 import { resolveFormat } from '../cli/src/lib/format.mjs';
@@ -305,4 +306,73 @@ test('aav qa judges media-short, media-cut and media-pause by the scenes of the 
   writeSpec(run, data);
   fs.rmSync(path.join(run, 'video.mp4'));
   assert.deepEqual(mediaWarnings(run, e, data), PLANNED, 'video removed');
+});
+
+// ---------------------------------------------------------------- result.json timings
+
+const STAGES = ['compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'qa'];
+const validResult = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(fs.readFileSync(path.join(KIT, 'schemas', 'result.schema.json'), 'utf8')));
+
+/** result.json fits the schema, lists every scene in spec order and its stages add up to renderSeconds. */
+function checkTimings(result, formats, ids) {
+  assert.ok(validResult(result), JSON.stringify(validResult.errors));
+  const { timings, renderSeconds } = result;
+  assert.deepEqual(Object.keys(timings), ['plan', 'voice', 'audio', 'formats']);
+  assert.deepEqual(timings.formats.map((f) => f.name), formats);
+  let sum = timings.plan + timings.voice + timings.audio;
+  for (const f of timings.formats) {
+    assert.deepEqual(Object.keys(f), ['name', ...STAGES, 'scenes']);
+    assert.deepEqual(f.scenes.map((s) => s.id), ids);
+    for (const s of f.scenes) {
+      assert.deepEqual(Object.keys(s), ['id', 'frames', 'rendered', 'setup', 'render']);
+      assert.ok(Number.isInteger(s.frames) && s.frames > 0);
+      assert.ok(s.setup > 0, `setup of ${s.id}`);
+      assert.equal(s.render > 0, s.rendered, `render of ${s.id}`);
+    }
+    // the scenes add up to their stages (each value is rounded to the millisecond)
+    const of = (k) => f.scenes.reduce((n, s) => n + s[k], 0);
+    assert.ok(Math.abs(of('render') - f.sceneRender) < 0.01, `${of('render')} / ${f.sceneRender}`);
+    assert.ok(of('setup') < f.sceneSetup + 0.01, `${of('setup')} / ${f.sceneSetup}`);
+    for (const k of STAGES) sum += f[k];
+  }
+  assert.ok(Math.abs(renderSeconds - sum) <= Math.max(1, renderSeconds * 0.05), `stages add up to ${sum}s, renderSeconds is ${renderSeconds}s`);
+}
+
+test('result.json times every stage and scene of a render, and a --scene preview leaves it alone', { skip, timeout: 600000 }, () => {
+  const run = tmpDir('aav-timing-');
+  const e = env();
+  writeSpec(run, spec());
+  const first = rendered(run, e);
+  const size = first.format.name;
+  checkTimings(first, [size], ['s1', 's2']);
+  const [format] = first.timings.formats;
+  assert.ok(first.timings.voice > 0 && first.timings.audio > 0);
+  assert.ok(format.sceneRender > 0);
+  assert.deepEqual(format.scenes.map((s) => s.rendered), [true, true]);
+
+  const again = rendered(run, e);
+  checkTimings(again, [size], ['s1', 's2']);
+  const [reused] = again.timings.formats;
+  assert.equal(reused.sceneRender, 0);
+  assert.ok(reused.sceneSetup > 0);
+  assert.deepEqual(reused.scenes.map((s) => [s.rendered, s.render]), [[false, 0], [false, 0]]);
+
+  writeSpec(run, spec('Changed'));
+  const before = fs.readFileSync(path.join(run, 'result.json'), 'utf8');
+  const preview = json(render(run, e, '--scene', 's2', '--json'));
+  assert.equal(preview.status, 'done');
+  assert.equal(preview.timings, undefined);
+  assert.equal(fs.readFileSync(path.join(run, 'result.json'), 'utf8'), before);
+});
+
+test('result.json times each size, with plan, voice and audio once', { skip, timeout: 600000 }, () => {
+  const run = tmpDir('aav-timing-');
+  const e = env();
+  writeSpec(run, spec());
+  const r = render(run, e, '--formats', '320x320,480x320');
+  assert.equal(r.code, 0, r.out);
+  const result = JSON.parse(fs.readFileSync(path.join(run, 'result.json'), 'utf8'));
+  assert.equal(result.formats.length, 2);
+  checkTimings(result, result.formats.map((f) => f.name), ['s1', 's2']);
+  for (const f of result.formats) assert.equal(f.timings, undefined);
 });
