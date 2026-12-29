@@ -56,8 +56,10 @@ export function loadSpec(target) {
 /**
  * Spec validation: schema + sanity checks (ids, files, voice).
  * Does not include the direction rules (those live in direction.mjs).
+ * `rendered` are the scenes as the video has them (renderedSpec): the warnings that depend on how
+ * long a scene lasts (media-short, media-cut, media-pause) then judge those.
  */
-export function validateSpec(spec, { kit, runDir, noVoice = false }) {
+export function validateSpec(spec, { kit, runDir, noVoice = false, rendered = null }) {
   const validate = schemaValidator(kit, 'video.spec');
   const errors = [];
   const warnings = [];
@@ -106,7 +108,10 @@ export function validateSpec(spec, { kit, runDir, noVoice = false }) {
   // word anchors: each must name one word of its narration; the checks below see estimated seconds
   const anchored = estimateAnchors(spec, { voiced: Boolean(spec.voice) && !noVoice });
   errors.push(...anchored.errors);
+  warnings.push(...anchored.warnings);
   for (const [i, s] of anchored.spec.scenes.entries()) {
+    const shown = rendered?.[i] ?? s;
+    const seconds = rendered ? Math.round(shown.duration * 100) / 100 : s.duration;
     for (const id of s.evidenceIds ?? []) {
       if (!evidence.has(id)) errors.push({ code: 'evidence-unknown', path: `/scenes/${i}/evidenceIds`, message: `unknown evidence: ${id}` });
     }
@@ -119,8 +124,8 @@ export function validateSpec(spec, { kit, runDir, noVoice = false }) {
       else if (!['image', 'video'].includes(mediaKind(a.path)) || a.path.toLowerCase().endsWith('.svg')) errors.push({ code: 'media-kind', path: `/scenes/${i}/props/media`, message: `UIDemoScene accepts .png, .jpg, .webp or .mp4/.webm (got ${a.path})` });
       else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) >= a.duration) {
         errors.push({ code: 'media-start', path: `/scenes/${i}/props/mediaStart`, message: `mediaStart ${s.props.mediaStart}s is past the end of the recording (${a.duration}s)` });
-      } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + s.duration > a.duration + 0.5) {
-        warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `the scene runs ${Math.round(((s.props.mediaStart ?? 0) + s.duration - a.duration) * 10) / 10}s past the end of the recording; the last frame freezes` });
+      } else if (mediaKind(a.path) === 'video' && a.duration && (s.props.mediaStart ?? 0) + shown.duration > a.duration + 0.5) {
+        warnings.push({ code: 'media-short', path: `/scenes/${i}/duration`, message: `the scene runs ${Math.round(((s.props.mediaStart ?? 0) + shown.duration - a.duration) * 10) / 10}s past the end of the recording; the last frame freezes` });
       }
     }
     if (s.type === 'MediaClipScene') {
@@ -137,7 +142,7 @@ export function validateSpec(spec, { kit, runDir, noVoice = false }) {
           if (p.mediaEnd !== undefined && p.mediaEnd <= start) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd (${p.mediaEnd}s) must be greater than mediaStart (${start}s)` });
           if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s is past the end of the media (${a.duration}s)` });
           else if (a.duration && p.mediaEnd !== undefined && p.mediaEnd > a.duration + 0.5) errors.push({ code: 'media-end', path: `${at}/mediaEnd`, message: `mediaEnd ${p.mediaEnd}s is past the end of the media (${a.duration}s)` });
-          if (p.mediaEnd !== undefined && p.mediaEnd - start > s.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `the clip is ${Math.round((p.mediaEnd - start) * 10) / 10}s and the scene ${s.duration}s; the end of the clip is left out` });
+          if (p.mediaEnd !== undefined && p.mediaEnd - start > shown.duration + 0.05) warnings.push({ code: 'media-cut', path: `/scenes/${i}/duration`, message: `the clip is ${Math.round((p.mediaEnd - start) * 10) / 10}s and the scene ${seconds}s; the end of the clip is left out` });
         }
         if (kind === 'audio' && p.visual) {
           const v = assets.get(p.visual);
@@ -164,7 +169,8 @@ export function validateSpec(spec, { kit, runDir, noVoice = false }) {
         const start = p.mediaStart ?? 0;
         if (a.duration && start >= a.duration) errors.push({ code: 'media-start', path: `${at}/mediaStart`, message: `mediaStart ${start}s is past the end of the video (${a.duration}s)` });
         else if (a.duration && p.pauseAt !== undefined && start + p.pauseAt > a.duration + 0.05) errors.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${p.pauseAt}s falls past the end of the video (${a.duration}s from mediaStart ${start}s)` });
-        if (p.pauseAt !== undefined && p.pauseAt >= s.duration) warnings.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${p.pauseAt}s is at or after the end of the scene (${s.duration}s); the video never stops` });
+        const { pauseAt } = shown.props;
+        if (pauseAt !== undefined && pauseAt >= shown.duration) warnings.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${pauseAt}s is at or after the end of the scene (${seconds}s); the video never stops` });
       }
     }
     if (s.background !== undefined) {

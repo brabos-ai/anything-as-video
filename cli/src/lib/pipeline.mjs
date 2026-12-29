@@ -7,7 +7,7 @@ import { lintDirection } from './direction.mjs';
 import { loadTheme } from './theme.mjs';
 import { compose } from './compose.mjs';
 import { requireEngine } from './engine.mjs';
-import { buildSegments, hyperframesRenderer, joinSegments, sceneLists, writeSegmentIndex } from './segments.mjs';
+import { buildSegments, hyperframesRenderer, joinSegments, partialName, releaseSegments, removeDeadTemps, sceneLists, segmentDir, writeSegmentIndex } from './segments.mjs';
 import { quantizeSpec, sceneFrames } from './timing.mjs';
 import { qaVideo } from './qa.mjs';
 import { textFit } from './text-fit.mjs';
@@ -44,6 +44,12 @@ export function check(target, opts = {}) {
     direction = lintDirection(timed, { kit, theme, runDir, formats });
   }
   return { kit, spec, specFile, runDir, validation, direction, formats };
+}
+
+/** The direction rules with the voice's durations: each scene already fits its speech. */
+export function voicedDirection(c, spec) {
+  const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir: c.runDir, formats: c.formats });
+  return { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
 }
 
 export function writeResult(runDir, result) {
@@ -92,6 +98,7 @@ export async function renderRun(target, opts = {}) {
   }
   const engine = requireEngine(opts);
   writeJson(path.join(runDir, 'logs', '.keep.json'), {});
+  removeDeadTemps(path.join(runDir, 'audio'));
   let spec = quantizeSpec(c.spec);
   let voice = null;
   if (spec.voice && !opts.noVoice) {
@@ -110,13 +117,13 @@ export async function renderRun(target, opts = {}) {
   spec = anchored.spec;
   if (voice) {
     // with a voice, each scene already fits its speech: redo the direction warnings with the new durations
-    const d = lintDirection(spec, { kit: c.kit, theme: loadTheme(c.kit, spec.theme ?? 'default'), runDir, formats: c.formats });
-    c.direction = { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
+    c.direction = voicedDirection(c, spec);
   }
   let clips = [];
   try {
     fs.mkdirSync(path.join(runDir, 'audio'), { recursive: true });
-    clips = prepareClipAudio({ spec, runDir });
+    // a preview cuts its own copies: a full render running now reads the ones in audio/
+    clips = prepareClipAudio({ spec, runDir, temporary: preview });
   } catch (err) {
     return write(runDir, { ...base, status: 'failed', step: 'audio', message: err.message, next: 'Check the clip media (run aav ingest again if needed).' });
   }
@@ -127,7 +134,9 @@ export async function renderRun(target, opts = {}) {
     try {
       const fps = spec.format.fps ?? 30;
       const duration = spec.scenes.reduce((n, s) => n + sceneFrames(s.duration, fps), 0) / fps;
-      wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration, runDir, out: path.join(runDir, 'audio', preview ? 'preview.wav' : voice ? 'narration.wav' : 'mix.wav') });
+      const mixed = preview ? partialName('preview.wav') : voice ? 'narration.wav' : 'mix.wav';
+      wav = mixNarration({ timeline: voice?.timeline ?? [], clips, duration, runDir, out: path.join(runDir, 'audio', mixed) });
+      if (preview) for (const x of clips) fs.rmSync(path.join(runDir, x.file), { force: true });
     } catch (err) {
       return write(runDir, { ...base, status: 'failed', step: 'voice', message: err.message, next: 'See logs/voice.log.' });
     }
@@ -231,7 +240,7 @@ async function renderPreview({ c, spec, runDir, formats, main, engine, opts, wav
   let sound = null;
   if (wav) {
     const { rate, samples } = readWav(wav);
-    sound = path.join(runDir, 'audio', 'preview.wav');
+    sound = wav; // this preview's own file: cut down to the scene
     writeWav(sound, samples.slice(Math.round((before / fps) * rate), Math.round(((before + frames[index]) / fps) * rate)), rate);
   }
   const theme = loadTheme(c.kit, spec.theme ?? 'default');
@@ -245,6 +254,7 @@ async function renderPreview({ c, spec, runDir, formats, main, engine, opts, wav
       const isMain = format.name === main.name;
       const out = path.resolve(isMain && opts.output ? opts.output : path.join(runDir, 'preview', `${opts.scene}${isMain ? '' : `-${format.name}`}.mp4`));
       joinSegments({ segments, out, wav: sound, theme, width: format.width, height: format.height, fps, quality: opts.quality, startFrame: before, totalFrames: total });
+      releaseSegments(segmentDir(runDir, format.name));
       previews.push(out);
     }
   } finally {
