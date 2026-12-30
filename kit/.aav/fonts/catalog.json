@@ -1,0 +1,181 @@
+{
+  "subsets": [
+    "latin",
+    "latin-ext"
+  ],
+  "families": [
+    {
+      "family": "Inter",
+      "slug": "inter",
+      "category": "sans",
+      "license": "OFL-1.1",
+      "source": "engine",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "JetBrains Mono",
+      "slug": "jetbrains-mono",
+      "category": "mono",
+      "license": "OFL-1.1",
+      "source": "engine",
+      "weights": [
+        400,
+        700
+      ]
+    },
+    {
+      "family": "Roboto",
+      "slug": "roboto",
+      "category": "sans",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/roboto@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "DM Sans",
+      "slug": "dm-sans",
+      "category": "sans",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/dm-sans@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "IBM Plex Sans",
+      "slug": "ibm-plex-sans",
+      "category": "sans",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/ibm-plex-sans@6.0.1",
+      "weights": [
+        400,
+        600,
+        700
+      ]
+    },
+    {
+      "family": "Source Sans 3",
+      "slug": "source-sans-3",
+      "category": "sans",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/source-sans-3@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "Lora",
+      "slug": "lora",
+      "category": "serif",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/lora@6.0.1",
+      "weights": [
+        400,
+        600,
+        700
+      ]
+    },
+    {
+      "family": "Merriweather",
+      "slug": "merriweather",
+      "category": "serif",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/merriweather@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "Playfair Display",
+      "slug": "playfair-display",
+      "category": "serif",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/playfair-display@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "Space Grotesk",
+      "slug": "space-grotesk",
+      "category": "display",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/space-grotesk@6.0.1",
+      "weights": [
+        400,
+        600,
+        700
+      ]
+    },
+    {
+      "family": "Montserrat",
+      "slug": "montserrat",
+      "category": "display",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/montserrat@6.0.1",
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "Oswald",
+      "slug": "oswald",
+      "category": "display",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/oswald@6.0.1",
+      "weights": [
+        400,
+        600,
+        700
+      ]
+    },
+    {
+      "family": "IBM Plex Mono",
+      "slug": "ibm-plex-mono",
+      "category": "mono",
+      "license": "OFL-1.1",
+      "source": "kit",
+      "package": "@fontsource/ibm-plex-mono@6.0.1",
+      "weights": [
+        400,
+        600,
+        700
+      ]
+    }
+  ]
+}

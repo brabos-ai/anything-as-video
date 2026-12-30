@@ -115,7 +115,7 @@ test('compose: whiteboard scenes become a hand-drawn SVG with the local Virgil f
   const html = fs.readFileSync(path.join(run, 'composition', 'index.html'), 'utf8');
   for (const cls of ['sk-board', 'sk-cam', 'sk-draw']) assert.ok(html.includes(cls), `missing ${cls}`);
   assert.match(html, /font-family:'Virgil'/);
-  assert.ok(fs.readdirSync(path.join(run, 'composition', 'fonts')).some((f) => f.startsWith('virgil')));
+  assert.ok(fs.readdirSync(path.join(run, 'composition', 'assets', 'fonts')).some((f) => f.startsWith('virgil')));
   const urls = (html.match(/https?:\/\/[^"' )<]+/g) ?? []).filter((u) => !u.startsWith('http://www.w3.org/'));
   assert.deepEqual(urls, []);
 });

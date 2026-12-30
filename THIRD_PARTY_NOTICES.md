@@ -1,6 +1,6 @@
 # Third-party notices
 
-anything-as-video uses the packages below, with versions pinned in `package-lock.json` and in `kit/.aav/engine/package-lock.json`. The release zip carries only the aav code and the kit; the render dependencies are downloaded by `aav setup` straight from the npm registry.
+anything-as-video uses the packages below, with versions pinned in `package-lock.json` and in `kit/.aav/engine/package-lock.json`. The release zip carries only the aav code and the kit (which includes the fonts listed below); the render dependencies are downloaded by `aav setup` straight from the npm registry.
 
 | Package | Version | License | Use |
 |---|---|---|---|
@@ -16,6 +16,24 @@ anything-as-video uses the packages below, with versions pinned in `package-lock
 | roughjs | 4.6.6 | MIT | hand-drawn strokes and fills in `MindMapScene` and `GraphScene` |
 | @fontsource/virgil | 5.2.2 | OFL-1.1 | Virgil handwriting font (Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil), embedded locally in whiteboard scenes |
 | chrome-headless-shell | downloaded by HyperFrames | BSD-3-Clause and others (Chromium) | headless browser for rendering |
+
+## Fonts in the kit
+
+The release zip carries the latin and latin-ext `.woff2` files of the families below, unmodified, in `kit/.aav/fonts/<family>/`, each folder with the family's `LICENSE` file (SIL Open Font License 1.1, with its copyright notice and Reserved Font Names). They come from the Fontsource packages listed. A video embeds only the families its theme uses.
+
+| Package | Version | License | Family |
+|---|---|---|---|
+| @fontsource/roboto | 6.0.1 | OFL-1.1 | Roboto |
+| @fontsource/dm-sans | 6.0.1 | OFL-1.1 | DM Sans |
+| @fontsource/ibm-plex-sans | 6.0.1 | OFL-1.1 | IBM Plex Sans |
+| @fontsource/source-sans-3 | 6.0.1 | OFL-1.1 | Source Sans 3 |
+| @fontsource/lora | 6.0.1 | OFL-1.1 | Lora |
+| @fontsource/merriweather | 6.0.1 | OFL-1.1 | Merriweather |
+| @fontsource/playfair-display | 6.0.1 | OFL-1.1 | Playfair Display |
+| @fontsource/space-grotesk | 6.0.1 | OFL-1.1 | Space Grotesk |
+| @fontsource/montserrat | 6.0.1 | OFL-1.1 | Montserrat |
+| @fontsource/oswald | 6.0.1 | OFL-1.1 | Oswald |
+| @fontsource/ibm-plex-mono | 6.0.1 | OFL-1.1 | IBM Plex Mono |
 
 Indirect dependencies with licenses that need attention, all used unmodified and not redistributed in the release zip:
 

@@ -22,7 +22,7 @@ import { voiceDir } from '../cli/src/lib/voice.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AAV = path.join(ROOT, 'cli', 'bin', 'aav.mjs');
 const KIT = path.join(ROOT, 'kit', '.aav');
-const STAGES = ['plan', 'voice','audio', 'compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'qa'];
+const STAGES = ['plan', 'voice','audio', 'compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'backgroundContrast', 'qa'];
 const TOUR = ['tour-first', 'tour-nochange', 'tour-title', 'tour-narration'];
 const CLIP = ['clip-first', 'clip-nochange'];
 const ALL = [...TOUR, 'short16', 'parallel', ...CLIP];
