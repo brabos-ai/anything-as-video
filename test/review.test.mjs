@@ -219,9 +219,22 @@ test('aav review: frames with the speech, a sheet per scene, suspects, rounds; a
   assert.match(md, /## Checklist/);
   assert.match(md, /## Pointing effects/);
   assert.match(md, /\*\*camera-bounce\*\*/);
-  // the same video again is the same round; a new render is the next one
-  assert.equal(json(aav(['review', run, '--json'], { env })).round, 1);
-  const again = aav(['render', run, '--quality', 'draft', '--json'], { env, timeout: 900000 });
-  assert.equal(json(again).status, 'done', again.out);
-  assert.equal(json(aav(['review', run, '--json'], { env })).round, 2);
+  // the same video again is the same round, also after a render with no changes, which keeps it;
+  // a render that makes a new video is the next one
+  const round = () => json(aav(['review', run, '--json'], { env })).round;
+  const render = () => {
+    const out = aav(['render', run, '--quality', 'draft', '--json'], { env, timeout: 900000 });
+    assert.equal(json(out).status, 'done', out.out);
+  };
+  const video = () => fs.readFileSync(path.join(run, 'video.mp4'));
+  assert.equal(round(), 1);
+  const before = video();
+  render();
+  assert.deepEqual(video(), before, 'a render with no changes keeps the video');
+  assert.equal(round(), 1);
+  s.scenes[0].props.highlights[0].label = 'Create button';
+  fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(s));
+  render();
+  assert.notDeepEqual(video(), before, 'a changed label makes a new video');
+  assert.equal(round(), 2);
 });

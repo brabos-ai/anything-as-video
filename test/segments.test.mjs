@@ -194,7 +194,7 @@ test('join keeps every frame and QA catches a shifted scene or speech', { skip, 
   const segments = await build(spec, run, { format, renderScene: fakeRender(fps, { pattern: (w) => `testsrc2=s=${w.width}x${w.height}:r=${fps},drawbox=x=${(n % 6) * 45}:y=${Math.floor(n++ / 6) * 90 + 20}:w=60:h=60:color=white:t=fill` }) });
   const wav = mixNarration({ timeline: voice.timeline, duration: total / fps, runDir: run, out: path.join(run, 'audio', 'narration.wav') });
   const video = path.join(run, 'video.mp4');
-  joinSegments({ segments, out: video, wav, theme: loadTheme(KIT), width: 320, height: 320, fps });
+  await joinSegments({ segments, out: video, wav, theme: loadTheme(KIT), width: 320, height: 320, fps });
   writeSegmentIndex({ runDir: run, formatName: format.name, segments, fps, width: 320, height: 320 });
   assert.equal(readSegmentIndex(run, format.name).scenes.length, 12);
 

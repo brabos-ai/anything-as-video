@@ -6,6 +6,7 @@
  * AAV_TEST_GATE=<prefix> holds the render in the middle: writes <prefix>.ready (its pid) and waits for <prefix>.go.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -31,7 +32,10 @@ if (gate) {
 // what a real render still needs at the end: its composition and its own temporary folder
 fs.accessSync(path.join(compDir, 'index.html'));
 fs.accessSync(work);
-const r = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${attr('width')}x${attr('height')}:r=${fps}`,
+// a tint from the composition, so that a change of content changes the picture. Tagged bt709 like a real
+// render: with untagged input the join converts the colors and the frames no longer match
+const hue = createHash('sha256').update(html).digest().readUInt16BE(0) % 360;
+const r = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${attr('width')}x${attr('height')}:r=${fps},hue=h=${hue},format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv`,
   '-frames:v', String(Math.round(attr('duration') * fps)), '-c:v', 'libx264', '-preset', 'ultrafast', '-bf', '0', '-pix_fmt', 'yuv420p', out], { stdio: 'inherit' });
 fs.rmSync(work, { recursive: true, force: true });
 process.exit(r.status ?? 1);
