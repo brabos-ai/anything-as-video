@@ -54,7 +54,7 @@ export function voicedDirection(c, spec) {
   return { ...d, warnings: d.warnings.filter((w) => w.rule !== 'narration-fits') };
 }
 
-const STAGES = ['compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'qa'];
+const STAGES = ['compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'backgroundContrast', 'qa'];
 /** Milliseconds to the seconds of result.json's timings, with 3 decimals so per-scene sums do not drift. */
 const secs = (ms) => Math.round(ms) / 1000;
 
@@ -257,7 +257,7 @@ async function renderFormat({ c, spec, runDir, outDir, format, engine, opts, voi
   }
   const isolated = Boolean(opts.offline);
   const fit = await timed(times, 'textFit', () => textFit({ runDir, engine, compDir: composed.compDir, zones: format.zones, warnZones: format.warnZones }));
-  const contrast = hasAgentBackground(spec) ? await timed(times, 'textFit', () => backgroundContrast({ runDir, engine, compDir: composed.compDir, fps: composed.fps })) : null;
+  const contrast = hasAgentBackground(spec) ? await timed(times, 'backgroundContrast', () => backgroundContrast({ runDir, engine, compDir: composed.compDir, fps: composed.fps })) : null;
   const report = await timed(times, 'qa', () => qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit, textFit: fit, contrast, format, outDir }));
   return {
     name: format.name,
