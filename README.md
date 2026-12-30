@@ -280,6 +280,10 @@ A format (`kit/.aav/direction/formats.md`) is a starting point, not a mold. Each
 
 The person's own material comes in with `aav ingest --role material` (several files, a folder or `--list` with one file per line and what it shows). It keeps its source and sha256 but is not quoted: the plan puts it in a `MediaScene` (zoom and label on a detail, a video paused on a keyframe with `pauseAt`), as the `TitleScene` logo, as a scene `background`, or as the screen of a `UIDemoScene` without running a capture. `examples/specs/valid/mixed` shows all of it.
 
+### Colors, fonts and backgrounds
+
+The agent picks the look from the subject. `theme` takes a theme name or an inline object with `colors` and `fonts` (the rest comes from the default theme), and `aav fonts` lists the embedded families. `background`, for the whole video or one scene, takes `css` and inline `svg` drawn behind the content: scoped so it cannot touch the scene, animated with CSS only, using the theme colors as `var(--accent)`, with nothing loaded from outside and up to 64 KB. `aav spec validate` checks both, and render QA measures the contrast of the text over the background pixels. The `aav-plan` skill describes the contract.
+
 ### Screen capture
 
 `aav capture` opens the system in a local Chromium with Playwright, follows a script of steps (open, click, type, wait, take a screenshot) and records the whole flow as MP4, with a fixed viewport. The script follows `kit/.aav/schemas/capture.schema.json`; the full example is `examples/demo-app/capture.json`. By default the browser only talks to the app itself and blocks everything else. Password fields, `[data-aav-mask]` and steps with `"secret": true` are masked in screenshots and in the recording, and the value never goes into the run files. Use test data; for a value that cannot live in the script, use `"valueEnv"`.

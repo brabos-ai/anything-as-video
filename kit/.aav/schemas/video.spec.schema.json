@@ -239,9 +239,63 @@
       }
     },
     "theme": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$",
-      "default": "default"
+      "description": "A named theme (themes/custom/<name>.json or themes/<name>.json), or an inline theme: any colors, fonts and text pairs on top of the default theme.",
+      "default": "default",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "colors": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "description": "bg, surface, surface2, ink, muted, accent, accent2, good, bad, badge, badgeInk, captionBg, addBg, delBg, highlight; also ok, warn, danger for backgrounds"
+            },
+            "fonts": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "display": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "mono": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              },
+              "description": "families listed by aav fonts"
+            },
+            "textPairs": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "description": "extra [text color, background color] pairs checked for contrast, on top of the default ones"
+            }
+          }
+        }
+      ]
+    },
+    "background": {
+      "$ref": "#/$defs/agentBackground",
+      "description": "Background written by the agent for the whole video, behind every scene that does not set its own."
     },
     "voice": {
       "type": [
@@ -363,6 +417,21 @@
     }
   },
   "$defs": {
+    "agentBackground": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "css": {
+          "type": "string",
+          "description": "CSS scoped to the background layer (:root, html and body mean the layer itself)"
+        },
+        "svg": {
+          "type": "string",
+          "description": "inline <svg> elements placed in the background layer"
+        }
+      }
+    },
     "localPath": {
       "type": "string",
       "minLength": 1,
@@ -640,10 +709,32 @@
         "background": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "media"
+          "anyOf": [
+            {
+              "required": [
+                "media"
+              ]
+            },
+            {
+              "required": [
+                "css"
+              ]
+            },
+            {
+              "required": [
+                "svg"
+              ]
+            }
           ],
-          "description": "The user's picture or video behind the scene, dimmed",
+          "dependentRequired": {
+            "dim": [
+              "media"
+            ],
+            "mediaStart": [
+              "media"
+            ]
+          },
+          "description": "Behind the scene: the user's picture or video, dimmed, and/or a background written by the agent in css and svg. It replaces the video-level background for this scene.",
           "properties": {
             "media": {
               "type": "string",
@@ -659,6 +750,14 @@
               "type": "number",
               "minimum": 0,
               "description": "second of the video where the background starts"
+            },
+            "css": {
+              "type": "string",
+              "description": "CSS scoped to the background layer (:root, html and body mean the layer itself)"
+            },
+            "svg": {
+              "type": "string",
+              "description": "inline <svg> elements placed in the background layer"
             }
           }
         }

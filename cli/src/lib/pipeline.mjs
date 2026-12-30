@@ -11,6 +11,8 @@ import { buildSegments, hyperframesRenderer, joinSegments, partialName, releaseS
 import { quantizeSpec, sceneFrames } from './timing.mjs';
 import { qaVideo } from './qa.mjs';
 import { textFit } from './text-fit.mjs';
+import { backgroundContrast } from './bg-contrast.mjs';
+import { hasAgentBackground } from './background.mjs';
 import { mixNarration, prepareClipAudio, prepareNarration, readWav, writeWav } from './voice.mjs';
 import { totalDuration } from './spec.mjs';
 import { specFormats } from './format.mjs';
@@ -255,7 +257,8 @@ async function renderFormat({ c, spec, runDir, outDir, format, engine, opts, voi
   }
   const isolated = Boolean(opts.offline);
   const fit = await timed(times, 'textFit', () => textFit({ runDir, engine, compDir: composed.compDir, zones: format.zones, warnZones: format.warnZones }));
-  const report = await timed(times, 'qa', () => qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit, textFit: fit, format, outDir }));
+  const contrast = hasAgentBackground(spec) ? await timed(times, 'textFit', () => backgroundContrast({ runDir, engine, compDir: composed.compDir, fps: composed.fps })) : null;
+  const report = await timed(times, 'qa', () => qaVideo({ spec, runDir, video: out, direction: c.direction, voice, clips, kit: c.kit, textFit: fit, contrast, format, outDir }));
   return {
     name: format.name,
     label: format.label,

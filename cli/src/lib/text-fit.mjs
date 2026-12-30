@@ -107,7 +107,8 @@ function measure({ minGap, zones = [], warnZones = [] }) {
   const placed = [];
   for (const el of root.querySelectorAll('*')) {
     const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-    if (!texts.length || el.closest('.sk-board') || hidden(el)) continue;
+    // the agent's background is decoration behind the scene: its own text is not checked
+    if (!texts.length || el.closest('.sk-board, .aav-agent-bg') || hidden(el)) continue;
     const rects = [];
     for (const n of texts) {
       const range = document.createRange();
@@ -205,7 +206,7 @@ function measureSketch({ root, unit, issues }) {
   const gap = 6 * unit;
   for (const board of root.querySelectorAll('.sk-board')) {
     const cam = board.querySelector('.sk-cam[data-sk-states]');
-    if (!cam) continue;
+    if (!cam || board.closest('.aav-agent-bg')) continue;
     const scene = board.closest('.aav-scene')?.id?.replace(/^scene-/, '') ?? null;
     const states = JSON.parse(cam.getAttribute('data-sk-states'));
     const label = (t) => t.textContent.trim().replace(/\s+/g, ' ').slice(0, 60);

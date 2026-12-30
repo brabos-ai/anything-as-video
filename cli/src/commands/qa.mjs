@@ -4,6 +4,8 @@ import { check, voicedDirection } from '../lib/pipeline.mjs';
 import { qaVideo } from '../lib/qa.mjs';
 import { resolveEngine } from '../lib/engine.mjs';
 import { textFit } from '../lib/text-fit.mjs';
+import { backgroundContrast } from '../lib/bg-contrast.mjs';
+import { hasAgentBackground } from '../lib/background.mjs';
 import { formatIssues } from './spec.mjs';
 import { exists } from '../lib/util.mjs';
 import { specFormats } from '../lib/format.mjs';
@@ -51,7 +53,8 @@ export async function run(v, pos) {
   const reports = [];
   for (const t of targets) {
     const fit = await textFit({ runDir: c.runDir, engine, compDir: path.join(t.outDir, 'composition'), zones: t.format.zones, warnZones: t.format.warnZones });
-    const report = qaVideo({ spec, runDir: c.runDir, video: t.video, direction: c.direction, kit: c.kit, textFit: fit, format: t.format, outDir: t.outDir });
+    const contrast = hasAgentBackground(spec) ? await backgroundContrast({ runDir: c.runDir, engine, compDir: path.join(t.outDir, 'composition'), fps: spec.format.fps ?? 30 }) : null;
+    const report = qaVideo({ spec, runDir: c.runDir, video: t.video, direction: c.direction, kit: c.kit, textFit: fit, contrast, format: t.format, outDir: t.outDir });
     reports.push({ ...t, report });
   }
   const lines = [];

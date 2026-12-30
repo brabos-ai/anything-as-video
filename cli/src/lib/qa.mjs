@@ -7,6 +7,7 @@ import { findSecrets } from './secrets.mjs';
 import { defaultVoice, voiceInfo } from './voice.mjs';
 import { SKETCH_SCENES, sketchFrameTimes } from './sketch.mjs';
 import { describeTextFit } from './text-fit.mjs';
+import { describeContrast } from './bg-contrast.mjs';
 import { syncChecks } from './sync-qa.mjs';
 
 export function probe(file) {
@@ -111,7 +112,7 @@ function voiceLanguageCheck({ spec, runDir, voice, kit, add }) {
  * Full video QA: file, decoding, frames and secrets.
  * The direction lint is included too (result already computed by the caller).
  */
-export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null, textFit = null, format = null, outDir = null }) {
+export function qaVideo({ spec, runDir, video, direction, voice = null, clips = [], kit = null, textFit = null, contrast = null, format = null, outDir = null }) {
   const checks = [];
   const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, level, detail });
   const expected = format ?? resolveFormat(spec.format, kit);
@@ -161,6 +162,8 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     const level = textFit.skipped ? 'warning' : errors.length ? 'error' : textFit.issues.length ? 'warning' : 'error';
     add('text-fit', !textFit.skipped && textFit.issues.length === 0, describeTextFit(textFit), level);
   }
+  // text over a background the agent wrote, measured on the pixels
+  if (contrast) add('background-contrast', !contrast.skipped && contrast.failures.length === 0, describeContrast(contrast), contrast.skipped ? 'warning' : 'error');
   const secrets = scanSecrets(runDir, workDir);
   add('secrets', secrets.length === 0, secrets.length ? `possible secret in: ${[...new Set(secrets.map((s) => `${s.file} (${s.pattern})`))].join(', ')}` : 'no secret pattern');
   if (direction) add('direction', direction.ok, direction.ok ? `${direction.warnings.length} direction warnings` : `${direction.errors.length} direction errors`);
@@ -175,6 +178,7 @@ export function qaVideo({ spec, runDir, video, direction, voice = null, clips = 
     contactSheet: frames?.sheet ?? null,
     secrets,
     textFit: textFit ?? null,
+    ...(contrast ? { backgroundContrast: contrast } : {}),
     probe: info && !info.error ? { duration: Number(info.format.duration), size: Number(info.format.size), streams: info.streams.map((s) => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height, pix_fmt: s.pix_fmt, fps: s.avg_frame_rate })) } : null,
     at: new Date().toISOString(),
   };

@@ -89,7 +89,7 @@ export function lintDirection(spec, { kit, theme, runDir = null, formats = null 
   spec.scenes.forEach((s, i) => {
     const p = s.props;
     if (s.recipe !== undefined && !R.recipes[s.recipe]) add('recipe-known', s, `scene recipe "${s.recipe}" is not in direction/formats.md`);
-    if (s.background) {
+    if (s.background?.media !== undefined) {
       const dim = s.background.dim ?? 0.72;
       const min = rules['background-dim']?.min ?? 0.55;
       if (dim < min) add('background-dim', s, `background dimmed ${dim} (min ${min}): the text over it gets hard to read`);

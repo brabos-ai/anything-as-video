@@ -18,8 +18,9 @@ import * as formats from './commands/formats.mjs';
 import * as capture from './commands/capture.mjs';
 import * as ingest from './commands/ingest.mjs';
 import * as source from './commands/source.mjs';
+import * as fonts from './commands/fonts.mjs';
 
-const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, review, formats, diagram, capture, ingest, source };
+const COMMANDS = { install, update, uninstall, validate, doctor, config, setup, plan, spec, compose, render, qa, review, formats, fonts, diagram, capture, ingest, source };
 
 const COMMON = { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 

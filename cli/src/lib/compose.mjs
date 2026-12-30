@@ -3,7 +3,9 @@ import path from 'node:path';
 import { AavError, copyFile, escapeHtml as esc, writeText } from './util.mjs';
 import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
-import { fontFiles, handFontFile, loadRough, loadShiki } from './engine.mjs';
+import { handFontFile, loadRough, loadShiki } from './engine.mjs';
+import { themeFontFiles } from './fonts.mjs';
+import { effectiveBackground, isAgentBackground, renderBackground } from './background.mjs';
 import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
 import { nodeFill } from '../scenes/sketch-board.mjs';
 import { captionCues, quantizeSpec, sceneFrames, wordCaptionCues } from './timing.mjs';
@@ -158,19 +160,15 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
   fs.rmSync(compDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(compDir, 'assets'), { recursive: true });
 
-  // Local fonts
-  const fonts = fontFiles(engine);
+  // Local fonts: only the families the theme uses
   const faces = [];
-  for (const [kind, list] of Object.entries(fonts)) {
-    const family = kind === 'display' ? theme.fonts.display : theme.fonts.mono;
-    for (const f of list) {
-      const name = path.basename(f.file);
-      copyFile(f.file, path.join(compDir, 'fonts', name));
-      const range = f.subset === 'latin'
-        ? 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
-        : 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
-      faces.push(`@font-face{font-family:'${family}';font-style:normal;font-weight:${f.weight};font-display:block;src:url('fonts/${name}') format('woff2');unicode-range:${range}}`);
-    }
+  for (const f of themeFontFiles({ kit, engine, theme })) {
+    const name = path.basename(f.file);
+    copyFile(f.file, path.join(compDir, 'assets', 'fonts', name));
+    const range = f.subset === 'latin'
+      ? 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+      : 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+    faces.push(`@font-face{font-family:'${f.family}';font-style:normal;font-weight:${f.weight};font-display:block;src:url('assets/fonts/${name}') format('woff2');unicode-range:${range}}`);
   }
 
   // Whiteboard scenes: hand-drawn font and roughjs, only when the video has one
@@ -180,8 +178,8 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
     rough = await loadRough(engine);
     const hand = handFontFile(engine);
     if (hand) {
-      copyFile(hand, path.join(compDir, 'fonts', path.basename(hand)));
-      faces.push(`@font-face{font-family:'Virgil';font-style:normal;font-weight:400;font-display:block;src:url('fonts/${path.basename(hand)}') format('woff2')}`);
+      copyFile(hand, path.join(compDir, 'assets', 'fonts', path.basename(hand)));
+      faces.push(`@font-face{font-family:'Virgil';font-style:normal;font-weight:400;font-display:block;src:url('assets/fonts/${path.basename(hand)}') format('woff2')}`);
     }
   }
 
@@ -303,6 +301,7 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
     const start = secs(t);
     // Background: the user's photo or video behind any scene, dimmed so the text stays readable.
     let bg = '';
+    const effective = effectiveBackground(spec, scene);
     if (scene.background?.media && assetSrc.has(scene.background.media)) {
       const b = scene.background;
       const m = media(b.media) ?? {};
@@ -319,6 +318,12 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
         css.push(`@keyframes ${cls}-bgkb{from{transform:scale(1.02)}to{transform:scale(1.09)}}`);
       }
       bg = `<div class="aav-bg"${trStyle ? ` style="${trStyle}"` : ''}>${layer}<div class="aav-bg-dim" style="opacity:${dim}"></div></div>\n`;
+    }
+    // The agent's own background (css/svg), the scene's or else the video's, above any photo or video
+    if (isAgentBackground(effective)) {
+      const layer = renderBackground(effective, { cls, colors: theme.colors, style: trStyle });
+      css.push(layer.css);
+      bg += `${layer.html}\n`;
     }
     // Dive into a board node and back: the node's color covers the cut between the board and its detail.
     const portals = [];
