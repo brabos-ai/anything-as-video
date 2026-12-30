@@ -3,7 +3,7 @@
  * one scene (scene.background). This module checks them (size and what they may contain) and turns
  * one into the layer behind a scene, scoped so it cannot touch the scene's content.
  */
-import { CssError, keyframeNames, parseCss, renameDeclarations, renameUrls, scopeCss } from './css-scope.mjs';
+import { CssError, keyframeNames, parseCss, renameDeclarations, renameUrls, scopeCss, splitTop } from './css-scope.mjs';
 
 export const MAX_BACKGROUND_BYTES = 65536;
 
@@ -248,6 +248,64 @@ export function backgroundErrors(bg, where) {
     if (hit) errors.push(`${where}: background.${field}: ${hit.message} in "${hit.snippet}"`);
   }
   return errors;
+}
+
+/** CSS text of one background: the css field and every <style> of the svg. */
+function styleSheets(bg) {
+  const tokens = bg.svg ? parseSvg(lines(bg.svg)) : [];
+  return [lines(bg.css) ?? '', ...tokens.filter((t) => t.type === 'text' && t.parent === 'style').map((t) => decodeEntities(t.text))];
+}
+
+const TRANSFORM_PROPERTY = /^(-webkit-)?(transform|translate|rotate|scale)$/;
+
+/** Every transform, translate, rotate and scale declaration of a (valid) background: [{ prop, value, keyframes }]. */
+export function transformDeclarations(bg) {
+  const out = [];
+  const read = (body, keyframes) => {
+    for (const decl of splitTop(body, ';')) {
+      const colon = decl.indexOf(':');
+      if (colon < 0) continue;
+      const prop = unescapeCss(decl.slice(0, colon)).trim().toLowerCase();
+      if (prop === 'all' || TRANSFORM_PROPERTY.test(prop)) out.push({ prop: prop.replace('-webkit-', ''), value: decl.slice(colon + 1).trim(), keyframes });
+    }
+  };
+  const walk = (rules, keyframes) => {
+    for (const r of rules) {
+      if (r.rules) walk(r.rules, keyframes || Boolean(r.name));
+      else read(r.body, keyframes);
+    }
+  };
+  for (const css of styleSheets(bg)) walk(parseCss(css), false);
+  const tokens = bg.svg ? parseSvg(lines(bg.svg)) : [];
+  for (const t of tokens) for (const a of t.attrs ?? []) if (a.name.toLowerCase() === 'style') read(decodeEntities(a.raw), false);
+  return out;
+}
+
+/** Whether a (valid) background has keyframes that move or scale something: transform, translate, rotate or scale. */
+export const animatesTransform = (bg) => transformDeclarations(bg).some((d) => d.keyframes);
+
+const FUNCTION_3D = /(?<![\w-])(translate3d|translatez|rotate3d|rotatex|rotatey|rotatez|scale3d|scalez|matrix3d|perspective)\s*\(/i;
+
+/** Whether a value of transform, or of the individual translate, rotate and scale, is a 3D one. */
+export function is3dTransform(prop, value) {
+  const v = unescapeCss(value).replace(/!\s*important\s*$/i, '').trim().toLowerCase();
+  if (prop === 'transform') return FUNCTION_3D.test(v);
+  if (v === 'none') return false;
+  const parts = [];
+  let depth = 0;
+  let part = '';
+  for (const c of v) {
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    if (/\s/.test(c) && !depth) {
+      if (part) parts.push(part);
+      part = '';
+    } else part += c;
+  }
+  if (part) parts.push(part);
+  // rotate: an axis other than z; translate and scale: a third (depth) component
+  if (prop === 'rotate') return parts.length > 1 && !/^(z \S+|\S+ z|0 0 1 \S+)$/.test(parts.join(' '));
+  return (prop === 'translate' || prop === 'scale') && parts.length > 2;
 }
 
 // inline and !important: the layer stays behind the scene whatever the background's own CSS says.

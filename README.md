@@ -282,7 +282,7 @@ The person's own material comes in with `aav ingest --role material` (several fi
 
 ### Colors, fonts and backgrounds
 
-The agent picks the look from the subject. `theme` takes a theme name or an inline object with `colors` and `fonts` (the rest comes from the default theme), and `aav fonts` lists the embedded families. `background`, for the whole video or one scene, takes `css` and inline `svg` drawn behind the content: scoped so it cannot touch the scene, animated with CSS only, using the theme colors as `var(--accent)`, with nothing loaded from outside and up to 64 KB. `aav spec validate` checks both, and render QA measures the contrast of the text over the background pixels. The `aav-plan` skill describes the contract.
+The agent picks the look from the subject. `theme` takes a theme name or an inline object with `colors` and `fonts` (the rest comes from the default theme), and `aav fonts` lists the embedded families. `background`, for the whole video or one scene, takes `css` and inline `svg` drawn behind the content: scoped so it cannot touch the scene, animated with CSS only, using the theme colors as `var(--accent)`, with nothing loaded from outside and up to 64 KB. Shapes that zoom stay sharp; a 3D transform on a moving element is refused, with the 2D form to use. `aav spec validate` checks both, and render QA measures the contrast of the text over the background pixels. The `aav-plan` skill describes the contract.
 
 ### Screen capture
 

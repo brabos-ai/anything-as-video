@@ -10,8 +10,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ROOT, aav, copySpec, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
+import { background3dErrors } from '../cli/src/lib/bg-3d.mjs';
 import { backgroundContrast } from '../cli/src/lib/bg-contrast.mjs';
-import { MAX_BACKGROUND_BYTES, backgroundErrors, renderBackground } from '../cli/src/lib/background.mjs';
+import { MAX_BACKGROUND_BYTES, animatesTransform, backgroundErrors, is3dTransform, renderBackground } from '../cli/src/lib/background.mjs';
 import { compose } from '../cli/src/lib/compose.mjs';
 import { scopeCss } from '../cli/src/lib/css-scope.mjs';
 import { browserExecutable, loadPlaywright, resolveEngine } from '../cli/src/lib/engine.mjs';
@@ -262,11 +263,14 @@ test('a background animation starts with its scene and two loads give the same f
       await page.waitForTimeout(wait);
       const seek = await hyperframes(page);
       const out = [];
-      for (const t of [0, 0.5, 1.25, 2.5]) {
+      for (const [t, orb, bar] of [[0, 0, 0], [0.5, 50, 100], [1.25, 125, 50], [2.5, 150, 100]]) {
         await seek(t);
-        const times = await page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('.aav-agent-bg')).map((a) => Math.round(a.currentTime)));
+        const x = await page.evaluate(() => {
+          const layer = document.querySelector('.aav-agent-bg');
+          return [getComputedStyle(layer.querySelector('.orb')), getComputedStyle(layer, '::after')].map((cs) => Math.round(new DOMMatrix(cs.transform).e));
+        });
         // the svg element and the pseudo-element, both at the scene's time
-        assert.deepEqual(times, [t * 1000, t * 1000], `t=${t}`);
+        assert.deepEqual(x, [orb, bar], `t=${t}`);
         out.push(createHash('sha256').update(await page.screenshot()).digest('hex'));
       }
       return out;
@@ -311,6 +315,227 @@ test('two real renders of an animated background give the same frames', { skip: 
   const second = frames();
   assert.equal(first.length, Math.round(list.duration * spec.format.fps));
   assert.deepEqual(first.flatMap((h, i) => (h === second[i] ? [] : [i])), [], 'frames that differ between the two renders');
+});
+
+// ---------------------------------------------------------------- zoom
+
+const liveAnimations = (page) => page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('.aav-agent-bg')).length);
+const ZOOM = '@keyframes z{to{transform:scale(3)}}';
+
+test('the sharp zoom script goes only into scenes whose background moves or scales', { skip }, async () => {
+  const script = /<script data-aav-sharp-zoom>/;
+  const fade = { css: ':root{animation:o 1s infinite alternate} @keyframes o{to{opacity:.5}}' };
+  assert.doesNotMatch((await composed(baseSpec())).html, script, 'no background');
+  assert.doesNotMatch((await composed(baseSpec({ background: fade }))).html, script, 'only opacity');
+  const spec = baseSpec({ background: fade });
+  spec.scenes[1].background = { svg: `<svg><style>${ZOOM} circle{animation:z 1s}</style><circle r="4"/></svg>` };
+  for (const [i, scene] of spec.scenes.entries()) assert.equal(script.test((await composed(spec, { only: i })).html), i === 1, scene.id);
+  for (const css of ['@keyframes k{to{scale:2}}', '@keyframes k{to{translate:2px}}', '@media (min-width:1px){@keyframes k{50%{rotate:4deg}}}', '@-webkit-keyframes k{to{-webkit-transform:none}}']) assert.ok(animatesTransform({ css }), css);
+  assert.equal(animatesTransform({ css: 'a{transform:scale(2)} @keyframes k{to{opacity:0}}' }), false);
+});
+
+test('keyframes that no element uses for a transform leave the animations to the browser', { skip: skipBrowser, timeout: 180000 }, async () => {
+  const background = { css: `:root{animation:o 2s linear both} @keyframes o{to{opacity:.5}} ${ZOOM}` };
+  const c = await composed(baseSpec({ background }), { only: 0 });
+  await withPage(c.compDir, c.width, c.height, async (page) => {
+    const seek = await hyperframes(page);
+    await seek(1);
+    assert.equal(await liveAnimations(page), 1);
+  });
+});
+
+// Every way a transform can reach an element, one element each
+const MOVING = {
+  css: `.g{transform-box:fill-box;transform-origin:center}
+.c1{transform:rotate(30deg) translate(10px,0);animation:to3 4s linear both}
+.c2{transform:scale(2);animation:grow 4s linear 10s}
+.c3{animation:to3 4s linear both}
+.c5{transform:translate(20px,5px);animation:from2 4s linear both}
+.c6{transform:rotate(15deg);animation:mid 4s linear both}
+.c7{translate:5px 5px;animation:parts 4s linear both}
+.c8{animation:grow 4s linear both,slide 3s ease-in both}
+.c9{transform:translate(30px,0);animation:grow 4s linear both;animation-composition:add}
+.c10{transform:scale(2);animation:grow 4s linear both;animation-composition:accumulate}
+.c11{animation:spin 4s linear both}
+.c12{animation:pct 4s linear both}
+.c13{transform:translateX(var(--x,7px));animation:var 4s linear both}
+.c14{animation:grow 3s ease-in-out infinite alternate-reverse,fade 1s linear infinite alternate}
+:root::before{content:"";position:absolute;left:40px;top:250px;width:20px;height:20px;background:#38bdf8;transform:rotate(10deg);animation:to3 4s linear both}
+@keyframes to3{to{transform:scale(3)}}
+@keyframes from2{from{transform:scale(2)}}
+@keyframes mid{50%{transform:scale(2)}}
+@keyframes grow{from{transform:scale(1)}to{transform:scale(3)}}
+@keyframes slide{from{transform:translate(0,0)}to{transform:translate(40px,9px)}}
+@keyframes parts{to{scale:3;rotate:90deg;translate:30px 10px}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (min-width:100px){@keyframes pct{to{transform:translate(50%,-25%) scale(2)}}}
+@keyframes var{25%{--y:1px}to{--x:40px}}
+@keyframes fade{to{opacity:.2}}`,
+  svg: `<svg viewBox="0 0 640 360"><defs><rect id="d" class="g c1" width="20" height="20"/></defs><use href="#d" x="560" y="300"/>
+${[1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((n, i) => `<rect class="g c${n}" x="${40 + (i % 6) * 100}" y="${60 + Math.floor(i / 6) * 120}" width="20" height="20"/>`).join('')}
+<rect class="c3" transform="translate(300 300) rotate(10)" width="20" height="20"/></svg>`,
+};
+
+test('seeked through HyperFrames, a moving background is where the browser puts it, with nothing left to composite', { skip: skipBrowser, timeout: 180000 }, async () => {
+  const c = await composed(baseSpec({ background: MOVING, scenes: [title('one', { duration: 6 })] }), { only: 0 });
+  await withPage(c.compDir, c.width, c.height, async (page) => {
+    const where = () =>
+      page.evaluate(() => {
+        const layer = document.querySelector('.aav-agent-bg');
+        const shapes = [...layer.querySelectorAll('svg > rect, svg > use')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height, Number(getComputedStyle(e).opacity)];
+        });
+        const m = new DOMMatrix(getComputedStyle(layer, '::before').transform);
+        return [...shapes, [m.a, m.b, m.c, m.d, m.e, m.f]];
+      });
+    // on frames of the 24 fps video: HyperFrames snaps a seek to one
+    const times = [0, 0.5, 1.875, 2.75, 3.875, 5];
+    const native = [];
+    for (const t of times) {
+      await page.evaluate((ms) => document.getAnimations().forEach((a) => { if (a.effect.target.closest('.aav-agent-bg')) { a.pause(); a.currentTime = ms; } }), t * 1000);
+      native.push(await where());
+    }
+    const seek = await hyperframes(page);
+    // out of order, as the chunks of parallel workers are
+    for (const i of [3, 0, 5, 1, 4, 2, 3]) {
+      await seek(times[i]);
+      // the guard: without HyperFrames' hf-seek event the script does nothing, and the zoom is blurry again
+      assert.equal(await liveAnimations(page), 0, 'HyperFrames no longer sends "hf-seek" (cli/src/lib/bg-zoom.mjs)');
+      const got = await where();
+      got.forEach((values, k) => values.forEach((v, j) => assert.ok(Math.abs(v - native[i][k][j]) < 0.1, `t=${times[i]} shape ${k}: ${values} instead of ${native[i][k]}`)));
+    }
+  });
+});
+
+test('3D transforms on a background element that moves or scales are refused, and only those', { skip: skipBrowser, timeout: 300000 }, async () => {
+  const svg = '<svg viewBox="0 0 640 360"><circle class="a" r="10"/><rect class="b" width="10" height="10"/></svg>';
+  const z = `${ZOOM} `;
+  const refused = {
+    static: { css: `${z}.a{transform:translateZ(0);animation:z 1s}`, svg },
+    keyframe: { css: '@keyframes z{50%{transform:perspective(100px) scale(2)}} .a{animation:z 1s}', svg },
+    inline: { css: `${z}.a{animation:z 1s}`, svg: svg.replace('class="a"', 'class="a" style="transform:translate3d(0,0,0)"') },
+    style: { svg: svg.replace('<circle', `<style>${z}.a{animation:z 1s;transform:rotateX(1deg)}</style><circle`) },
+    pseudo: { css: `${z}:root::before{content:"";-webkit-transform:translateZ(0);animation:z 1s}` },
+    media: { css: `${z}.a{animation:z 1s} @media (min-width:600px){.a{transform:translateZ(0)}}`, svg },
+    var: { css: `:root{--a:40deg;--t:rotateY(var(--a))} @keyframes z{to{transform:var(--t)}} .a{animation:z 1s}`, svg },
+    otherKeyframe: { css: `@keyframes v{25%{--t:rotateY(40deg)}50%,to{--t:none}} ${z}.a{transform:var(--t);animation:v 1s,z 1s}`, svg },
+    otherAnimation: { css: `@keyframes v{50%{--t:rotateY(40deg)}} svg{animation:v 1s} ${z}.a{transform:var(--t);animation:z 1s 3s}`, svg },
+    translate: { css: '@keyframes z{to{scale:3}} .a{translate:1px 2px 3px;animation:z 1s}', svg },
+    rotate: { css: '@keyframes z{to{rotate:x 40deg}} .a{animation:z 1s}', svg },
+    scale: { css: '@keyframes z{to{scale:2 2 2}} .a{animation:z 1s}', svg },
+    selector: { css: `:root{--n:z} ${z}svg:has(.b) > :nth-child(1):not(.b){animation:var(--n) 1s;tr\\61 nsform:translate\\5A (0)}`, svg },
+  };
+  const accepted = {
+    otherElement: { css: `${z}@keyframes o{to{opacity:0}} .a{animation:z 1s} .b{animation:o 1s;transform:translateZ(0) rotateY(20deg)}`, svg },
+    still: { css: '.a{transform:translateZ(0);animation:o 1s} @keyframes o{to{opacity:0}} @keyframes f{to{transform:rotateY(180deg)}}', svg },
+    unmatched: { css: `${z}.a{animation:z 1s} .none{transform:translateZ(0)} @media (min-width:5000px){.a{transform:translateZ(0)}}`, svg },
+    overridden: { css: `${z}.a{transform:translateZ(0)} .a.a{transform:none;animation:z 1s}`, svg },
+    unusedVariable: { css: `:root{--d:translateZ(0)} ${z}.a{animation:z 1s;fill:var(--accent);transform:translate(var(--y,1px))} .b{transform:var(--d)}`, svg },
+    twoD: { css: '.a{animation:z 1s;rotate:30deg;translate:1px 2px;scale:2 2} @keyframes z{to{rotate:z 90deg;transform:matrix(1,0,0,1,0,0) scale(2) rotate(3deg)}}', svg },
+  };
+  const scenes = Object.entries({ ...refused, ...accepted }).map(([id, background]) => ({ id, background }));
+  for (const s of scenes) assert.deepEqual(backgroundErrors(s.background, s.id), [], s.id);
+  const errors = await background3dErrors({ scenes }, { formats: [{ width: 640, height: 360 }] });
+  assert.deepEqual([...new Set(errors.map((e) => e.message.match(/^scene (\w+)/)[1]))].sort(), Object.keys(refused).sort());
+  const unchecked = await background3dErrors({ scenes }, { formats: [], engine: null });
+  assert.ok(unchecked.length && unchecked.every((e) => e.code === 'background-3d-unchecked' && /aav setup/.test(e.message)));
+
+  const run = tmpDir('aav-vis-');
+  fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(baseSpec({ background: refused.static })));
+  const out = json(aav(['spec', 'validate', run, '--json']));
+  assert.equal(out.status, 'failed');
+  assert.match(out.schema.errors[0].message, /^scene one, two, three: the video background: 3D transform "transform: translateZ\(0(px)?\)" on <circle class="a">, .*Write it in 2D: translate\(<x>, <y>\) with scale\(\)/);
+});
+
+test('3D values are recognised in transform and in the individual properties', () => {
+  for (const [prop, value] of [['transform', 'scale(2) rotateZ(4deg)'], ['transform', 'MATRIX3D(1)'], ['rotate', '1 0 0 20deg'], ['translate', '1px 2px 3px'], ['scale', '1 1 2 !important']]) assert.ok(is3dTransform(prop, value), value);
+  for (const [prop, value] of [['transform', 'translate(1px) scale(2) rotate(3deg) skew(1deg)'], ['rotate', '20deg'], ['rotate', '0 0 1 20deg'], ['translate', 'calc(1px + 2px) 3px'], ['scale', 'none']]) assert.ok(!is3dTransform(prop, value), value);
+});
+
+// Every case ends as the same picture: a circle, a text and a box at six times their size
+const SHAPES = ':root{background:#0b1020} circle{fill:#f43f5e;stroke:#fff;stroke-width:1px} text{fill:#fde68a;font:12px sans-serif;text-anchor:middle} :root::before{content:"";position:absolute;left:320px;top:240px;width:20px;height:20px;border-radius:50%;background:#38bdf8;border:1px solid #fff;box-sizing:border-box} .a{transform-box:fill-box;transform-origin:center}';
+const DRAWN = '<svg viewBox="0 0 640 360"><circle class="a" cx="520" cy="80" r="12"/><text class="a" x="110" y="300">zoom Aa</text></svg>';
+const BOTH = '.a,:root::before';
+const TO6 = 'animation:z .5s linear forwards';
+const shapes = (css, svg = DRAWN) => ({ css: `${SHAPES} ${css}`, svg });
+const SHARP = {
+  zoom: shapes(`${BOTH}{${TO6}} @keyframes z{to{transform:scale(6)}}`),
+  staticTransform: shapes(`${BOTH}{transform:translate(-30px,10px) rotate(20deg);${TO6}} @keyframes z{to{transform:scale(6)}}`),
+  noTo: shapes(`${BOTH}{transform:scale(6);${TO6}} @keyframes z{from{transform:scale(1)}}`),
+  individual: shapes(`${BOTH}{${TO6}} @keyframes z{to{scale:6;rotate:360deg}}`),
+  twoAnimations: shapes(`${BOTH}{${TO6},y .5s linear forwards} @keyframes z{to{transform:scale(6)}} @keyframes y{from{translate:30px 0}to{translate:0 0}}`),
+  composition: shapes(`${BOTH}{transform:scale(2);${TO6};animation-composition:add} @keyframes z{to{transform:scale(3)}}`),
+  opacityPulse: shapes(`${BOTH}{${TO6}} @keyframes z{50%{opacity:.4}to{transform:scale(6);opacity:1}}`),
+  willChange: shapes(`${BOTH}{will-change:transform !important;backface-visibility:hidden;${TO6}} @keyframes z{to{transform:scale(6)}}`),
+  attribute: shapes(
+    `${BOTH}{${TO6}} circle{animation:c .5s linear forwards} @keyframes z{to{transform:scale(6)}} @keyframes c{to{transform:translate(520px,80px) scale(6)}}`,
+    '<svg viewBox="0 0 640 360"><circle transform="translate(520 80)" r="12"/><text class="a" x="110" y="300">zoom Aa</text></svg>',
+  ),
+};
+
+/** Renders the spec of `run` and returns, per scene, its segment file and the hashes of its frames. */
+function renderScenes(run, args = []) {
+  const r = aav(['render', run, '--no-voice', '--no-cache', '--force', '--json', ...args], { timeout: 900000 });
+  const result = JSON.parse(r.stdout);
+  assert.ok(result.video, r.out);
+  const dir = path.join(run, 'segments', result.format.name);
+  const scenes = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')).scenes.map((s) => {
+    const file = path.join(dir, s.file);
+    const md5 = sh('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-f', 'framemd5', '-']);
+    assert.equal(md5.code, 0, md5.out);
+    return { file, frames: md5.stdout.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split(',').at(-1).trim()) };
+  });
+  return { result, scenes };
+}
+
+function psnr(a, b, frame, crop) {
+  const pick = `select=eq(n\\,${frame}),crop=${crop}`;
+  const r = sh('ffmpeg', ['-hide_banner', '-nostdin', '-i', a, '-i', b, '-lavfi', `[0:v]${pick}[a];[1:v]${pick}[b];[a][b]psnr`, '-f', 'null', '-']);
+  const found = /average:(inf|[\d.]+)/.exec(r.out);
+  assert.ok(found, r.out);
+  return found[1] === 'inf' ? Infinity : Number(found[1]);
+}
+
+const writeSpec = (spec) => {
+  const run = tmpDir('aav-vis-');
+  fs.writeFileSync(path.join(run, 'video.spec.json'), JSON.stringify(spec));
+  return run;
+};
+
+test('a rendered zoom is as sharp as the shape drawn at its final size, and the same in two renders', { skip: skipRender, timeout: 900000 }, () => {
+  const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const slow = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(`{${m[1].trim()}}`)).find((b) => b.background.svg);
+  const cases = { drawn: shapes(`${BOTH}{transform:scale(6)}`), ...SHARP, slowShapes: slow.background };
+  const ids = Object.keys(cases);
+  const run = writeSpec(baseSpec({ theme: slow.theme, scenes: ids.map((id) => title(id, { duration: 2, narration: 'Scene speaks.', props: { title: 'T' }, background: cases[id] })) }));
+  const first = renderScenes(run);
+  // the video passes QA, the skill's "slow shapes" background included
+  assert.deepEqual(first.result.errors ?? [], []);
+  const second = renderScenes(run);
+  const drawn = first.scenes[0].file;
+  for (const [i, id] of ids.entries()) {
+    assert.deepEqual(second.scenes[i].frames, first.scenes[i].frames, `${id}: frames differ between two renders`);
+    if (!(id in SHARP)) continue;
+    // around the circle, then around the box
+    for (const crop of ['180:160:430:0', '200:120:230:220']) {
+      const db = psnr(first.scenes[i].file, drawn, 30, crop);
+      assert.ok(db >= 45, `${id}: ${db} dB at ${crop}`);
+    }
+  }
+});
+
+test('zooms of 1.15 and 6 times give the same frames with 1, 2 and 4 workers', { skip: skipRender, timeout: 900000 }, () => {
+  const orbs = (s) =>
+    shapes(
+      `.a{opacity:.8;animation:f 3s ease-in-out infinite alternate} .b{animation-duration:2s;animation-direction:alternate-reverse} @keyframes f{from{transform:translate(0,0) scale(1)}to{transform:translate(45px,-25px) scale(${s})}}`,
+      '<svg viewBox="0 0 640 360"><circle class="a" cx="480" cy="90" r="40"/><circle class="a b" cx="100" cy="280" r="50"/></svg>',
+    );
+  const run = writeSpec(baseSpec({ scenes: [title('small', { duration: 4, background: orbs(1.15) }), title('large', { duration: 4, background: orbs(6) })] }));
+  const frames = (workers) => renderScenes(run, ['--workers', String(workers)]).scenes.map((s) => s.frames);
+  const one = frames(1);
+  assert.deepEqual(one.map((f) => f.length), [96, 96]);
+  for (const workers of [2, 4, 4]) assert.deepEqual(frames(workers), one, `${workers} workers`);
 });
 
 const bgErrors = (background) => backgroundErrors(background, 'scene one').join('\n');
@@ -524,7 +749,7 @@ test('the segment key covers the files of the composition', () => {
 test('aav-plan guides the look and documents the contract', () => {
   // a Windows checkout has CRLF line breaks
   const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
-  for (const re of [/subject and the people who will watch/, /`colors`/, /`fonts`/, /`textPairs`/, /aav fonts/, /scene\.background/, /var\(--accent\)/, /var\(--badgeInk\)/, /@keyframes/, /starts when its scene starts/, /no selector reaches/, /64 KB \(65536 bytes\)/, /4\.5:1/, /starting points, not a list to choose from/]) assert.match(skill, re);
+  for (const re of [/subject and the people who will watch/, /`colors`/, /`fonts`/, /`textPairs`/, /aav fonts/, /scene\.background/, /var\(--accent\)/, /var\(--badgeInk\)/, /@keyframes/, /starts when its scene starts/, /no selector reaches/, /64 KB \(65536 bytes\)/, /4\.5:1/, /starting points, not a list to choose from/, /3D transform[^\n]*refused/, /`translateZ\(40px\)` as `scale\(1\.04\)`/, /`rotateY\(180deg\)` as `scaleX\(-1\)`/]) assert.match(skill, re);
   // the examples are valid as written
   const blocks = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(`{${m[1].trim()}}`));
   assert.ok(blocks.length >= 3);

@@ -22,7 +22,7 @@ export const options = { specOnly: { type: 'boolean' }, video: { type: 'string' 
 export async function run(v, pos) {
   if (!pos[0]) throw new AavError('Usage: aav qa <run-folder>');
   const only = v.formats ? v.formats.split(',').map((x) => x.trim()).filter(Boolean) : null;
-  const c = check(pos[0], { ...v, formats: only });
+  const c = await check(pos[0], { ...v, formats: only });
   let targets = [];
   let spec = c.spec;
   if (c.validation.ok) {

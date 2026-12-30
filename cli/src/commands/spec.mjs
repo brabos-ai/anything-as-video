@@ -19,7 +19,7 @@ export function formatIssues(c) {
 export async function run(v, pos) {
   const [sub, target] = pos;
   if (sub !== 'validate' || !target) throw new AavError('Usage: aav spec validate <run-folder|video.spec.json>');
-  const c = check(target, v);
+  const c = await check(target, v);
   const ok = c.validation.ok && c.direction?.ok;
   const result = {
     status: ok ? 'done' : 'failed',
