@@ -60,7 +60,7 @@ function singlePass({ segments, out, wav, theme, fps }) {
     '-frames:v', String(frames), '-t', (frames / fps).toFixed(6), '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-bf', '0', '-pix_fmt', 'yuv420p', out]);
 }
 
-test('the joined video has the frames, times and progress bar of a single pass', { skip, timeout: 300000 }, () => {
+test('the joined video has the frames, times and progress bar of a single pass', { skip, timeout: 300000 }, async () => {
   const theme = loadTheme(KIT);
   for (const fps of [24, 30]) {
     const dir = tmpDir('aav-join-');
@@ -69,7 +69,8 @@ test('the joined video has the frames, times and progress bar of a single pass',
     const wav = path.join(dir, 'a.wav');
     sound(wav, frames / fps);
     const out = path.join(dir, 'out.mp4');
-    joinSegments({ segments, out, wav, theme, width: W, height: H, fps });
+    // at 24 fps every segment is encoded at once, at 30 one after the other
+    await joinSegments({ segments, out, wav, theme, width: W, height: H, fps, concurrency: fps === 24 ? 4 : 1 });
     const info = probe(out);
     const times = videoTimes(info);
     assert.equal(times.length, frames);
@@ -101,7 +102,7 @@ test('the joined video has the frames, times and progress bar of a single pass',
   }
 });
 
-test('the progress bar grows on every frame, across the scenes', { skip, timeout: 300000 }, () => {
+test('the progress bar grows on every frame, across the scenes', { skip, timeout: 300000 }, async () => {
   const dir = tmpDir('aav-bar-');
   const counts = [37, 25, 61];
   const total = 123;
@@ -115,7 +116,7 @@ test('the progress bar grows on every frame, across the scenes', { skip, timeout
   const cases = [[segments, 0, null], [[segments[1]], 37, total]];
   for (const [list, startFrame, totalFrames] of cases) {
     const out = path.join(dir, 'out.mp4');
-    joinSegments({ segments: list, out, theme: loadTheme(KIT), width: W, height: H, fps: 24, startFrame, totalFrames });
+    await joinSegments({ segments: list, out, theme: loadTheme(KIT), width: W, height: H, fps: 24, startFrame, totalFrames });
     const raw = path.join(dir, 'row.gray');
     ffmpeg(['-i', out, '-vf', `format=gray,crop=${W}:1:0:${H - 1}`, '-f', 'rawvideo', raw]);
     const rows = fs.readFileSync(raw);
@@ -128,7 +129,7 @@ test('the progress bar grows on every frame, across the scenes', { skip, timeout
   }
 });
 
-test('the video is kept when nothing changed, and only what changed is encoded', { skip, timeout: 600000 }, () => {
+test('the video is kept when nothing changed, and only what changed is encoded', { skip, timeout: 600000 }, async () => {
   const dir = tmpDir('aav-reuse-');
   const theme = loadTheme(KIT);
   const [a, b, c] = ['a', 'b', 'c'].map((n, i) => segment(dir, n, { frames: 24, hue: i * 90 }));
@@ -137,10 +138,10 @@ test('the video is kept when nothing changed, and only what changed is encoded',
   const out = path.join(dir, 'video.mp4');
   const base = { segments: [a, b, c], out, wav, theme, width: W, height: H, fps: 24 };
   const stamps = () => Object.fromEntries(fs.readdirSync(dir).filter((f) => f.startsWith('bar-')).map((f) => [f, fs.statSync(path.join(dir, f)).mtimeMs]));
-  const first = joinSegments(base);
+  const first = await joinSegments(base);
   assert.equal(first.reused, false);
   const written = fs.statSync(out).mtimeMs;
-  const again = joinSegments({ ...base, previous: first.record });
+  const again = await joinSegments({ ...base, previous: first.record });
   assert.equal(again.reused, true);
   assert.deepEqual(again.record, first.record);
   assert.deepEqual(again.bars, first.bars);
@@ -149,17 +150,17 @@ test('the video is kept when nothing changed, and only what changed is encoded',
   // one scene's content, same duration: only its barred segment is made
   const before = stamps();
   const b2 = segment(dir, 'b2', { frames: 24, hue: 200 });
-  const edited = joinSegments({ ...base, segments: [a, b2, c], previous: first.record });
+  const edited = await joinSegments({ ...base, segments: [a, b2, c], previous: first.record });
   assert.equal(edited.reused, false);
   assert.deepEqual([edited.bars[0], edited.bars[2]], [first.bars[0], first.bars[2]]);
   assert.notEqual(edited.bars[1], first.bars[1]);
   for (const f of [first.bars[0], first.bars[2]]) assert.equal(stamps()[f], before[f], 'an unchanged segment was encoded again');
   const cold = path.join(dir, 'cold.mp4');
-  joinSegments({ ...base, segments: [a, b2, c], out: cold, noCache: true });
+  await joinSegments({ ...base, segments: [a, b2, c], out: cold, noCache: true });
   assert.ok(minPsnr(out, cold) >= 35);
 
   // everything that makes the video makes another one, also from the record of the video on disk
-  const current = joinSegments(base).record;
+  const current = (await joinSegments(base)).record;
   const wav2 = path.join(dir, 'b.wav');
   sound(wav2, 3, 880);
   const longer = segment(dir, 'long', { frames: 30 });
@@ -183,11 +184,11 @@ test('the video is kept when nothing changed, and only what changed is encoded',
   };
   let record = current;
   for (const [what, change] of Object.entries(changes)) {
-    const changed = joinSegments({ ...base, ...change, previous: record });
+    const changed = await joinSegments({ ...base, ...change, previous: record });
     assert.equal(changed.reused, false, what);
     assert.notEqual(changed.record.key, record.key, what);
     // and back again: the video on disk is no longer the recorded one
-    const back = joinSegments({ ...base, previous: changed.record });
+    const back = await joinSegments({ ...base, previous: changed.record });
     assert.equal(back.reused, false, `back from ${what}`);
     record = back.record;
   }
@@ -205,7 +206,7 @@ test('the video is kept when nothing changed, and only what changed is encoded',
   };
   for (const [what, hit] of Object.entries(damage)) {
     hit();
-    const rebuilt = joinSegments({ ...base, previous: record });
+    const rebuilt = await joinSegments({ ...base, previous: record });
     assert.equal(rebuilt.reused, false, what);
     assert.equal(videoTimes(probe(out)).length, 72, what);
     record = rebuilt.record;
@@ -214,16 +215,16 @@ test('the video is kept when nothing changed, and only what changed is encoded',
   // a damaged barred segment is encoded again
   fs.truncateSync(path.join(dir, first.bars[0]), 100);
   fs.rmSync(out);
-  joinSegments({ ...base, previous: record });
+  await joinSegments({ ...base, previous: record });
   assert.equal(videoTimes(probe(out)).length, 72);
 
   const old = stamps();
-  const forced = joinSegments({ ...base, previous: joinSegments(base).record, noCache: true });
+  const forced = await joinSegments({ ...base, previous: (await joinSegments(base)).record, noCache: true });
   assert.equal(forced.reused, false);
   for (const f of forced.bars) assert.notEqual(stamps()[f], old[f], '--no-cache encodes every segment');
 });
 
-test('a join that fails leaves the last video and record, and the index keeps only what is used', { skip, timeout: 300000 }, () => {
+test('a join that fails leaves the last video and record, and the index keeps only what is used', { skip, timeout: 300000 }, async () => {
   const run = tmpDir('aav-index-');
   const dir = path.join(run, 'segments', 'square');
   fs.mkdirSync(dir, { recursive: true });
@@ -232,18 +233,24 @@ test('a join that fails leaves the last video and record, and the index keeps on
   const out = path.join(run, 'video.mp4');
   const base = { out, theme, width: W, height: H, fps: 24 };
   const index = (segments, join) => writeSegmentIndex({ runDir: run, formatName: 'square', segments, fps: 24, width: W, height: H, join });
-  const join = joinSegments({ ...base, segments: [a, b] });
+  const join = await joinSegments({ ...base, segments: [a, b] });
   index([a, b], join);
   assert.deepEqual(readSegmentIndex(run, 'square').join, join.record);
   const video = fs.readFileSync(out);
-  assert.throws(() => joinSegments({ ...base, segments: [a, b], wav: path.join(run, 'a.wav') }));
+  await assert.rejects(joinSegments({ ...base, segments: [a, b], wav: path.join(run, 'a.wav') }));
   fs.writeFileSync(path.join(run, 'a.wav'), 'not a sound');
-  assert.throws(() => joinSegments({ ...base, segments: [a, b], wav: path.join(run, 'a.wav'), previous: join.record }), /ffmpeg failed to join/);
+  await assert.rejects(joinSegments({ ...base, segments: [a, b], wav: path.join(run, 'a.wav'), previous: join.record }), /ffmpeg failed to join/);
+  // one segment of several encoded at once cannot be read: the others end before the join fails
+  const bad = { id: 'bad', file: path.join(dir, 'bad.mp4'), frames: 24 };
+  fs.writeFileSync(bad.file, 'not a video');
+  await assert.rejects(joinSegments({ ...base, segments: [a, bad, b], noCache: true, concurrency: 3 }), /ffmpeg failed to join/);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.partial-') && !f.startsWith('hold.')), []);
+  fs.rmSync(bad.file);
   assert.deepEqual(fs.readFileSync(out), video);
   assert.ok(!fs.existsSync(partialName(out)));
-  assert.equal(joinSegments({ ...base, segments: [a, b], previous: join.record }).reused, true);
+  assert.equal((await joinSegments({ ...base, segments: [a, b], previous: join.record })).reused, true);
   // a scene that leaves the video takes its segments with it
-  const one = joinSegments({ ...base, segments: [a] });
+  const one = await joinSegments({ ...base, segments: [a] });
   index([a], one);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['a.mp4', one.bars[0], 'index.json'].sort());
 });

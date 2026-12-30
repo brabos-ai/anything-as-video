@@ -11,7 +11,9 @@
  * the pid of its process (work-<pid>/ or <name>.partial-<pid>.<ext>) and is only removed by others once
  * that process is gone. hold.partial-<pid>.txt lists the segments a render is still using.
  */
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { AavError, VERSION, exists, listFiles, readJson, run, runLogged, sha256File, sha256Text, writeText } from './util.mjs';
 import { compose } from './compose.mjs';
@@ -183,13 +185,52 @@ let ffmpegBuild = null;
 /** Encoded segments are only concatenated with others made by the same FFmpeg. */
 const ffmpegVersion = () => (ffmpegBuild ??= run('ffmpeg', ['-version']).stdout.split('\n')[0]);
 
+const joinArgs = (args) => ['-v', 'error', '-nostdin', '-y', ...args];
+const joinError = (stderr) => new AavError(`ffmpeg failed to join the scene segments: ${stderr.trim().slice(-800)}`);
+
 function ffmpegJoin(args) {
-  const r = run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...args]);
-  if (r.status !== 0) throw new AavError(`ffmpeg failed to join the scene segments: ${r.stderr.trim().slice(-800)}`);
+  const r = run('ffmpeg', joinArgs(args));
+  if (r.status !== 0) throw joinError(r.stderr);
+}
+
+/** ffmpegJoin without blocking, so that several can run at once. */
+function ffmpegJoinAsync(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('ffmpeg', joinArgs(args), { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-800)));
+    child.on('error', (err) => reject(joinError(err.message)));
+    child.on('close', (code) => (code === 0 ? resolve() : reject(joinError(stderr))));
+  });
+}
+
+/** How many of `count` segments to encode at once: up to 4, leaving each encoder at least two CPUs. */
+const encodersFor = (count) => Math.min(count, Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2))));
+
+/**
+ * Encodes the segments, `concurrency` at a time, sharing the CPUs between the encoders. After a failure
+ * no other one starts, and the error is thrown once the running ones have ended.
+ */
+async function encodeAll(barred, look, concurrency) {
+  const threads = concurrency > 1 ? Math.max(1, Math.floor(os.availableParallelism() / concurrency)) : null;
+  const queue = [...barred];
+  let failure = null;
+  const worker = async () => {
+    while (queue.length && !failure) {
+      try {
+        await encodeBarred(queue.shift(), { ...look, threads });
+      } catch (err) {
+        failure ??= err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  if (failure) throw failure;
 }
 
 /** Encodes one segment with its stretch of the progress bar, which starts at frame `start` of the video. */
-function encodeBarred({ source, file, frames, start }, { ppm, width, height, h, fps, total, preset, crf }) {
+async function encodeBarred({ source, file, frames, start }, { ppm, width, height, h, fps, total, preset, crf, threads }) {
   // from the timestamp: the frame counter `n` of the scale filter is not zero-based in every FFmpeg
   const at = `(round(t*${fps})+${start})`;
   // padded back to a constant size: FFmpeg 8 overlay keeps the size of the first frame it gets
@@ -200,8 +241,8 @@ function encodeBarred({ source, file, frames, start }, { ppm, width, height, h, 
   ].join(';');
   const tmp = partialName(file);
   try {
-    ffmpegJoin(['-i', source, '-loop', '1', '-framerate', String(fps), '-i', ppm, '-filter_complex', graph, '-map', '[v]', '-frames:v', String(frames),
-      '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-bf', '0', '-pix_fmt', 'yuv420p',
+    await ffmpegJoinAsync(['-i', source, '-loop', '1', '-framerate', String(fps), '-i', ppm, '-filter_complex', graph, '-map', '[v]', '-frames:v', String(frames),
+      '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), ...(threads ? ['-threads', String(threads)] : []), '-bf', '0', '-pix_fmt', 'yuv420p',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-video_track_timescale', String(fps * 1000), tmp]);
     try {
       rename(tmp, file);
@@ -227,10 +268,11 @@ function unchanged(file, { size, sha256 }) {
  * Joins segments into `out` (written to a temporary file first): progress bar over every frame and,
  * with `wav`, the sound. `startFrame`/`totalFrames` place a preview of part of the video on the bar.
  * `previous` is the record of an earlier join: when it was made of the same things and `out` still is
- * that file, nothing is encoded. `noCache` encodes everything again.
+ * that file, nothing is encoded. `noCache` encodes everything again. `concurrency` overrides how many
+ * segments are encoded at once.
  * Returns { reused, bars, record }: `bars` are the cached files of this video, `record` describes `out`.
  */
-export function joinSegments({ segments, out, wav = null, theme, width, height, fps, quality = 'looks', startFrame = 0, totalFrames = null, noCache = false, previous = null, version = VERSION }) {
+export async function joinSegments({ segments, out, wav = null, theme, width, height, fps, quality = 'looks', startFrame = 0, totalFrames = null, noCache = false, previous = null, version = VERSION, concurrency = null }) {
   const dir = path.dirname(segments[0].file);
   const frames = segments.reduce((n, s) => n + s.frames, 0);
   const total = totalFrames ?? frames;
@@ -260,9 +302,8 @@ export function joinSegments({ segments, out, wav = null, theme, width, height, 
   const tmp = partialName(out);
   try {
     writeBar(ppm, width, h, theme);
-    for (const b of barred) {
-      if (noCache || !validSegment(b.file, { frames: b.frames, width, height })) encodeBarred(b, { ppm, width, height, h, fps, total, preset, crf });
-    }
+    const missing = barred.filter((b) => noCache || !validSegment(b.file, { frames: b.frames, width, height }));
+    await encodeAll(missing, { ppm, width, height, h, fps, total, preset, crf }, Math.min(missing.length, concurrency ?? encodersFor(missing.length)));
     // relative names (hex hashes) next to the list: no path to escape on any system
     writeText(list, barred.map((b) => `file '${path.basename(b.file)}'\nduration ${(b.frames / fps).toFixed(6)}\n`).join(''));
     const args = ['-f', 'concat', '-i', list];

@@ -355,7 +355,7 @@ test('incremental render after a new narration redoes only that scene, and revie
   const duration = spec.scenes.reduce((n, s) => n + s.duration, 0);
   const wav = mixNarration({ timeline: second.voice.timeline, duration, runDir: run, out: path.join(run, 'audio', 'narration.wav') });
   const video = path.join(run, 'video.mp4');
-  joinSegments({ segments, out: video, wav, theme: loadTheme(KIT, 'default'), width: format.width, height: format.height, fps: FPS });
+  await joinSegments({ segments, out: video, wav, theme: loadTheme(KIT, 'default'), width: format.width, height: format.height, fps: FPS });
   const review = await buildReview({ spec, runDir: run, video, kit: KIT, format, scan: false });
   assert.equal(review.error, undefined);
   const md = fs.readFileSync(path.join(run, 'review', 'review.md'), 'utf8');
