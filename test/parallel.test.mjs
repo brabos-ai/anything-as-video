@@ -310,7 +310,7 @@ test('aav qa judges media-short, media-cut and media-pause by the scenes of the 
 
 // ---------------------------------------------------------------- result.json timings
 
-const STAGES = ['compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'qa'];
+const STAGES = ['compose', 'sceneSetup', 'sceneRender', 'join', 'textFit', 'backgroundContrast', 'qa'];
 const validResult = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(fs.readFileSync(path.join(KIT, 'schemas', 'result.schema.json'), 'utf8')));
 
 /** result.json fits the schema, lists every scene in spec order and its stages add up to renderSeconds. */
@@ -375,4 +375,21 @@ test('result.json times each size, with plan, voice and audio once', { skip, tim
   assert.equal(result.formats.length, 2);
   checkTimings(result, result.formats.map((f) => f.name), ['s1', 's2']);
   for (const f of result.formats) assert.equal(f.timings, undefined);
+});
+
+test('result.json times the background contrast apart from text-fit', { skip, timeout: 600000 }, () => {
+  const e = env();
+  const stages = (data) => {
+    const run = tmpDir('aav-timing-');
+    writeSpec(run, data);
+    const result = rendered(run, e);
+    checkTimings(result, [result.format.name], ['s1', 's2']);
+    return result.timings.formats[0];
+  };
+  const plain = stages(spec());
+  assert.equal(plain.backgroundContrast, 0);
+  const behind = stages({ ...spec(), background: { css: ':root{background:var(--bg)}' } });
+  // without a Chrome the check only finds out it has none, and that time is its own
+  assert.ok(behind.backgroundContrast > 0, JSON.stringify(behind));
+  assert.ok(behind.textFit > 0);
 });

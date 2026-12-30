@@ -8,6 +8,9 @@ import { checkNarrationLanguage, checkVoice } from './voice.mjs';
 import { parseMindmap } from './sketch.mjs';
 import { resolveFormat } from './format.mjs';
 import { estimateAnchors } from './anchors.mjs';
+import { inlineThemeErrors } from './theme.mjs';
+import { fontCatalog } from './fonts.mjs';
+import { backgroundErrors } from './background.mjs';
 
 export { PRESETS } from './format.mjs';
 
@@ -75,6 +78,14 @@ export function validateSpec(spec, { kit, runDir, noVoice = false, rendered = nu
     }
     return map;
   };
+  if (typeof spec.theme === 'object') {
+    const families = fontCatalog(kit).map((f) => f.family);
+    for (const e of inlineThemeErrors(kit, spec.theme, families)) errors.push({ code: 'theme', ...e });
+  }
+  for (const message of backgroundErrors(spec.background, 'video')) errors.push({ code: 'background', path: '/background', message });
+  for (const [i, s] of spec.scenes.entries()) {
+    for (const message of backgroundErrors(s.background, `scene ${s.id}`)) errors.push({ code: 'background', path: `/scenes/${i}/background`, message });
+  }
   const assets = ids(spec.assets ?? [], 'assets');
   const evidence = ids(spec.evidence ?? [], 'evidence');
   ids(spec.scenes, 'scenes');
@@ -173,7 +184,7 @@ export function validateSpec(spec, { kit, runDir, noVoice = false, rendered = nu
         if (pauseAt !== undefined && pauseAt >= shown.duration) warnings.push({ code: 'media-pause', path: `${at}/pauseAt`, message: `pauseAt ${pauseAt}s is at or after the end of the scene (${seconds}s); the video never stops` });
       }
     }
-    if (s.background !== undefined) {
+    if (s.background?.media !== undefined) {
       const a = assets.get(s.background.media);
       const at = `/scenes/${i}/background/media`;
       if (!a) errors.push({ code: 'asset-unknown', path: at, message: `unknown asset: ${s.background.media}` });

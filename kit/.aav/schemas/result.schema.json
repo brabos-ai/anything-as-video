@@ -68,7 +68,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name", "compose", "sceneSetup", "sceneRender", "join", "textFit", "qa", "scenes"],
+            "required": ["name", "compose", "sceneSetup", "sceneRender", "join", "textFit", "backgroundContrast", "qa", "scenes"],
             "additionalProperties": false,
             "properties": {
               "name": { "type": "string" },
@@ -77,6 +77,7 @@
               "sceneRender": { "$ref": "#/$defs/seconds", "description": "HyperFrames rendering the scenes (0 when all are reused)." },
               "join": { "$ref": "#/$defs/seconds", "description": "Joining the segments and writing their index." },
               "textFit": { "$ref": "#/$defs/seconds", "description": "Text-fit check." },
+              "backgroundContrast": { "$ref": "#/$defs/seconds", "description": "Contrast of the text over agent backgrounds, measured on the pixels (0 when the spec has none)." },
               "qa": { "$ref": "#/$defs/seconds", "description": "Video QA." },
               "scenes": {
                 "description": "Every scene, in spec order.",
