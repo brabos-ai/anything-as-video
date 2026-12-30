@@ -29,6 +29,9 @@ const engine = hasEngine() ? resolveEngine() : null;
 const skip = !engine && 'ffmpeg or render dependencies missing';
 const skipBrowser = skip || (!browserExecutable(engine) && 'Chromium missing');
 
+// a CI job that sets this must run every test: a missing tool fails it instead of skipping
+if (process.env.AAV_REQUIRE_BROWSER === '1') test('Chromium and FFmpeg are here, so nothing is skipped', () => assert.equal(skipBrowser, false));
+
 const title = (id, extra = {}) => ({ id, type: 'TitleScene', duration: 3, narration: `Scene ${id} speaks.`, props: { title: `Title ${id}`, subtitle: 'A line under it' }, ...extra });
 const code = (id, extra = {}) => ({ id, type: 'CodeDiffScene', duration: 3, evidenceIds: ['ev'], props: { file: 'a.js', lines: [{ type: 'add', text: 'const total = price * count;' }] }, ...extra });
 const baseSpec = (extra = {}) => ({
@@ -464,7 +467,8 @@ test('the segment key covers the files of the composition', () => {
 // ---------------------------------------------------------------- skill
 
 test('aav-plan guides the look and documents the contract', () => {
-  const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8');
+  // a Windows checkout has CRLF line breaks
+  const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
   for (const re of [/subject and the people who will watch/, /`colors`/, /`fonts`/, /`textPairs`/, /aav fonts/, /scene\.background/, /var\(--accent\)/, /var\(--badgeInk\)/, /@keyframes/, /starts when its scene starts/, /no selector reaches/, /64 KB \(65536 bytes\)/, /4\.5:1/, /starting points, not a list to choose from/]) assert.match(skill, re);
   // the examples are valid as written
   const blocks = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(`{${m[1].trim()}}`));
