@@ -250,8 +250,10 @@ export function backgroundErrors(bg, where) {
   return errors;
 }
 
-// inline and !important: the layer stays behind the scene whatever the background's own CSS says
-const LAYER = ['display:block', 'position:absolute', 'inset:0', 'margin:0', 'width:auto', 'height:auto', 'z-index:0', 'overflow:hidden', 'pointer-events:none', 'contain:layout paint style'].map((d) => `${d} !important`).join(';');
+// inline and !important: the layer stays behind the scene whatever the background's own CSS says.
+// will-change: Chromium then keeps the raster scale of everything inside the layer as first drawn. Without it,
+// a shape whose scale goes down is drawn again at a moment that depends on real time, and two renders differ.
+const LAYER = ['display:block', 'position:absolute', 'inset:0', 'margin:0', 'width:auto', 'height:auto', 'z-index:0', 'overflow:hidden', 'pointer-events:none', 'contain:layout paint style', 'will-change:transform'].map((d) => `${d} !important`).join(';');
 
 const attrValue = (s) => s.replace(/"/g, '&quot;');
 
@@ -298,8 +300,8 @@ export function renderBackground(bg, { cls, colors, style = '' }) {
   // --ok, --warn and --danger read the theme's own, or its good, badge and bad
   const aliases = [['ok', 'good'], ['warn', 'badge'], ['danger', 'bad']].filter(([name]) => !colors[name]).map(([name, from]) => `--${name}:var(--${from})`);
   const css = [
-    // SVG and pseudo-element animations are born paused: HyperFrames then puts each one at the scene's time
-    `#root ${scope} svg,#root ${scope} svg *,#root ${scope}::before,#root ${scope}::after,#root ${scope} *::before,#root ${scope} *::after{animation-play-state:paused !important}`,
+    // animations are born paused, so the first picture is the one at time 0; HyperFrames then puts each one at the scene's time
+    `#root ${scope},#root ${scope} svg,#root ${scope} svg *,#root ${scope}::before,#root ${scope}::after,#root ${scope} *::before,#root ${scope} *::after{animation-play-state:paused !important}`,
     `:where(${scope})>svg{display:block;width:100%;height:100%}`,
     aliases.length ? `${scope}{${aliases.join(';')}}` : '',
     bg.css ? scopeCss(bg.css, renames) : '',

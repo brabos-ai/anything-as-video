@@ -276,6 +276,43 @@ test('a background animation starts with its scene and two loads give the same f
   assert.equal(new Set(first).size, 4, 'the background moves');
 });
 
+test('the background layer keeps its raster scale and is born paused', () => {
+  const { css, html } = renderBackground({ css: ':root{animation:k 1s}' }, { cls: 's0', colors: {} });
+  // Chromium would otherwise redraw a shrinking shape when it happens to get to it: two renders differed
+  assert.match(html, /class="aav-agent-bg"[^>]*style="[^"]*will-change:transform !important/);
+  assert.match(css, /^#root \.s0 \.aav-agent-bg,[^{]*\{animation-play-state:paused !important\}/);
+});
+
+// Real renders with HyperFrames: two orbs whose scale goes up and down again, the second one faster.
+// Without the raster scale held, frames differed between renders once the scale came down.
+const skipRender = skipBrowser || (process.env.AAV_SKIP_E2E === '1' && 'AAV_SKIP_E2E=1');
+test('two real renders of an animated background give the same frames', { skip: skipRender, timeout: 900000 }, () => {
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'tour-pt-br'));
+  const file = path.join(run, 'video.spec.json');
+  const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  // the circles of the skill's "slow shapes" example
+  const shapes = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(`{${m[1].trim()}}`).background).find((b) => b.svg);
+  const orbs = '.orb{opacity:0.12;animation:float 6s ease-in-out infinite alternate} @keyframes float{from{transform:translate(0,0) scale(1)}to{transform:translate(90px,-50px) scale(1.15)}}';
+  const list = spec.scenes.find((x) => x.id === 'list');
+  spec.scenes = [{ ...list, background: { css: `${orbs} .orb:nth-of-type(2){animation-duration:4s;animation-direction:alternate-reverse}`, svg: shapes.svg } }];
+  fs.writeFileSync(file, JSON.stringify(spec));
+  const frames = () => {
+    const r = aav(['render', run, '--no-voice', '--no-cache', '--force', '--json'], { timeout: 900000 });
+    const result = JSON.parse(r.stdout);
+    assert.ok(result.video, r.out);
+    const dir = path.join(run, 'segments', result.format.name);
+    const [segment] = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')).scenes;
+    const md5 = sh('ffmpeg', ['-v', 'error', '-nostdin', '-i', path.join(dir, segment.file), '-f', 'framemd5', '-']);
+    assert.equal(md5.code, 0, md5.out);
+    return md5.stdout.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split(',').at(-1).trim());
+  };
+  const first = frames();
+  const second = frames();
+  assert.equal(first.length, Math.round(list.duration * spec.format.fps));
+  assert.deepEqual(first.flatMap((h, i) => (h === second[i] ? [] : [i])), [], 'frames that differ between the two renders');
+});
+
 const bgErrors = (background) => backgroundErrors(background, 'scene one').join('\n');
 
 test('background checks refuse scripts, events, embeds, SMIL, imports and anything external', () => {
