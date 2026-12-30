@@ -16,7 +16,16 @@ export class AavError extends Error {
 }
 
 export function sha256File(file) {
-  return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  // in pieces: a whole video may not fit in one buffer
+  const hash = createHash('sha256');
+  const chunk = Buffer.alloc(1 << 20);
+  const fd = fs.openSync(file, 'r');
+  try {
+    for (let n; (n = fs.readSync(fd, chunk)) > 0; ) hash.update(chunk.subarray(0, n));
+  } finally {
+    fs.closeSync(fd);
+  }
+  return hash.digest('hex');
 }
 
 export function sha256Text(text) {
