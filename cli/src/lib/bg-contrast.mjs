@@ -3,7 +3,8 @@
  * scene with such a background, at several instants of it: puts the background's animations at that
  * instant (everything else at rest, as in text-fit), hides the glyphs and reads the pixels under each
  * text. A second picture without the background tells which texts it shows through: the others sit on
- * an opaque card, whose colors the theme's text pairs already check.
+ * an opaque card, whose colors the theme's text pairs already check. So do the texts of a whiteboard,
+ * which are left out.
  *
  * Returns { scenes, checked, instants, failures: [{ scene, at, ratio, text, fix }] } or { skipped }.
  */
@@ -170,7 +171,9 @@ function seek({ el, start, t }) {
   for (const node of [document.getElementById(el), ...(shown ? [shown] : [])]) {
     for (const e of node.querySelectorAll('*')) {
       const texts = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && /[\p{L}\p{N}]/u.test(n.textContent));
-      if (!texts.length || e.closest('.aav-agent-bg, style') || opacity(e) < 0.05) continue;
+      // a whiteboard's texts sit on its own opaque paper, which the background never shows through (and at rest the
+      // camera is nowhere it would be in the video, so what is under them here means nothing)
+      if (!texts.length || e.closest('.aav-agent-bg, .sk-board, style') || opacity(e) < 0.05) continue;
       const rects = [];
       for (const n of texts) {
         const range = document.createRange();

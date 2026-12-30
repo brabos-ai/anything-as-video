@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { ROOT, aav, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
+import { ROOT, aav, copySpec, hasEngine, json, sh, tmpDir } from './helpers/run.mjs';
 import { backgroundContrast } from '../cli/src/lib/bg-contrast.mjs';
 import { MAX_BACKGROUND_BYTES, backgroundErrors, renderBackground } from '../cli/src/lib/background.mjs';
 import { compose } from '../cli/src/lib/compose.mjs';
@@ -404,6 +404,24 @@ test('the background cannot hide from the contrast check or leave its box', { sk
     const above = await withPage(r.c.compDir, r.c.width, r.c.height, (page) => page.evaluate(() => getComputedStyle(document.querySelector('.aav-agent-bg')).display));
     assert.equal(above, 'block');
   }
+});
+
+test('pixel contrast over whiteboards: the texts on the paper pass, a bad title still fails', { skip: skipBrowser, timeout: 240000 }, async () => {
+  const run = copySpec(path.join(ROOT, 'examples', 'specs', 'valid', 'whiteboard'));
+  const spec = JSON.parse(fs.readFileSync(path.join(run, 'video.spec.json'), 'utf8'));
+  assert.deepEqual(spec.scenes.map((s) => s.type), ['MindMapScene', 'GraphScene']);
+  const contrast = async (css) => {
+    const c = await composed({ ...spec, background: { css } }, { runDir: run });
+    return backgroundContrast({ runDir: run, engine, compDir: c.compDir, fps: c.fps });
+  };
+  const good = await contrast(':root{background:var(--bg)}');
+  assert.deepEqual(good.failures, [], JSON.stringify(good.failures));
+  assert.equal(good.scenes, 2);
+  assert.ok(good.checked > 0);
+  // the light ink of the titles on white
+  const bad = await contrast(':root{background:#fff}');
+  assert.deepEqual(bad.failures.map((f) => f.scene), ['parts', 'flow']);
+  for (const f of bad.failures) assert.ok(f.ratio < 1.5, `${f.scene}: ${f.ratio} under "${f.text}"`);
 });
 
 test('text-fit ignores the background\'s own text and still checks the scene\'s', { skip: skipBrowser, timeout: 180000 }, async () => {
