@@ -98,7 +98,7 @@ jobs:
           HYPERFRAMES_NO_TELEMETRY: '1'
           HYPERFRAMES_NO_UPDATE_CHECK: '1'
       - name: incremental render tests
-        run: node --test test/segments.test.mjs test/parallel.test.mjs
+        run: node --test --test-concurrency=1 test/segments.test.mjs test/parallel.test.mjs test/join.test.mjs
       - name: word anchor tests
         run: node --test test/anchors.test.mjs
         env:

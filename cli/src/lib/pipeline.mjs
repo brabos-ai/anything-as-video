@@ -7,7 +7,7 @@ import { lintDirection } from './direction.mjs';
 import { loadTheme } from './theme.mjs';
 import { compose } from './compose.mjs';
 import { requireEngine } from './engine.mjs';
-import { buildSegments, hyperframesRenderer, joinSegments, partialName, releaseSegments, removeDeadTemps, sceneLists, segmentDir, writeSegmentIndex } from './segments.mjs';
+import { buildSegments, hyperframesRenderer, joinSegments, partialName, readJoinRecord, releaseSegments, removeDeadTemps, sceneLists, segmentDir, writeSegmentIndex } from './segments.mjs';
 import { quantizeSpec, sceneFrames } from './timing.mjs';
 import { qaVideo } from './qa.mjs';
 import { textFit } from './text-fit.mjs';
@@ -254,9 +254,10 @@ async function renderFormat({ c, spec, runDir, outDir, format, engine, opts, voi
       times.sceneRender = times.scenes.reduce((n, s) => n + s.render, 0);
       times.sceneSetup = performance.now() - from - times.sceneRender;
     }
-    await timed(times, 'join', () => {
-      joinSegments({ segments, out, wav, theme: loadTheme(c.kit, spec.theme ?? 'default'), width: composed.width, height: composed.height, fps: composed.fps, quality: opts.quality });
-      writeSegmentIndex({ runDir, formatName: format.name, segments, fps: composed.fps, width: composed.width, height: composed.height, clips: clips.map((x) => x.scene) });
+    await timed(times, 'join', async () => {
+      const previous = readJoinRecord(runDir, format.name);
+      const join = await joinSegments({ segments, out, wav, theme: loadTheme(c.kit, spec.theme ?? 'default'), width: composed.width, height: composed.height, fps: composed.fps, quality: opts.quality, noCache: Boolean(opts.noCache), previous });
+      writeSegmentIndex({ runDir, formatName: format.name, segments, fps: composed.fps, width: composed.width, height: composed.height, clips: clips.map((x) => x.scene), join });
     });
   } catch (err) {
     return { failed: { status: 'failed', step: 'render', message: `${err.message.split(':')[0]} for ${format.label}`, errors: [err.message], next: err.hint ?? `See ${rel(logFile)}.` } };
@@ -313,7 +314,7 @@ async function renderPreview({ c, spec, runDir, formats, main, engine, opts, wav
       segments = await renderSegments({ c, spec, runDir, format, engine, opts, logFile, fps, only: index });
       const isMain = format.name === main.name;
       const out = path.resolve(isMain && opts.output ? opts.output : path.join(runDir, 'preview', `${opts.scene}${isMain ? '' : `-${format.name}`}.mp4`));
-      joinSegments({ segments, out, wav: sound, theme, width: format.width, height: format.height, fps, quality: opts.quality, startFrame: before, totalFrames: total });
+      await joinSegments({ segments, out, wav: sound, theme, width: format.width, height: format.height, fps, quality: opts.quality, startFrame: before, totalFrames: total, noCache: Boolean(opts.noCache) });
       releaseSegments(segmentDir(runDir, format.name));
       previews.push(out);
     }

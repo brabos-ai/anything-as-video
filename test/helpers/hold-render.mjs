@@ -9,5 +9,5 @@ const { build, join } = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const segments = await buildSegments({ ...build, renderScene: async () => { throw new Error('the segment should be cached'); } });
 process.send({ built: segments[0].file });
 await new Promise((resolve) => process.once('message', resolve));
-joinSegments({ ...join, segments });
+await joinSegments({ ...join, segments });
 process.disconnect();

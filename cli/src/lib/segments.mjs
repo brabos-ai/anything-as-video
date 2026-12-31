@@ -1,14 +1,19 @@
 /**
  * Incremental render: one video segment without audio per scene and per size, in <run>/segments/<size>/,
  * named by the hash of what the scene renders (its isolated composition and the files it uses, plus size,
- * fps, quality and the kit and HyperFrames versions). Only scenes without a valid segment are rendered;
- * the video is then the segments joined by FFmpeg, which also draws the progress bar and adds the sound.
+ * fps, quality and the kit and HyperFrames versions). Only scenes without a valid segment are rendered.
+ *
+ * The join draws the progress bar on each segment (cached as bar-<hash>.mp4, named by everything that
+ * goes into it) and concatenates those without encoding them again, adding the sound. When nothing that
+ * makes the video changed and the file is still the one written, the join is skipped altogether.
  *
  * A full render and a --scene preview may run in the same folder at once, so every temporary file carries
  * the pid of its process (work-<pid>/ or <name>.partial-<pid>.<ext>) and is only removed by others once
  * that process is gone. hold.partial-<pid>.txt lists the segments a render is still using.
  */
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { AavError, VERSION, exists, listFiles, readJson, run, runLogged, sha256File, sha256Text, writeText } from './util.mjs';
 import { compose } from './compose.mjs';
@@ -21,7 +26,16 @@ import { isRunning, rename } from './swap.mjs';
 export const segmentDir = (runDir, formatName) => path.join(runDir, 'segments', formatName);
 export const readSegmentIndex = (runDir, formatName) => readJson(path.join(segmentDir(runDir, formatName), 'index.json')) ?? null;
 
-// The join re-encodes the whole video (the progress bar crosses every frame), close to what HyperFrames uses per quality.
+/** The record of the last join of a size, or null: a damaged index only means the video is joined again. */
+export function readJoinRecord(runDir, formatName) {
+  try {
+    return readSegmentIndex(runDir, formatName)?.join ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// The join encodes the segments again (the progress bar crosses every frame), close to what HyperFrames uses per quality.
 const ENCODE = { draft: ['veryfast', 23], standard: ['medium', 17], looks: ['medium', 15], high: ['medium', 14], delivery: ['medium', 14] };
 
 /** A temporary name next to the file, with the same extension (FFmpeg and HyperFrames pick the format from it). */
@@ -167,59 +181,163 @@ function writeBar(file, width, height, theme) {
   fs.writeFileSync(file, Buffer.concat([Buffer.from(`P6\n${width} ${height}\n255\n`), ...Array(height).fill(row)]));
 }
 
+let ffmpegBuild = null;
+/** Encoded segments are only concatenated with others made by the same FFmpeg. */
+const ffmpegVersion = () => (ffmpegBuild ??= run('ffmpeg', ['-version']).stdout.split('\n')[0]);
+
+const joinArgs = (args) => ['-v', 'error', '-nostdin', '-y', ...args];
+const joinError = (stderr) => new AavError(`ffmpeg failed to join the scene segments: ${stderr.trim().slice(-800)}`);
+
+function ffmpegJoin(args) {
+  const r = run('ffmpeg', joinArgs(args));
+  if (r.status !== 0) throw joinError(r.stderr);
+}
+
+/** ffmpegJoin without blocking, so that several can run at once. */
+function ffmpegJoinAsync(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('ffmpeg', joinArgs(args), { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-800)));
+    child.on('error', (err) => reject(joinError(err.message)));
+    child.on('close', (code) => (code === 0 ? resolve() : reject(joinError(stderr))));
+  });
+}
+
+/** How many of `count` segments to encode at once: up to 4, leaving each encoder at least two CPUs. */
+const encodersFor = (count) => Math.min(count, Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2))));
+
+/**
+ * Encodes the segments, `concurrency` at a time, sharing the CPUs between the encoders. After a failure
+ * no other one starts, and the error is thrown once the running ones have ended.
+ */
+async function encodeAll(barred, look, concurrency) {
+  const threads = concurrency > 1 ? Math.max(1, Math.floor(os.availableParallelism() / concurrency)) : null;
+  const queue = [...barred];
+  let failure = null;
+  const worker = async () => {
+    while (queue.length && !failure) {
+      try {
+        await encodeBarred(queue.shift(), { ...look, threads });
+      } catch (err) {
+        failure ??= err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  if (failure) throw failure;
+}
+
+/** Encodes one segment with its stretch of the progress bar, which starts at frame `start` of the video. */
+async function encodeBarred({ source, file, frames, start }, { ppm, width, height, h, fps, total, preset, crf, threads }) {
+  // from the timestamp: the frame counter `n` of the scale filter is not zero-based in every FFmpeg
+  const at = `(round(t*${fps})+${start})`;
+  // padded back to a constant size: FFmpeg 8 overlay keeps the size of the first frame it gets
+  const graph = [
+    `[0:v]setpts=N/(${fps}*TB)[main]`,
+    `[1:v]scale=w='min(${width},max(2,trunc(${width}*${at}/${total}/2)*2))':h=${h}:eval=frame:out_color_matrix=bt709:out_range=tv,format=yuva420p,pad=${width}:${h}:0:0:color=black@0:eval=frame[bar]`,
+    `[main][bar]overlay=x=0:y=${height - h}:eval=frame:enable='gt(${at},0)':format=yuv420[v]`,
+  ].join(';');
+  const tmp = partialName(file);
+  try {
+    await ffmpegJoinAsync(['-i', source, '-loop', '1', '-framerate', String(fps), '-i', ppm, '-filter_complex', graph, '-map', '[v]', '-frames:v', String(frames),
+      '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), ...(threads ? ['-threads', String(threads)] : []), '-bf', '0', '-pix_fmt', 'yuv420p',
+      '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-video_track_timescale', String(fps * 1000), tmp]);
+    try {
+      rename(tmp, file);
+    } catch (err) {
+      // Windows: another render made the same segment and is reading it
+      if (!validSegment(file, { frames, width, height })) throw err;
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** The file is still the one the record describes. */
+function unchanged(file, { size, sha256 }) {
+  try {
+    return fs.statSync(file).size === size && sha256File(file) === sha256;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Joins segments into `out` (written to a temporary file first): progress bar over every frame and,
  * with `wav`, the sound. `startFrame`/`totalFrames` place a preview of part of the video on the bar.
+ * `previous` is the record of an earlier join: when it was made of the same things and `out` still is
+ * that file, nothing is encoded. `noCache` encodes everything again. `concurrency` overrides how many
+ * segments are encoded at once.
+ * Returns { reused, bars, record }: `bars` are the cached files of this video, `record` describes `out`.
  */
-export function joinSegments({ segments, out, wav = null, theme, width, height, fps, quality = 'looks', startFrame = 0, totalFrames = null }) {
+export async function joinSegments({ segments, out, wav = null, theme, width, height, fps, quality = 'looks', startFrame = 0, totalFrames = null, noCache = false, previous = null, version = VERSION, concurrency = null }) {
   const dir = path.dirname(segments[0].file);
   const frames = segments.reduce((n, s) => n + s.frames, 0);
   const total = totalFrames ?? frames;
   const h = barHeight(width, height);
-  const list = path.join(dir, partialName('concat.txt'));
-  const bar = path.join(dir, partialName('progress.ppm'));
-  // relative names (hex hashes) next to the list: no path to escape on any system
-  writeText(list, segments.map((s) => `file '${path.basename(s.file)}'\n`).join(''));
-  writeBar(bar, width, h, theme);
   const [preset, crf] = ENCODE[quality] ?? ENCODE.looks;
-  // from the timestamp: the frame counter `n` of the scale filter is not zero-based in every FFmpeg
-  const at = `(round(t*${fps})+${startFrame})`;
-  const graph = [
-    `[0:v]setpts=N/(${fps}*TB)[main]`,
-    `[1:v]scale=w='max(2,trunc(${width}*${at}/${total}/2)*2)':h=${h}:eval=frame:out_color_matrix=bt709:out_range=tv,format=yuva420p[bar]`,
-    `[main][bar]overlay=x=0:y=${height - h}:eval=frame:enable='gt(${at},0)':format=yuv420[v]`,
-  ].join(';');
+  const { accent, accent2 } = theme.colors;
+  const look = { width, height, fps, quality, preset, crf, total, bar: h, accent, accent2, aav: version, ffmpeg: ffmpegVersion() };
+  let start = startFrame;
+  const barred = segments.map((s) => {
+    const key = sha256Text(JSON.stringify({ ...look, segment: sha256File(s.file), frames: s.frames, start })).slice(0, 24);
+    const bar = { source: s.file, file: path.join(dir, `bar-${key}.mp4`), frames: s.frames, start };
+    start += s.frames;
+    return bar;
+  });
+  const bars = barred.map((b) => path.basename(b.file));
+  // claimed before looking at them, so the cleanup of another render does not take them away
+  fs.appendFileSync(holdFile(dir), bars.map((f) => `${f}\n`).join(''));
+
   fs.mkdirSync(path.dirname(out), { recursive: true });
   removeDeadTemps(path.dirname(out), `${path.basename(out, path.extname(out))}.partial-`);
+  const target = path.resolve(out);
+  const key = sha256Text(JSON.stringify({ bars, audio: wav ? sha256File(wav) : null, out: target }));
+  if (!noCache && previous?.key === key && unchanged(out, previous)) return { reused: true, bars, record: previous };
+
+  const list = path.join(dir, partialName('concat.txt'));
+  const ppm = path.join(dir, partialName('progress.ppm'));
   const tmp = partialName(out);
-  const args = ['-v', 'error', '-nostdin', '-y', '-f', 'concat', '-i', list, '-loop', '1', '-framerate', String(fps), '-i', bar];
-  if (wav) args.push('-i', wav);
-  args.push('-filter_complex', graph, '-map', '[v]');
-  if (wav) args.push('-map', '2:a:0', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
-  args.push('-frames:v', String(frames), '-t', (frames / fps).toFixed(6), '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-bf', '0', '-pix_fmt', 'yuv420p',
-    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', tmp);
   try {
-    const r = run('ffmpeg', args);
-    if (r.status !== 0) throw new AavError(`ffmpeg failed to join the scene segments: ${r.stderr.trim().slice(-800)}`);
+    writeBar(ppm, width, h, theme);
+    const missing = barred.filter((b) => noCache || !validSegment(b.file, { frames: b.frames, width, height }));
+    await encodeAll(missing, { ppm, width, height, h, fps, total, preset, crf }, Math.min(missing.length, concurrency ?? encodersFor(missing.length)));
+    // relative names (hex hashes) next to the list: no path to escape on any system
+    writeText(list, barred.map((b) => `file '${path.basename(b.file)}'\nduration ${(b.frames / fps).toFixed(6)}\n`).join(''));
+    const args = ['-f', 'concat', '-i', list];
+    if (wav) args.push('-i', wav);
+    args.push('-map', '0:v:0', '-c:v', 'copy');
+    if (wav) args.push('-map', '1:a:0', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
+    ffmpegJoin([...args, '-t', (frames / fps).toFixed(6), '-video_track_timescale', String(fps * 1000), '-movflags', '+faststart', tmp]);
+    const record = { key, out: target, size: fs.statSync(tmp).size, sha256: sha256File(tmp) };
     rename(tmp, out);
+    return { reused: false, bars, record };
   } finally {
     fs.rmSync(tmp, { force: true });
     fs.rmSync(list, { force: true });
-    fs.rmSync(bar, { force: true });
+    fs.rmSync(ppm, { force: true });
   }
-  return out;
 }
 
-/** Records what the video is made of (used by QA and review) and drops the segments it no longer uses. */
-export function writeSegmentIndex({ runDir, formatName, segments, fps, width, height, clips = [] }) {
+/**
+ * Records what the video is made of (used by QA and review) and drops the segments it no longer uses.
+ * `join` is what joinSegments returned: its record is kept for the next render, with its barred segments.
+ */
+export function writeSegmentIndex({ runDir, formatName, segments, fps, width, height, clips = [], join = null }) {
   const dir = segmentDir(runDir, formatName);
-  const keep = new Set(segments.map((s) => path.basename(s.file)));
-  writeText(path.join(dir, 'index.json'), JSON.stringify({
+  const keep = new Set([...segments.map((s) => path.basename(s.file)), ...(join?.bars ?? [])]);
+  const index = path.join(dir, 'index.json');
+  const tmp = partialName(index);
+  writeText(tmp, JSON.stringify({
     fps,
     bar: barHeight(width, height),
     clips,
     scenes: segments.map((s) => ({ id: s.id, file: path.basename(s.file), frames: s.frames, rendered: s.rendered })),
+    ...(join ? { join: join.record } : {}),
   }, null, 2) + '\n');
+  rename(tmp, index);
   // what a killed render left behind, and the segments neither this video nor a running render uses
   removeDeadTemps(dir);
   const files = fs.readdirSync(dir);
