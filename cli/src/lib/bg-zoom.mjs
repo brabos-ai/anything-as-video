@@ -51,7 +51,26 @@ function sharpBackgroundZoom() {
     for (const a of found) {
       if (!zoomed.has(layerOf(a))) continue;
       managed.add(a);
-      if (moves(a)) flatten(a.effect);
+      if (!moves(a)) continue;
+      flatten(a.effect);
+    }
+  }
+
+  // :root, html or body moves: the layer's own will-change would keep its first raster scale. The layer loses
+  // it and a box around it takes it, so what Chromium composites anyway (a still 3D transform) is still drawn
+  // once, and two renders stay the same. It runs once, before anything is read: moving an element restarts
+  // its animations.
+  function holdRaster() {
+    for (const a of document.getAnimations().filter(layerOf)) {
+      const layer = layerOf(a);
+      if (a.effect.pseudoElement || a.effect.target !== layer || layer.style.willChange === 'auto' || !moves(a)) continue;
+      const box = document.createElement('div');
+      // the class the background contrast check knows as a layer's parent
+      box.className = 'aav-bg-tr';
+      box.style.cssText = 'position:absolute;inset:0;z-index:0;pointer-events:none;will-change:transform';
+      layer.replaceWith(box);
+      box.append(layer);
+      layer.style.setProperty('will-change', 'auto', 'important');
     }
   }
 
@@ -66,11 +85,16 @@ function sharpBackgroundZoom() {
   const still = document.head.appendChild(document.createElement('style'));
   still.textContent = '@layer aav-still{[data-aav-still] *,[data-aav-still]::before,[data-aav-still]::after,[data-aav-still] *::before,[data-aav-still] *::after{will-change:auto !important}'
     + '[data-aav-flat],[data-aav-flat] *,[data-aav-flat]::before,[data-aav-flat]::after,[data-aav-flat] *::before,[data-aav-flat] *::after,[data-aav-flat-before]::before,[data-aav-flat-after]::after{backface-visibility:visible !important}}';
+  holdRaster();
   adopt();
 
   window.addEventListener('hf-seek', (event) => {
     // without the last values first, so that nothing computed depends on the previous seek
     sheet.textContent = '';
+    // HyperFrames finds no running animation on the layer (:root, html or body), so it writes its own inline
+    // animation-delay there for the time; with currentTime below, that would count the time twice. The layer's
+    // inline style is the CLI's: removing the longhand leaves the delay the background's CSS declares.
+    for (const layer of zoomed) layer.style.removeProperty('animation-delay');
     adopt();
     // every animation goes to the scene's time first, then the values are read, then they are all cancelled
     for (const a of managed) {

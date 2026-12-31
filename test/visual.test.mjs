@@ -408,6 +408,46 @@ test('seeked through HyperFrames, a moving background is where the browser puts 
   });
 });
 
+test('seeked through HyperFrames, :root, html and body keep their own time when something moves', { skip: skipBrowser, timeout: 300000 }, async () => {
+  const colour = '@keyframes c{from{background-color:rgb(0,0,0)}to{background-color:rgb(200,200,200)}} @keyframes m{to{translate:100px 0}} .a{animation:m 4s linear both}';
+  const svg = '<svg viewBox="0 0 640 360"><circle class="a" cx="100" cy="80" r="10"/></svg>';
+  const cases = {
+    zoom: ':root{animation:z 4s linear both} :root::before{content:"";position:absolute;width:10px;height:10px;animation:m 4s linear .5s both} @keyframes z{to{transform:scale(6)}}',
+    moving: ':root{animation:c 4s linear both}',
+    delayed: 'html{animation:c 4s linear 1s both}',
+    early: 'body{animation:c 4s linear -1s both}',
+    importantDelay: ':root{animation:c 4s linear both;animation-delay:1s !important}',
+  };
+  for (const [id, css] of Object.entries(cases)) {
+    const background = { css: `${colour} ${css}`, svg };
+    const c = await composed(baseSpec({ background, scenes: [title('one', { duration: 6 })] }), { only: 0 });
+    await withPage(c.compDir, c.width, c.height, async (page) => {
+      const where = () =>
+        page.evaluate(() => {
+          const layer = document.querySelector('.aav-agent-bg');
+          const circle = layer.querySelector('circle').getBoundingClientRect();
+          const style = getComputedStyle(layer);
+          const scale = new DOMMatrix(style.transform).a;
+          return [...style.backgroundColor.match(/[\d.]+/g).map(Number), scale, new DOMMatrix(getComputedStyle(layer, '::before').translate === 'none' ? undefined : `translate(${getComputedStyle(layer, '::before').translate.split(' ')[0]})`).e, circle.x, circle.width];
+        });
+      const times = [0, 1, 2, 3];
+      const native = [];
+      for (const t of times) {
+        await page.evaluate((ms) => document.getAnimations().forEach((a) => { if (a.effect.target.closest('.aav-agent-bg')) { a.pause(); a.currentTime = ms; } }), t * 1000);
+        native.push(await where());
+      }
+      // the colour at 1 s: 50, or nothing yet with a delay of 1 s, or 100 with one of -1 s
+      if (id !== 'zoom') assert.equal(native[1][0], { moving: 50, delayed: 0, early: 100, importantDelay: 0 }[id], id);
+      const seek = await hyperframes(page);
+      for (const i of [2, 0, 3, 1, 2]) {
+        await seek(times[i]);
+        const got = await where();
+        got.forEach((v, j) => assert.ok(Math.abs(v - native[i][j]) < 0.1, `${id} t=${times[i]}: ${got} instead of ${native[i]}`));
+      }
+    });
+  }
+});
+
 test('3D transforms on a background element that moves or scales are refused, and only those', { skip: skipBrowser, timeout: 300000 }, async () => {
   const svg = '<svg viewBox="0 0 640 360"><circle class="a" r="10"/><rect class="b" width="10" height="10"/></svg>';
   const z = `${ZOOM} `;
@@ -536,6 +576,39 @@ test('zooms of 1.15 and 6 times give the same frames with 1, 2 and 4 workers', {
   const one = frames(1);
   assert.deepEqual(one.map((f) => f.length), [96, 96]);
   for (const workers of [2, 4, 4]) assert.deepEqual(frames(workers), one, `${workers} workers`);
+});
+
+test('a rendered zoom of :root, html or body is sharp, and the same with 1, 2 and 4 workers', { skip: skipRender, timeout: 900000 }, () => {
+  // the same picture at `s` times its size around the middle of the frame
+  const picture = (s, css = '') => {
+    const x = (v) => 320 + s * (v - 320);
+    const y = (v) => 180 + s * (v - 180);
+    return {
+      css: `:root{background:#0b1020} circle{fill:#f43f5e;stroke:#fff;stroke-width:${s}px} text{fill:#fde68a;font:${12 * s}px sans-serif;text-anchor:middle} :root::before{content:"";position:absolute;left:${x(295)}px;top:${y(185)}px;width:${12 * s}px;height:${12 * s}px;border-radius:50%;background:#38bdf8;border:${s}px solid #fff;box-sizing:border-box} ${css}`,
+      svg: `<svg viewBox="0 0 640 360"><circle cx="${x(340)}" cy="${y(175)}" r="${8 * s}"/><text x="${x(320)}" y="${y(200)}">zoom Aa</text></svg>`,
+    };
+  };
+  const zoom = (on) => picture(1, `${on}{animation:z 2.5s linear forwards} @keyframes z{to{transform:scale(6)}}`);
+  const zooms = { root: zoom(':root'), html: zoom('html'), body: zoom('body') };
+  // a still 3D transform beside it is composited anyway: the two renders must still agree
+  const still3d = picture(1, ':root{animation:z 1s ease-in-out infinite alternate} @keyframes z{to{transform:scale(6) rotate(20deg)}} .d{transform:rotateX(20deg);transform-box:fill-box;transform-origin:center}');
+  still3d.svg = still3d.svg.replace('<text', '<circle class="d" cx="300" cy="190" r="10"/><text');
+  const cases = { middle: picture(3), full: picture(6), ...zooms, still3d };
+  const ids = Object.keys(cases);
+  const run = writeSpec(baseSpec({ scenes: ids.map((id) => title(id, { duration: 3, narration: 'Scene speaks.', props: { title: 'T' }, background: cases[id] })) }));
+  const file = (scenes, id) => scenes[ids.indexOf(id)].file;
+  const { scenes } = renderScenes(run, ['--workers', '1']);
+  for (const id of Object.keys(zooms)) {
+    // without the progress bar
+    for (const [frame, drawn] of [[24, 'middle'], [65, 'full']]) {
+      const db = psnr(file(scenes, id), file(scenes, drawn), frame, '640:340:0:0');
+      assert.ok(db >= 45, `${id}: ${db} dB at frame ${frame}`);
+    }
+  }
+  for (const workers of [2, 4, 4]) {
+    const again = renderScenes(run, ['--workers', String(workers)]).scenes;
+    for (const [i, id] of ids.entries()) assert.deepEqual(again[i].frames, scenes[i].frames, `${id}: ${workers} workers`);
+  }
 });
 
 const bgErrors = (background) => backgroundErrors(background, 'scene one').join('\n');
@@ -749,7 +822,7 @@ test('the segment key covers the files of the composition', () => {
 test('aav-plan guides the look and documents the contract', () => {
   // a Windows checkout has CRLF line breaks
   const skill = fs.readFileSync(path.join(ROOT, 'kit', 'skills', 'aav-plan', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
-  for (const re of [/subject and the people who will watch/, /`colors`/, /`fonts`/, /`textPairs`/, /aav fonts/, /scene\.background/, /var\(--accent\)/, /var\(--badgeInk\)/, /@keyframes/, /starts when its scene starts/, /no selector reaches/, /64 KB \(65536 bytes\)/, /4\.5:1/, /starting points, not a list to choose from/, /3D transform[^\n]*refused/, /`translateZ\(40px\)` as `scale\(1\.04\)`/, /`rotateY\(180deg\)` as `scaleX\(-1\)`/]) assert.match(skill, re);
+  for (const re of [/subject and the people who will watch/, /`colors`/, /`fonts`/, /`textPairs`/, /aav fonts/, /scene\.background/, /var\(--accent\)/, /var\(--badgeInk\)/, /@keyframes/, /starts when its scene starts/, /no selector reaches/, /64 KB \(65536 bytes\)/, /4\.5:1/, /starting points, not a list to choose from/, /3D transform[^\n]*refused/, /`translateZ\(40px\)` as `scale\(1\.04\)`/, /`rotateY\(180deg\)` as `scaleX\(-1\)`/, /still 3D transform inside a growing group is accepted[^\n]*blurry/]) assert.match(skill, re);
   // the examples are valid as written
   const blocks = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(`{${m[1].trim()}}`));
   assert.ok(blocks.length >= 3);
