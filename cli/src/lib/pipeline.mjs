@@ -13,13 +13,14 @@ import { qaVideo } from './qa.mjs';
 import { textFit } from './text-fit.mjs';
 import { backgroundContrast } from './bg-contrast.mjs';
 import { hasAgentBackground } from './background.mjs';
+import { background3dErrors } from './bg-3d.mjs';
 import { mixNarration, prepareClipAudio, prepareNarration, readWav, writeWav } from './voice.mjs';
 import { totalDuration } from './spec.mjs';
 import { specFormats } from './format.mjs';
 import fs from 'node:fs';
 
 /** Loads and validates a spec (schema + sanity + direction). */
-export function check(target, opts = {}) {
+export async function check(target, opts = {}) {
   const kit = opts.kit ?? kitDir(opts);
   const { spec, specFile, runDir } = loadSpec(target);
   const validation = validateSpec(spec, { kit, runDir, noVoice: Boolean(opts.noVoice) });
@@ -33,6 +34,11 @@ export function check(target, opts = {}) {
       validation.errors.push({ code: 'format', path: '--formats', message: err.message, hint: err.hint });
       validation.ok = false;
     }
+  }
+  if (validation.ok) {
+    // needs the sizes, so it comes after them
+    validation.errors.push(...(await background3dErrors(spec, { formats })));
+    validation.ok = validation.errors.length === 0;
   }
   if (validation.ok) {
     let theme = null;
@@ -89,7 +95,7 @@ export function writeResult(runDir, result) {
 
 export async function composeRun(target, opts = {}) {
   // no voice here: word anchors take the estimated times of the scene as written
-  const c = check(target, { ...opts, noVoice: true });
+  const c = await check(target, { ...opts, noVoice: true });
   if (!c.validation.ok) return { ...c, composed: null };
   const engine = requireEngine(opts);
   const { spec } = resolveAnchors(quantizeSpec(c.spec));
@@ -101,7 +107,7 @@ export async function composeRun(target, opts = {}) {
 export async function renderRun(target, opts = {}) {
   const started = Date.now();
   const planStarted = performance.now();
-  const c = check(target, opts);
+  const c = await check(target, opts);
   const runDir = c.runDir;
   const base = { run: runDir, video: null, qaReport: null };
   // a preview leaves the final video and everything that describes it (result.json, timeline, captions) alone

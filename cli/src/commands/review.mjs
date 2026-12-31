@@ -52,7 +52,7 @@ export async function run(v, pos) {
   if (to <= from) throw new AavError('--to must come after --from.');
   const size = Math.round(num(v.size, 'size', 160, 1080, 480));
   const only = v.formats ? v.formats.split(',').map((x) => x.trim()).filter(Boolean) : null;
-  const c = check(pos[0], { ...v, formats: only });
+  const c = await check(pos[0], { ...v, formats: only });
   // the review only reads: a spec that does not validate (a missing asset, say) still has its scenes and times
   if (!c.validation.ok && !c.spec?.scenes?.length) throw new AavError('the spec has no scenes: run "aav spec validate" and fix it first.');
   const { spec } = renderedSpec(c.spec, c.runDir);

@@ -5,7 +5,8 @@ import { frameLayout, resolveFormat } from './format.mjs';
 import { loadTheme } from './theme.mjs';
 import { handFontFile, loadRough, loadShiki } from './engine.mjs';
 import { themeFontFiles } from './fonts.mjs';
-import { effectiveBackground, isAgentBackground, renderBackground } from './background.mjs';
+import { animatesTransform, effectiveBackground, isAgentBackground, renderBackground } from './background.mjs';
+import { SHARP_ZOOM_SCRIPT } from './bg-zoom.mjs';
 import { PORTAL_FADE, SKETCH_SCENES, boardRoot, layoutFor, sketchFlow } from './sketch.mjs';
 import { nodeFill } from '../scenes/sketch-board.mjs';
 import { captionCues, quantizeSpec, sceneFrames, wordCaptionCues } from './timing.mjs';
@@ -221,6 +222,7 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
   const srt = [];
   let frames = 0;
   let cueN = 0;
+  let zoomScript = '';
   const cap = captionStyle(spec);
   if (cap.style.css(cap.opts)) css.push(cap.style.css(cap.opts));
   for (const [i, scene] of spec.scenes.entries()) {
@@ -324,6 +326,7 @@ export async function compose({ spec: given, runDir, kit, engine, format = null,
       const layer = renderBackground(effective, { cls, colors: theme.colors, style: trStyle });
       css.push(layer.css);
       bg += `${layer.html}\n`;
+      if (animatesTransform(effective)) zoomScript = `\n${SHARP_ZOOM_SCRIPT}`;
     }
     // Dive into a board node and back: the node's color covers the cut between the board and its detail.
     const portals = [];
@@ -372,7 +375,7 @@ ${css.join('\n')}
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${W}" data-height="${H}" data-fps="${fps}">
 ${clips.join('\n')}
-</div>
+</div>${zoomScript}
 </body>
 </html>
 `;

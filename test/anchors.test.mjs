@@ -388,7 +388,7 @@ const demoRun = (at, until, voice = { voice: 'pf_dora' }) => {
 
 test('an "until" that only the estimate rejects passes before the voice, and holds with the real times', { skip, timeout: 120000 }, async () => {
   const { run, spec } = demoRun(a('botão'), 5.1);
-  const c = check(run);
+  const c = await check(run);
   assert.deepEqual(c.validation.errors, []);
   assert.deepEqual(c.direction.errors, []);
   const warning = c.validation.warnings.find((w) => w.code === 'anchor-until');
@@ -414,17 +414,17 @@ test('"until" on a word said before the "at" word fails before the voice', { ski
   }
 });
 
-test('an offset that may put "until" after "at" is left to the real times', { skip }, () => {
+test('an offset that may put "until" after "at" is left to the real times', { skip }, async () => {
   for (const [at, until] of [[a('botão'), a('campo', 3)], [6, a('campo')]]) {
     const { run } = demoRun(at, until);
-    const c = check(run);
+    const c = await check(run);
     assert.deepEqual([...c.validation.errors, ...c.direction.errors], [], JSON.stringify([at, until]));
   }
 });
 
-test('without a voice the estimated times are the real ones, so "until" before "at" stays an error', { skip }, () => {
-  const withFlag = check(demoRun(a('botão'), 1).run, { noVoice: true });
-  const noVoiceSpec = check(demoRun(a('botão'), 1, null).run);
+test('without a voice the estimated times are the real ones, so "until" before "at" stays an error', { skip }, async () => {
+  const withFlag = await check(demoRun(a('botão'), 1).run, { noVoice: true });
+  const noVoiceSpec = await check(demoRun(a('botão'), 1, null).run);
   for (const c of [withFlag, noVoiceSpec]) assert.deepEqual(c.validation.errors.map((e) => e.code), ['anchor-until']);
 });
 
