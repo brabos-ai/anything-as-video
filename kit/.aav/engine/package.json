@@ -4,7 +4,7 @@
   "description": "Render dependencies for anything-as-video. Installed by aav setup with npm ci (versions pinned in package-lock.json).",
   "license": "UNLICENSED",
   "dependencies": {
-    "@fontsource/inter": "5.3.2",
+    "@fontsource/inter": "6.0.1",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@fontsource/virgil": "5.2.2",
     "@mermaid-js/mermaid-cli": "12.2.0",
