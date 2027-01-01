@@ -27,7 +27,7 @@
     "test:fast": "AAV_SKIP_E2E=1 node --test --test-concurrency=1 \"test/*.test.mjs\""
   },
   "dependencies": {
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "ajv-formats": "3.0.1"
   },
   "devDependencies": {
